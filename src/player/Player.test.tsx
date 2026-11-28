@@ -16,8 +16,9 @@ const second: Step = { ...first, version: '2', canGoBack: true, progress: { done
 describe('Player', () => {
   it('keeps language replay separate from the story engine answer', async () => {
     const pair: LanguagePair = { sceneId: 'gate', lineIndex: 0, en: { text: 'Welcome.', audioUrl: '/en.mp3' }, af: { text: 'Welkom.', audioUrl: '/af.mp3' }, links: [] };
+    const voiced = { ...first, node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'Welcome.', audioUrl: '/en.mp3' }] } };
     const respond = vi.fn().mockResolvedValue(second);
-    const engine: Engine = { startSession: vi.fn().mockResolvedValue(first), resumeSession: vi.fn(), respond };
+    const engine: Engine = { startSession: vi.fn().mockResolvedValue(voiced), resumeSession: vi.fn(), respond };
     const played: string[] = [];
     const paused: string[] = [];
     vi.stubGlobal('Audio', class {
@@ -25,8 +26,10 @@ describe('Player', () => {
       pause = vi.fn(() => { paused.push(this.src); });
       play = vi.fn().mockResolvedValue(undefined);
     });
-    render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} languagePair={() => pair} />);
+    const languagePair = vi.fn(() => pair);
+    render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} languagePair={languagePair} />);
     fireEvent.click(await screen.findByRole('button', { name: 'Compare English and Afrikaans' }));
+    expect(languagePair).toHaveBeenCalledWith('gate', 0, 'Welcome.', '/en.mp3');
     fireEvent.click(screen.getByRole('button', { name: 'Hoor Afrikaans weer' }));
     expect(played).toContain('/af.mp3');
     expect(respond).not.toHaveBeenCalled();

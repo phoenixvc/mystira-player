@@ -2,18 +2,18 @@
 
 The first Mummy's Party comparison demo exists. Checkboxes below describe the remaining evidence or work; none is checked merely because the PRD describes it.
 
-The [task 0 contract review](contract-review.md) records the source inventory, focused-test evidence, current host coupling and a proposed v1 host record. Browser reproduction in four profile/language combinations and speaker/educator review remain open, so task 0 is not frozen.
+The [task 0 contract review](contract-review.md) records the source inventory, four profile/language browser paths, clip-gating tests, current host coupling and a proposed v1 host record. Speaker/educator review and contract freeze remain open.
 
 - [ ] 0. Review and freeze the first bilingual teaching and presentation contract.
-  - [ ] 0.1 Reproduce the current Zoe and Max first-piece paths in both languages; record exact scene/line/clip coverage, the two pilot timing lines, missing pairs and current host coupling.
+  - [x] 0.1 Reproduce the current Zoe and Max first-piece paths in both languages; record exact scene/line/clip coverage, the two pilot timing lines, missing pairs and current host coupling.
     - [x] Source and focused-test inventory: 28 paired manifest entries per locale, four generated timing entries, opening-video exclusion, available static files and current lookup boundary.
-    - [ ] Browser reproduction: Zoe and Max in English and Afrikaans, including comparison and progression.
+    - [x] Browser reproduction: Zoe and Max in English and Afrikaans, including comparison and progression.
   - [ ] 0.2 Ask an Afrikaans speaker and educator to review selected phrase meanings, written text, pilot timing and age fit. Record decisions and owners for open PRD 08 questions; keep unreviewed material labelled as a demo.
   - [ ] 0.3 Freeze the optional versioned pair/phrase/timing record and exact-match fallback, with the Engine transition and answer boundary explicit. Record whether the first reusable source is host data or Story YAML before changing either contract.
   - Requirements: S8-1, S8-2, S8-3, S8-6, S8-7
-- [ ] 1. Verify and harden the existing comparison slice.
-  - [ ] 1.1 Test both child paths, pair gating, phrase connection, independent replays and audio cancellation without story progression.
-  - [ ] 1.2 Review desktop and narrow layouts, keyboard focus, mute and reduced motion; fix any dialogue, target or control overlap.
+- [x] 1. Verify and harden the existing comparison slice.
+  - [x] 1.1 Test both child paths, pair gating, phrase connection, independent replays and audio cancellation without story progression.
+  - [x] 1.2 Review desktop and narrow layouts, keyboard focus, mute and reduced motion; fix any dialogue, target or control overlap.
   - Requirements: S8-1, S8-2, S8-6, S8-7
 - [ ] 2. Make bilingual presentation data reusable across hosts.
   - [ ] 2.1 Validate and document optional pair, phrase and timing records; adapt the demo fixture without requiring it in the player package.

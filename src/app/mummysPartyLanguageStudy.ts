@@ -5,7 +5,7 @@ import translations from '../../content/manor/fire-door.af.preview.json';
 import type { LanguagePair } from '../player/LanguageExplorer';
 
 type AuthoredScene = { id: string; description: string; active_character: string | null; lines?: { speaker: string; text: string }[] };
-export type LanguagePairLookup = (sceneId: string, lineIndex: number, currentText: string) => LanguagePair | undefined;
+export type LanguagePairLookup = (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
 
 // Curated concept links for the demo. Translation is often many-to-one, so these
 // are phrases, not automatically aligned individual words.
@@ -34,12 +34,15 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
     active_character: scene.active_character,
     lines: scene.lines?.map((line) => ({ speaker: line.speaker, text: line.text })),
   }]));
-  return (sceneId, lineIndex, currentText) => {
+  return (sceneId, lineIndex, currentText, currentAudioUrl) => {
     const find = (lines: typeof english.lines | typeof afrikaans.lines) =>
       lines.find((entry) => entry.sceneId === sceneId && (entry.lineIndex === lineIndex || (lineIndex === 0 && entry.lineIndex === -1)));
     const en = find(english.lines);
     const af = find(afrikaans.lines);
-    if (!en || !af || (currentText !== en.text && currentText !== af.text)) return undefined;
+    if (!en || !af) return undefined;
+    const asset = (locale: 'en' | 'af', file: string) => `${import.meta.env.BASE_URL}mummys-party/audio/${locale}/${file}`;
+    if (!((currentText === en.text && currentAudioUrl === asset('en', en.file))
+      || (currentText === af.text && currentAudioUrl === asset('af', af.file)))) return undefined;
     const authored = authoredScenes.get(sceneId);
     const translated = translations.scenes[sceneId as keyof typeof translations.scenes];
     const expected = (scene: { description: string; lines?: ({ text: string } | string)[] } | undefined) => {
@@ -53,7 +56,6 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
     if (phrases.some((link) => !en.text.toLowerCase().includes(link.en.toLowerCase()) || !af.text.toLowerCase().includes(link.af.toLowerCase()))) {
       throw new Error(`Invalid language study link for ${key}.`);
     }
-    const asset = (locale: 'en' | 'af', file: string) => `${import.meta.env.BASE_URL}mummys-party/audio/${locale}/${file}`;
     const words = (locale: 'en' | 'af', entry: typeof en) => timing.clips.find((clip) => clip.sceneId === sceneId && clip.lineIndex === entry.lineIndex && clip.locale === locale && clip.text === entry.text && clip.file === entry.file)?.words;
     return { sceneId, lineIndex, en: { text: en.text, audioUrl: asset('en', en.file), words: words('en', en) }, af: { text: af.text, audioUrl: asset('af', af.file), words: words('af', af) }, links: phrases };
   };

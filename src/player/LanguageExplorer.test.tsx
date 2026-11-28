@@ -45,3 +45,27 @@ it('replays a paired static clip, reveals the authored phrase link, and stops au
   fireEvent.click(screen.getByRole('button', { name: 'Vergelyk Engels en Afrikaans' }));
   expect(pause).toHaveBeenCalled();
 });
+
+it('stops replay on language switch, mute and unmount', () => {
+  const sounds: Array<{ src: string; pause: ReturnType<typeof vi.fn> }> = [];
+  vi.stubGlobal('Audio', class {
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+    constructor(public src: string) { sounds.push(this); }
+  });
+  const onExplore = vi.fn();
+  const registerStop = vi.fn();
+  const { rerender, unmount } = render(<LanguageExplorer pair={pair} locale="en" muted={false} onExplore={onExplore} registerStop={registerStop} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare English and Afrikaans' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Replay English' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hoor Afrikaans weer' }));
+  expect(sounds.map((sound) => sound.src)).toEqual(['/audio/en/test.mp3', '/audio/af/test.mp3']);
+  expect(sounds[0]!.pause).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Hoor Afrikaans weer' }).getAttribute('aria-pressed')).toBe('true');
+  rerender(<LanguageExplorer pair={pair} locale="en" muted onExplore={onExplore} registerStop={registerStop} />);
+  expect(sounds[1]!.pause).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Hoor Afrikaans weer' }).hasAttribute('disabled')).toBe(true);
+  unmount();
+  expect(onExplore).toHaveBeenCalledTimes(3);
+  expect(registerStop).toHaveBeenLastCalledWith(undefined);
+});
