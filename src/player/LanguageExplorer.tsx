@@ -45,6 +45,8 @@ export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop 
     return () => { registerStop?.(undefined); stopReplay(); };
   }, [registerStop, stopReplay]);
 
+  useEffect(() => { if (muted) stopReplay(); }, [muted, stopReplay]);
+
   function replay(language: Locale) {
     onExplore();
     stopReplay();

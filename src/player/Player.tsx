@@ -27,7 +27,7 @@ type Props = {
   immersive?: boolean;
   hotspotAsChoices?: (sceneId: string) => boolean;
   locale?: 'en' | 'af';
-  languagePair?: (sceneId: string, lineIndex: number, currentText: string) => LanguagePair | undefined;
+  languagePair?: (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
 };
 
 const slots = ['left', 'center', 'right'] as const;
@@ -46,6 +46,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [narration, setNarration] = useState<boolean>();
   const [hasGesture, setHasGesture] = useState(initialGesture);
   const [lineIndex, setLineIndex] = useState(0);
+  const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width:700px)').matches);
   const [reaction, setReaction] = useState<string>();
   const [selected, setSelected] = useState<Answer>();
   const [wrongTries, setWrongTries] = useState(0);
@@ -61,6 +62,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
   const comparisonStop = useRef<(() => void) | undefined>(undefined);
   const registerComparisonStop = useCallback((stop: (() => void) | undefined) => { comparisonStop.current = stop; }, []);
+  useEffect(() => {
+    if (typeof window.matchMedia !== 'function') return;
+    const query = window.matchMedia('(max-width:700px)');
+    const update = () => setNarrow(query.matches);
+    update();
+    query.addEventListener('change', update);
+    return () => query.removeEventListener('change', update);
+  }, []);
   const video = useRef<HTMLVideoElement>(null);
   const lastVideo = useRef<HTMLVideoElement>(null);
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
@@ -406,7 +415,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const minTarget = step.ageGroupId === '1-2' || step.ageGroupId === '3-5' ? 64 : step.ageGroupId === '6-9' ? 48 : 44;
   const young = step.ageGroupId === '1-2' || step.ageGroupId === '3-5';
   const currentLine = node.lines[lineIndex];
-  const comparison = !node.media.video && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text) : undefined;
+  const comparison = !node.media.video && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
   const speaker = node.speakers.find((item) => item.id === currentLine?.speakerId);
   const assigned = new Set<string>();
   const characters = node.characters.slice(0, 3).map((character) => {
@@ -421,7 +430,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {step.progress && <p className={styles.progress}>{node.type === 'result' ? afrikaans ? 'Uitslag' : 'Result' : `${afrikaans ? 'Toneel' : 'Scene'} ${step.progress.done + 1} ${afrikaans ? 'van' : 'of'} ${step.progress.total}`}</p>}
     </header>
     <div className={styles.sceneFrame}>
-    <div className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !(event.target as HTMLElement).closest('button')) setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); }}>
+    <div className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !narrow && !(event.target as HTMLElement).closest('button')) setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); }}>
       {node.media.video && !held?.image ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline muted={muted} onEnded={() => { if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
         : (held?.image?.imageUrl ?? node.media.imageUrl) && !imageFailed ? <img className={styles.media} src={held?.image?.imageUrl ?? node.media.imageUrl} alt={held?.image?.alt ?? node.media.alt ?? ''} onError={() => setImageFailed(true)} />
           : <div className={styles.mediaFallback} role="img" aria-label={imageFailed ? held?.image?.alt ?? node.media.alt ?? 'Scene image unavailable' : 'Scene artwork'}>✦</div>}
@@ -432,7 +441,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
           : node.interaction.result && <div role="status"><p>You rolled <strong>{node.interaction.result.value}</strong>{node.interaction.target && <> vs {node.interaction.target}</>}</p><p>{node.interaction.result.message}</p></div>}
       </div>}
       {node.overlays.map((overlay) => <span className={styles.overlayRegion} key={overlay.id}><span className={styles.overlay} tabIndex={0} style={{ left: `${overlay.anchor.x * 100}%`, top: `${overlay.anchor.y * 100}%`, transform: `translate(-${overlay.anchor.x * 100}%, -${overlay.anchor.y * 100}%)`, maxWidth: overlay.maxWidth ? `${overlay.maxWidth * 100}%` : undefined }}>{overlay.text}</span></span>)}
-      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={spot.region.shape === 'rect' ? { left: `${spot.region.x * 100}%`, top: `${spot.region.y * 100}%`, width: `${spot.region.w * 100}%`, height: `${spot.region.h * 100}%` } : { left: `${(spot.region.x - spot.region.r) * 100}%`, top: `${(spot.region.y - spot.region.r) * 100}%`, width: `${spot.region.r * 200}%`, height: `${spot.region.r * 200}%`, borderRadius: '50%' }} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
+      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !narrow && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={spot.region.shape === 'rect' ? { left: `${spot.region.x * 100}%`, top: `${spot.region.y * 100}%`, width: `${spot.region.w * 100}%`, height: `${spot.region.h * 100}%` } : { left: `${(spot.region.x - spot.region.r) * 100}%`, top: `${(spot.region.y - spot.region.r) * 100}%`, width: `${spot.region.r * 200}%`, height: `${spot.region.r * 200}%`, borderRadius: '50%' }} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
       {held?.spot && <div className={styles.hotspotReveal} role="status" style={held.spot.region.shape === 'rect' ? { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` } : { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` }}>{held.spot.imageUrl && <img src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p>{held.spot.text}</p></div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
     </div>
@@ -446,6 +455,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {node.type === 'research' && node.yourAnswer && <p role="status" className={styles.banner}>You chose: {node.yourAnswer}</p>}
     {node.interaction.type === 'choices' && !held && <div className={`${styles.choices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label="Choices">{node.interaction.options.map((option) => <button key={option.id} type="button" className={reveal && node.interaction.type === 'choices' && node.interaction.local?.correctId === option.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'choice' && selected.choiceId === option.id} disabled={busy} onClick={() => choose({ kind: 'choice', choiceId: option.id })}>{option.label}</button>)}</div>}
     {node.interaction.type === 'hotspots' && hotspotAsChoices?.(node.id) && !held && <div className={`${styles.choices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label="Choices">{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
+    {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && narrow && <div className={`${styles.choices} ${styles.mobileHotspotChoices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label={afrikaans ? 'Kies ’n voorwerp' : 'Choose an object'}>{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
     {node.interaction.type === 'sequence' && <div className={wrongMotion ? styles.wrongMotion : undefined}><SequenceView key={`${step.sessionId}:${node.id}:${step.version}`} items={node.interaction.items} disabled={busy} revealId={sequenceRevealId} onEdit={() => { stopMedia(); setSelected(undefined); setFeedback(undefined); setSequenceRevealId(undefined); }} onDone={submitSequence} /></div>}
     {node.interaction.type === 'inspect' && <div className={wrongMotion ? styles.wrongMotion : undefined}><InspectView key={`${step.sessionId}:${node.id}:${step.version}`} document={node.interaction.document} minMarks={node.interaction.minMarks ?? 1} disabled={busy} revealIds={inspectRevealIds} onEdit={() => { stopMedia(); setSelected(undefined); setFeedback(undefined); setInspectRevealIds([]); }} onDone={submitInspect} /></div>}
     {sequenceRevealId && node.interaction.type === 'sequence' && <p role="status" className={styles.feedback}>Look at {node.interaction.items.find((item) => item.id === sequenceRevealId)?.label} and try that position again.</p>}
