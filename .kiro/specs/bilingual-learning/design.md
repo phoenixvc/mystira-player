@@ -2,7 +2,7 @@
 
 ## Existing slice and ownership
 
-The demo currently supplies an optional English/Afrikaans pair lookup to `Player`; `LanguageExplorer` renders the comparison and its static replays. Mummy's Party builds the lookup from authored content and an exact-clip timing manifest. This is the baseline to verify in task 0, not a generic content contract or educator acceptance claim. The Engine still owns the current Step and progression; the learning layer observes its scene and line and cannot submit an Answer.
+The demo currently supplies an optional English/Afrikaans pair lookup to `Player`; `LanguageExplorer` renders the comparison and its static replays. Mummy's Party builds the lookup from authored content and an exact-clip timing manifest. The [task 0 contract review](contract-review.md) inventories the current first-piece clips and proposes a versioned host-supplied record. That proposal is not yet an implemented generic contract or educator acceptance claim. The Engine still owns the current Step and progression; the learning layer observes its scene and line and cannot submit an Answer.
 
 The data path for the reusable design is:
 
@@ -15,7 +15,7 @@ story Answer and transition -> Engine only
 
 ## Presentation contract
 
-Define a versioned optional presentation record keyed by scene ID and line index. It contains each locale's exact displayed text and static clip identity, curated phrase spans with a shared connection ID, and optional timing data tied to the clip. Validate lengths, span boundaries, uniqueness and resource references at import. At render, compare the record with the active Step text and clip identity; a mismatch suppresses the relevant layer. The host may supply records without depending on Mummy's Party fixture code. A later Story YAML representation should be mapped into this record by an adapter; do not make a schema change until task 0 freezes the format.
+Define a versioned optional presentation record keyed by scene ID and line index. It contains each locale's exact displayed text and static clip identity, curated phrase spans with a shared connection ID, and optional timing data tied to the clip. Validate lengths, span boundaries, uniqueness and resource references at import. At render, compare the record with the active Step text and clip identity; a mismatch suppresses the relevant layer. The host may supply records without depending on Mummy's Party fixture code. The task 0 review proposes host data as the first reusable source; a later Story YAML representation would be mapped into it by an adapter. Do not change either contract until the proposal is reviewed.
 
 Only one audio owner plays at a time. Starting a comparison replay stops scene narration; closing the panel or moving to another line or scene cancels playback and clears the highlight. Replay never calls `Engine.answer` or `Engine.next`. Mute and failed playback preserve readable text and normal navigation. Opening video stays outside pair lookup until paired clips and timing have their own verified mapping.
 
