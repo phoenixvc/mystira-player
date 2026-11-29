@@ -3,6 +3,7 @@ import type { InteractionType } from '../../schema/interactions';
 import type { SceneYaml, StoryYaml } from '../../schema/story-yaml';
 import type { StageLayer } from '../../schema/node-base';
 import { EngineError } from '../types';
+import { compileSceneTiming } from './timing';
 
 const FALLBACK_COLOUR = '#A9C0DC';
 
@@ -27,9 +28,10 @@ export function compileScene(scene: SceneYaml, story: StoryYaml, enabled: Intera
     id: character.id, name: character.name, colour: character.colour ?? FALLBACK_COLOUR,
     ...(character.image ? { avatarUrl: character.image } : {}), ...(character.voice ? { voice: character.voice } : {}),
   }));
+  const sceneTimings = compileSceneTiming({ hasAuthoredLines: !!scene.lines?.length, audioUrl: scene.media.audio, narrationTimestamps: scene.narration_timestamps, mediaTimestamps: scene.media.timestamps, lineText: scene.description });
   const lines = scene.lines?.length
     ? scene.lines.map((line) => ({ speakerId: line.speaker, text: line.text, ...(line.audio ? { audioUrl: line.audio } : {}) }))
-    : [{ speakerId: 'narrator' as const, text: scene.description, ...(scene.media.audio ? { audioUrl: scene.media.audio } : {}) }];
+    : [{ speakerId: 'narrator' as const, text: scene.description, ...(scene.media.audio ? { audioUrl: scene.media.audio } : {}), ...(sceneTimings ? { wordTimings: sceneTimings } : {}) }];
   const task = scene.task ? { text: scene.task.text, ...(scene.task.audio ? { audioUrl: scene.task.audio } : {}) } : undefined;
   const overlays = (scene.overlays ?? []).map((overlay) => ({
     id: overlay.id, text: overlay.text, anchor: { x: overlay.x, y: overlay.y },
