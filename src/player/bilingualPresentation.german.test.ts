@@ -19,7 +19,7 @@ describe('optional German entry in the v1 record', () => {
     expect(pair?.de?.words).toHaveLength(1);
   });
   it('drops invalid German on its own and keeps the English/Afrikaans pair', () => {
-    for (const de of [{ text: '  ' }, { text: 'Feuer!', clipUrl: 'javascript:alert(1)' }, { text: 'Feuer!', clipUrl: '/clips/en.mp3' }, { text: 'Feuer!', clipUrl: '/clips/af.mp3' }, 'Feuer!']) {
+    for (const de of [{ text: '  ' }, { text: 'Feuer!', clipUrl: 'javascript:alert(1)' }, { text: 'Feuer!', clipUrl: '/clips/en.mp3' }, { text: 'Feuer!', clipUrl: './clips/af.mp3' }, { text: 'Feuer!', clipUrl: 'https://player.invalid/clips/en.mp3' }, 'Feuer!']) {
       const pair = find({ ...base, de });
       expect(pair?.af.text).toBe('Vuur!');
       expect(pair?.de).toBeUndefined();

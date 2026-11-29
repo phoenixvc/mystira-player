@@ -19,8 +19,9 @@ const elementCss = `
 ${playerCss.replace(/min-height:100vh/g, 'min-height:100%')}
 ${languageExplorerCss}`;
 
-/** `second-language` is optional; anything other than en, af or de means no second language. */
-function secondLanguageAttribute(value: string | null): SecondLanguage {
+/** `second-language` is optional. Absent: the player restores the child's session choice. Any value other than en, af or de means none. */
+function secondLanguageAttribute(value: string | null): SecondLanguage | undefined {
+  if (value === null) return undefined;
   return value === 'en' || value === 'af' || value === 'de' ? value : 'none';
 }
 

@@ -171,4 +171,4 @@ Property-based tests apply to the pure logic: exact-match gating, word-timing ma
 
 Example-based tests cover UI rendering, audio cleanup, keyboard and narrow-screen operation, mute, reduced motion, the status messages and the headless browser pass. UI layout is not property-tested.
 
-Report implementation, pedagogical review and host acceptance separately, and report German separately from Afrikaans. Audible German playback has not been verified: the only browser check was headless with no German voice installed, which confirmed that the de-DE utterance is created but not that it was heard.
+Report implementation, pedagogical review and host acceptance separately, and report German separately from Afrikaans. Audible German playback has not been verified: the only browser check was headless with no German voice installed, where German replay is correctly disabled; German speech is covered only by unit tests and has not been heard.

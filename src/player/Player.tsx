@@ -30,7 +30,10 @@ type Props = {
   hotspotAsChoices?: (sceneId: string) => boolean;
   locale?: 'en' | 'af';
   languagePair?: (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
-  /** The host's starting second language for comparison. Defaults to none; the child's choice lasts for the browser session. */
+  /**
+   * The host's starting second language. An explicit value (including 'none') wins when the player starts;
+   * when the host gives none, the child's choice from this browser session is restored, else none.
+   */
   secondLanguage?: SecondLanguage;
 };
 
@@ -45,7 +48,7 @@ function storedSecondLanguage(): SecondLanguage | undefined {
 
 const slots = ['left', 'center', 'right'] as const;
 
-export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, secondLanguage = 'none' }: Props) {
+export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, secondLanguage }: Props) {
   const afrikaans = locale === 'af';
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
@@ -60,13 +63,13 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [hasGesture, setHasGesture] = useState(initialGesture);
   const [lineIndex, setLineIndex] = useState(0);
   const [narrationClock, setNarrationClock] = useState<{ key: string; elapsedMs: number; durationMs?: number }>();
-  const [second, setSecond] = useState<SecondLanguage>(() => storedSecondLanguage() ?? secondLanguage);
+  const [second, setSecond] = useState<SecondLanguage>(() => secondLanguage ?? storedSecondLanguage() ?? 'none');
   const hostSecond = useRef(secondLanguage);
   useEffect(() => {
     // A later change from the host applies; the first render already used it (or the stored choice).
     if (hostSecond.current === secondLanguage) return;
     hostSecond.current = secondLanguage;
-    setSecond(secondLanguage);
+    if (secondLanguage !== undefined) setSecond(secondLanguage);
   }, [secondLanguage]);
   const chooseSecond = useCallback((value: SecondLanguage) => {
     setSecond(value);
@@ -516,7 +519,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {feedback && <p role="status" className={styles.feedback}>{feedback}</p>}
     {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}</div>}
     </div>
-    {languagePair && !node.media.video && <div className={styles.languageBar}>
+    {languagePair && !node.media.video && node.type !== 'check' && <div className={styles.languageBar}>
       <label>{afrikaans ? 'Tweede taal' : 'Second language'} <select value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}>
         <option value="none">{afrikaans ? 'Geen' : 'None'}</option>
         {(['en', 'af', 'de'] as const).filter((language) => language !== locale).map((language) => <option key={language} value={language}>{afrikaans ? { en: 'Engels', af: 'Afrikaans', de: 'Duits' }[language] : { en: 'English', af: 'Afrikaans', de: 'German' }[language]}</option>)}

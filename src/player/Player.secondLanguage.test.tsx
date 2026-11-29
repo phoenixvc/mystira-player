@@ -49,6 +49,23 @@ describe('second-language selection', () => {
     render(<Player engine={engineFor(step)} startRequest={request} languagePair={() => pair} />);
     expect(await screen.findByRole('button', { name: 'Compare English and German' })).toBeTruthy();
   });
+  it('lets an explicit host value win over the stored choice when the player starts', async () => {
+    stubAudio();
+    sessionStorage.setItem('mp:second-language', 'de');
+    const view = render(<Player engine={engineFor(step)} startRequest={request} languagePair={() => pair} secondLanguage="none" />);
+    expect(((await screen.findByRole('combobox', { name: 'Second language' })) as HTMLSelectElement).value).toBe('none');
+    view.unmount();
+    render(<Player engine={engineFor(step)} startRequest={request} languagePair={() => pair} secondLanguage="af" />);
+    expect(await screen.findByRole('button', { name: 'Compare English and Afrikaans' })).toBeTruthy();
+  });
+  it('shows no selector on a check screen', async () => {
+    stubAudio();
+    const check: Step = { ...step, node: { ...step.node, type: 'check', question: { text: 'Which one?' }, attempt: 1, scored: true,
+      interaction: { type: 'choices', options: [{ id: 'a', label: 'A' }, { id: 'b', label: 'B' }] } } as Step['node'] };
+    render(<Player engine={engineFor(check)} startRequest={request} languagePair={() => pair} secondLanguage="de" />);
+    await screen.findByRole('button', { name: "That's my answer" });
+    expect(screen.queryByRole('combobox', { name: 'Second language' })).toBeNull();
+  });
   it('hides the selector when the host supplies no presentation data', async () => {
     stubAudio();
     render(<Player engine={engineFor(step)} startRequest={request} />);

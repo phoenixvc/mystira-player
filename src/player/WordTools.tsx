@@ -32,7 +32,7 @@ export function WordTools({ items, locale, ageGroupId, muted, onStart, registerS
     registerStop?.(stop);
     return () => { registerStop?.(undefined); stop(); };
   }, [registerStop, stop]);
-  useEffect(() => { if (muted) stop(); }, [muted, stop]);
+  useEffect(() => { if (muted) { stop(); setUnavailable(undefined); } }, [muted, stop]);
   useEffect(() => { stop(); setUnavailable(undefined); }, [items, stop]);
   useEffect(() => {
     if (exercise && !items.some((item) => item.id === exercise.id && ageGroupId && item.ageGroups.includes(ageGroupId))) stop();
@@ -65,11 +65,12 @@ export function WordTools({ items, locale, ageGroupId, muted, onStart, registerS
       <strong lang="af-ZA">{item.word}</strong>
       {item.sound && <button type="button" disabled={muted} aria-pressed={exercise?.id === item.id && exercise.kind === 'sound'} onClick={() => play(item, 'sound')}>{locale === 'af' ? 'Klink dit uit' : 'Sound it out'}</button>}
       {item.spell && <button type="button" disabled={muted} aria-pressed={exercise?.id === item.id && exercise.kind === 'spell'} onClick={() => play(item, 'spell')}>{locale === 'af' ? 'Spel' : 'Spell'}</button>}
-      {exercise?.id === item.id && <span role="status">{exercise.kind === 'sound'
+      {/* One status region per word, always present, so a screen reader announces changes reliably. */}
+      <span role="status">{exercise?.id === item.id ? exercise.kind === 'sound'
         ? exercise.step < (item.sound?.groups.length ?? 0) ? `${item.sound?.groups[exercise.step]?.text} · ${item.sound?.groups.map((group) => group.text).join(' · ')}`
           : exercise.step === item.sound?.groups.length ? (locale === 'af' ? 'Saamgevoeg' : 'Blend') : (locale === 'af' ? 'Hele woord' : 'Whole word')
-        : `Letter ${item.spell?.[exercise.step]?.letter}`}</span>}
-      {unavailable === item.id && <span role="status">{locale === 'af' ? 'Hierdie klank is nie nou beskikbaar nie.' : 'This sound is not available right now.'}</span>}
+        : `Letter ${item.spell?.[exercise.step]?.letter}`
+        : unavailable === item.id ? (locale === 'af' ? 'Hierdie klank is nie nou beskikbaar nie.' : 'This sound is not available right now.') : ''}</span>
     </div>)}
   </div>;
 }

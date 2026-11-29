@@ -110,8 +110,10 @@ function validatedPair(value: unknown): LanguagePair | undefined {
   }
   const timing = object(value.timing) ? value.timing : {};
   // German is optional: an invalid entry is dropped on its own and never removes the English/Afrikaans pair.
+  // Clips are compared after resolving, so './clips/en.mp3' and '/clips/en.mp3' count as the same file.
+  const resolved = (url: string) => new URL(url, 'https://player.invalid/').href;
   const de = object(value.de) && nonblank(value.de.text) && (value.de.clipUrl === undefined || clipUrl(value.de.clipUrl))
-    && value.de.clipUrl !== en.clipUrl && value.de.clipUrl !== af.clipUrl
+    && (typeof value.de.clipUrl !== 'string' || (resolved(value.de.clipUrl) !== resolved(en.clipUrl) && resolved(value.de.clipUrl) !== resolved(af.clipUrl)))
     ? { text: value.de.text, ...(typeof value.de.clipUrl === 'string' ? { audioUrl: value.de.clipUrl, words: words(timing.de, value.de.text, value.de.clipUrl) } : {}) }
     : undefined;
   return { sceneId: value.sceneId, lineIndex: value.lineIndex as number,

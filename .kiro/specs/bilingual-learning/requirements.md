@@ -133,14 +133,15 @@ All Afrikaans and German teaching material in the Mummy's Party demo is provisio
 
 #### Acceptance Criteria
 
-1. WHILE the Host supplies presentation data and the scene has no video, THE Player SHALL show the Second_Language_Selector labelled "Second language" (Afrikaans interface: "Tweede taal").
+1. WHILE the Host supplies presentation data and the scene has no video and is not a check, THE Player SHALL show the Second_Language_Selector labelled "Second language" (Afrikaans interface: "Tweede taal").
 2. THE Second_Language_Selector SHALL default to None.
 3. THE Second_Language_Selector SHALL list None plus the languages other than the Story_Language from English, Afrikaans and German.
 4. WHEN the child chooses a second language, THE Player SHALL keep that choice for the browser session under the sessionStorage key `mp:second-language`.
-5. WHERE the Host sets the `secondLanguage` Player prop, THE Player SHALL use that value as the starting second language.
+5. WHERE the Host sets the `secondLanguage` Player prop, THE Player SHALL use that value as the starting second language, and an explicit value (including none) SHALL take precedence over a stored choice when the player starts.
 6. WHERE the Host sets the `second-language` attribute on `<mystira-player>`, THE Player SHALL use that value as the starting second language, and SHALL treat any value other than `en`, `af` or `de` as none.
 7. WHERE the demo shell URL carries `?second=`, THE demo shell SHALL use that value as the starting second language.
 8. WHEN a second language is chosen, THE Player SHALL show a comparison only if the chosen language exists on the current Pair.
+9. WHERE the Host supplies no starting second language, THE Player SHALL restore the child's choice from this browser session, and SHALL otherwise start at None.
 
 ### Requirement 9: German as an optional second language (S8-9)
 
@@ -152,9 +153,9 @@ All Afrikaans and German teaching material in the Mummy's Party demo is provisio
 2. IF a German entry is invalid, THEN THE Player SHALL drop the German entry alone and keep the English and Afrikaans Pair.
 3. IF a German clip is the same as the English clip or the Afrikaans clip, THEN THE Player SHALL treat the German entry as invalid.
 4. WHERE a German entry has no clip, THE Player SHALL speak the German text with the browser's de-DE speech voice.
-5. IF the device has no speech voice for German, THEN THE Comparison_Panel SHALL disable the German replay button and show "No German voice on this device."
+5. IF the device lists no speech voice for German, THEN THE Comparison_Panel SHALL disable the German replay button and show "No German voice on this device.", and SHALL re-check when the browser reports its voice list has changed.
 6. WHILE German is the chosen second language, THE Comparison_Panel SHALL show no English-Afrikaans phrase links and no Afrikaans word tools.
 7. THE Demo_Fixture SHALL carry provisional German text for the 20 comparable first-piece lines in `content/manor/fire-door.de.second-language.json`, and SHALL attach the German text to a Pair only while the Pair's stored English text exactly matches the line.
-8. THE German demo text SHALL be labelled unreviewed demo material, and a German speaker and educator review SHALL be required before the text is described as accepted.
+8. THE German demo text SHALL be marked as unreviewed demo material in its data file (`status` field) and in the host documentation, and a German speaker and educator review SHALL be required before the text is described as accepted.
 9. THE German review gate SHALL be recorded separately from the Afrikaans speaker and educator gate tracked in Baton 76c9cbf0.
-10. THE acceptance record SHALL state that audible German playback has not been verified, because the only browser check was headless with no German voice installed and confirmed only that the de-DE utterance is created.
+10. THE acceptance record SHALL state that audible German playback has not been verified, because the only browser check was headless with no German voice installed, where German replay is correctly disabled; German speech is covered only by unit tests.

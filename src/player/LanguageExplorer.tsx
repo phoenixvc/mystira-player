@@ -46,6 +46,28 @@ const replayLabel: Record<CompareLanguage, string> = { en: 'Replay English', af:
 const replayText: Record<CompareLanguage, string> = { en: 'Replay', af: 'Hoor weer', de: 'Noch einmal' };
 const langTag: Record<CompareLanguage, string> = { en: 'en', af: 'af-ZA', de: 'de-DE' };
 const speechAvailable = () => typeof speechSynthesis !== 'undefined' && typeof SpeechSynthesisUtterance !== 'undefined';
+const voicePrefix: Record<CompareLanguage, string> = { en: 'en', af: 'af', de: 'de' };
+
+/** Whether the device has a speech voice for this language. The API alone is not enough: Chrome or Firefox with only English voices would read German silently or in English. */
+function readHasVoice(language: CompareLanguage): boolean {
+  if (!speechAvailable()) return false;
+  if (typeof speechSynthesis.getVoices !== 'function') return true; // cannot tell; keep the control usable
+  return speechSynthesis.getVoices().some((voice) => voice.lang.toLowerCase().replace('_', '-').startsWith(voicePrefix[language]));
+}
+
+/** Chrome returns no voices until `voiceschanged`, so the answer is re-read when the list arrives. */
+function useHasVoice(language: CompareLanguage | undefined): boolean {
+  const [hasVoice, setHasVoice] = useState(() => language !== undefined && readHasVoice(language));
+  useEffect(() => {
+    if (!language) { setHasVoice(false); return; }
+    const update = () => setHasVoice(readHasVoice(language));
+    update();
+    if (!speechAvailable() || typeof speechSynthesis.addEventListener !== 'function') return;
+    speechSynthesis.addEventListener('voiceschanged', update);
+    return () => speechSynthesis.removeEventListener('voiceschanged', update);
+  }, [language]);
+  return hasVoice;
+}
 
 /** Languages the explorer can show for this pair, in display order. */
 export function comparedLanguages(pair: LanguagePair, locale: Locale, second: SecondLanguage): CompareLanguage[] | undefined {
@@ -81,6 +103,9 @@ export function LanguageExplorer({ pair, locale, second, ageGroupId, muted, onEx
   const toolsStop = useRef<(() => void) | undefined>(undefined);
   const registerToolsStop = useCallback((stop: (() => void) | undefined) => { toolsStop.current = stop; }, []);
   const languages = comparedLanguages(pair, locale, second ?? (locale === 'af' ? 'en' : 'af'));
+  // Only a language without a recorded clip depends on the device voice.
+  const spokenLanguage = languages?.find((language) => !pair[language]?.audioUrl);
+  const spokenHasVoice = useHasVoice(spokenLanguage);
 
   /** Stops this panel's own replay; word tools are stopped separately so they can start cleanly. */
   const stopComparison = useCallback(() => {
@@ -112,7 +137,7 @@ export function LanguageExplorer({ pair, locale, second, ageGroupId, muted, onEx
     const entry = pair[language];
     if (muted || !entry) return;
     if (!entry.audioUrl) {
-      if (!speechAvailable()) return;
+      if (!speechAvailable() || !readHasVoice(language)) return;
       const utterance = new SpeechSynthesisUtterance(entry.text);
       utterance.lang = langTag[language];
       const done = () => { if (speaking.current === utterance) { speaking.current = undefined; setPlaying(undefined); } };
@@ -156,11 +181,12 @@ export function LanguageExplorer({ pair, locale, second, ageGroupId, muted, onEx
       <div className={styles.sentences}>
         {languages.map((language) => {
           const entry = pair[language]!;
-          const canPlay = !muted && (!!entry.audioUrl || speechAvailable());
+          const voiced = !!entry.audioUrl || (language === spokenLanguage && spokenHasVoice);
+          const canPlay = !muted && voiced;
           return <div className={styles.sentence} key={language} lang={langTag[language]}>
             <div className={styles.sentenceHead}><strong>{ownName[language]}</strong><button type="button" aria-label={replayLabel[language]} aria-pressed={playing === language} disabled={!canPlay} onClick={() => replay(language)}>{playing === language ? '◼' : '▶'} {replayText[language]}</button></div>
             <p>{highlighted(entry.text, language === 'de' ? undefined : selected?.[language], language === 'en' ? selected?.enSpan : language === 'af' ? selected?.afSpan : undefined, activeWord(language))}</p>
-            {!entry.audioUrl && !speechAvailable() && <p className={styles.hint} lang={locale === 'af' ? 'af-ZA' : 'en'}>{locale === 'af' ? `Geen ${names[language]} stem op hierdie toestel nie.` : `No ${names[language]} voice on this device.`}</p>}
+            {!voiced && <p className={styles.hint} lang={locale === 'af' ? 'af-ZA' : 'en'}>{locale === 'af' ? `Geen ${names[language]} stem op hierdie toestel nie.` : `No ${names[language]} voice on this device.`}</p>}
           </div>;
         })}
       </div>

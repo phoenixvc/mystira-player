@@ -52,13 +52,13 @@ Requirement references use the new acceptance-criterion numbers, with the legacy
   - [ ] 6.2 Record implementation, educator and host acceptance separately; describe only verified layers as supported. Report German separately from Afrikaans, and do not describe German or the Afrikaans demo material as approved teaching content.
   - _Requirements: 7.1, 7.2, 7.3, 7.5, 7.6, 7.7 (S8-7)_
 - [ ] 7. Second-language selection and German.
-  - [x] 7.1 Add the Second language selector (Afrikaans UI: Tweede taal): default None, session persistence under `mp:second-language`, and host starting values through the `secondLanguage` prop, the `second-language` attribute and `?second=` in the demo shell.
-  - [x] 7.2 Accept the optional `de: { text, clipUrl? }` entry in the version 1 record, with browser-voice playback (de-DE) and a no-voice fallback that disables replay and shows "No German voice on this device."
+  - [x] 7.1 Add the Second language selector (Afrikaans UI: Tweede taal): default None, hidden on check screens, session persistence under `mp:second-language`, and host starting values through the `secondLanguage` prop, the `second-language` attribute and `?second=` in the demo shell. An explicit host value wins at start; with none, the session choice is restored.
+  - [x] 7.2 Accept the optional `de: { text, clipUrl? }` entry in the version 1 record, with browser-voice playback (de-DE) and a no-voice fallback that disables replay and shows "No German voice on this device." when the device lists no German voice (re-checked on `voiceschanged`).
   - [x] 7.3 Add provisional German text for the 20 comparable first-piece lines in `content/manor/fire-door.de.second-language.json`, attached only while the stored English exactly matches the line.
-  - [x] 7.4 Add tests (29 new tests across 7 files) and run a headless browser pass. The pass had no German voice installed, so it confirmed the de-DE utterance is created, not that it was heard.
+  - [x] 7.4 Add tests (35 new tests across 7 files) and run a headless browser pass. That browser lists no German voice, so German replay was disabled with "No German voice on this device."; German speech has only unit-test coverage and has not been heard.
   - [ ] 7.5 Get a German speaker and educator to review the 20 German lines. This is a separate gate from the Afrikaans review; no Baton task exists yet because the Baton write failed with ACTOR_AUTHENTICATION_REQUIRED.
   - [ ] 7.6 Check German playback by ear on a device with a German voice.
-  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10 (S8-8, S8-9)_
+  - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10 (S8-8, S8-9)_
 
 ## Notes
 

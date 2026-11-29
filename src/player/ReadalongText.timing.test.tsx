@@ -35,6 +35,11 @@ describe('wordsFromLineTimings', () => {
     expect(wordsFromLineTimings('Fire, fire!', [{ word: 'water', startMs: 0, endMs: 300 }])).toBeUndefined();
     expect(wordsFromLineTimings('one two', [{ word: 'two', startMs: 0, endMs: 300 }, { word: 'one', startMs: 350, endMs: 700 }])).toBeUndefined();
   });
+  it('matches whole words only, so a short word never lands inside a longer one', () => {
+    expect(wordsFromLineTimings('start a fire', [{ word: 'a', startMs: 0, endMs: 100 }])).toEqual([{ start: 6, end: 7, startMs: 0, endMs: 100 }]);
+    expect(wordsFromLineTimings("'n Brand", [{ word: "'n", startMs: 0, endMs: 100 }, { word: 'Brand', startMs: 150, endMs: 600 }])?.map((word) => word.start)).toEqual([0, 3]);
+    expect(wordsFromLineTimings('fire, fire!', [{ word: 'fire', startMs: 0, endMs: 300 }])).toEqual([{ start: 0, end: 4, startMs: 0, endMs: 300 }]);
+  });
   it('rejects timings that go backwards or have no length', () => {
     expect(wordsFromLineTimings('one two', [{ word: 'one', startMs: 500, endMs: 800 }, { word: 'two', startMs: 100, endMs: 300 }])).toBeUndefined();
     expect(wordsFromLineTimings('one', [{ word: 'one', startMs: 300, endMs: 300 }])).toBeUndefined();

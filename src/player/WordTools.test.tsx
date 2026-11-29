@@ -53,6 +53,16 @@ it('shows nothing outside the authored age groups and stops on mute', () => {
   expect(screen.getByRole('button', { name: 'Sound it out' }).hasAttribute('disabled')).toBe(true);
 });
 
+it('clears the unavailable message on mute', async () => {
+  stubAudio(() => Promise.reject(new Error('missing')));
+  const view = render(<WordTools items={items} locale="en" ageGroupId="6-9" muted={false} onStart={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound it out' }));
+  expect(await screen.findByText('This sound is not available right now.')).toBeTruthy();
+  view.rerender(<WordTools items={items} locale="en" ageGroupId="6-9" muted onStart={vi.fn()} />);
+  expect(screen.queryByText('This sound is not available right now.')).toBeNull();
+  expect(screen.getByRole('status').textContent).toBe('');
+});
+
 it('labels the controls in Afrikaans', async () => {
   stubAudio(() => Promise.reject(new Error('missing')));
   render(<WordTools items={items} locale="af" ageGroupId="6-9" muted={false} onStart={vi.fn()} />);

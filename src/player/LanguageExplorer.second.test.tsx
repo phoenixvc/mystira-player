@@ -14,12 +14,15 @@ const pair: LanguagePair = {
   links: [{ en: 'no flame', af: 'geen vlam nie' }],
   soundSpelling: [{ id: 'vlam', word: 'vlam', ageGroups: ['6-9'], spell: [...'vlam'].map((letter) => ({ letter, clipUrl: `/${letter}.mp3` })) }],
 };
-function stubSpeech() {
+function stubSpeech(voices: { lang: string }[] = [{ lang: 'de-DE' }]) {
   const speak = vi.fn();
   const cancel = vi.fn();
-  vi.stubGlobal('speechSynthesis', { speak, cancel });
+  const listeners: Array<() => void> = [];
+  const synth = { speak, cancel, voices, getVoices: () => synth.voices,
+    addEventListener: (_: string, listener: () => void) => { listeners.push(listener); }, removeEventListener: vi.fn() };
+  vi.stubGlobal('speechSynthesis', synth);
   vi.stubGlobal('SpeechSynthesisUtterance', class { lang = ''; onend?: () => void; onerror?: () => void; constructor(public text: string) {} });
-  return { speak, cancel };
+  return { speak, cancel, synth, voicesChanged: () => listeners.forEach((listener) => listener()) };
 }
 
 describe('German as the second language', () => {
@@ -53,6 +56,19 @@ describe('German as the second language', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Compare English and German' }));
     expect(screen.getByRole('button', { name: 'Deutsch noch einmal hören' }).hasAttribute('disabled')).toBe(true);
     expect(screen.getByText('No German voice on this device.')).toBeTruthy();
+  });
+  it('treats a speech API with no German voice as no voice, and enables replay when one arrives', () => {
+    const { speak, synth, voicesChanged } = stubSpeech([{ lang: 'en-US' }]);
+    render(<LanguageExplorer pair={pair} locale="en" second="de" muted={false} onExplore={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Compare English and German' }));
+    const replay = screen.getByRole('button', { name: 'Deutsch noch einmal hören' });
+    expect(replay.hasAttribute('disabled')).toBe(true);
+    expect(screen.getByText('No German voice on this device.')).toBeTruthy();
+    fireEvent.click(replay);
+    expect(speak).not.toHaveBeenCalled();
+    act(() => { synth.voices = [{ lang: 'de_DE' }]; voicesChanged(); });
+    expect(replay.hasAttribute('disabled')).toBe(false);
+    expect(screen.queryByText('No German voice on this device.')).toBeNull();
   });
   it('renders nothing when the requested second language is missing from the pair', () => {
     const view = render(<LanguageExplorer pair={{ ...pair, de: undefined }} locale="en" second="de" muted={false} onExplore={vi.fn()} />);
