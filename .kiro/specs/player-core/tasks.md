@@ -1,8 +1,12 @@
 # Implementation Plan
 
+## Overview
+
 Tasks are grouped by implementation boundary. Checked items are present in the current feature branch and have been verified; unchecked items remain. This core list covers Requirements 1–12 and 16–21 only.
 
-## Four-spec scope and cleanup
+## Tasks
+
+### Four-spec scope and cleanup
 
 - [x] 1. Align core requirements, design and tasks with the four-spec boundary.
   - [x] 1.1 Confirm four total specs: player-core; choices/hotspots; sequence; inspect.
@@ -10,7 +14,7 @@ Tasks are grouped by implementation boundary. Checked items are present in the c
   - [x] 1.3 Move assessment/research/result compilation, practice answers, check-specific schema/scoring and shared mode/check-confirmation design to Spec 2.
   - [x] 1.4 Reconcile the core task list with the corrected requirements and design.
 
-## Implementation tasks
+### Implementation tasks
 
 - [x] 2. Create the app scaffold and test runner.
   - [x] 2.1 Configure Vite, React 19, strict TypeScript and pnpm.
@@ -66,3 +70,27 @@ Tasks are grouped by implementation boundary. Checked items are present in the c
   - [x] 9.2 Run typecheck, core tests, build and accessibility harness.
   - [x] 9.3 Map every core requirement to implementation and verification evidence in `verification.md` under the continue-only scope.
   - Requirements: 1–12, 16–21
+
+## Notes
+
+- Task numbers, task text and checkbox states are tracked by ID and must not change.
+- Requirement references use the numbering in `requirements.md`.
+- Practice/check answers, assessment and research flow belong to Spec 2.
+
+## Task Dependency Graph
+
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1", "1.2", "1.3", "1.4"] },
+    { "id": 1, "tasks": ["2.1", "2.2", "2.3"] },
+    { "id": 2, "tasks": ["3.1", "3.2", "3.3", "3.4", "3.5"] },
+    { "id": 3, "tasks": ["4.1", "4.2", "4.3", "4.4", "4.5", "4.6", "4.7", "4.8"] },
+    { "id": 4, "tasks": ["5.1", "5.2", "5.3", "5.4", "5.5", "5.6", "5.7"] },
+    { "id": 5, "tasks": ["6.1", "6.2", "6.3", "6.4"] },
+    { "id": 6, "tasks": ["7.1", "7.2", "7.3", "7.4", "7.5"] },
+    { "id": 7, "tasks": ["8.1", "8.2", "8.3"] },
+    { "id": 8, "tasks": ["9.1", "9.2", "9.3"] }
+  ]
+}
+```

@@ -1802,7 +1802,7 @@ Loaded at startup by `src/app/config.ts`, validated with a Zod schema, and provi
 
 *For any* session and any `answerRequestId`, calling `respond` twice with the same `answerRequestId` shall return the same Step without re-processing the answer or advancing the session a second time.
 
-**Validates: Requirement 8.1**
+**Validates: Requirements 8.1**
 
 ## Error Handling
 

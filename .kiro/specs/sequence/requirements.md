@@ -1,66 +1,88 @@
-# Requirements: sequence
+# Requirements Document
 
 ## Introduction
 
 Spec 3 of the four core interaction specs. It defines the `sequence` interaction and its renderer/answer contract. Shared open, practice and check behavior, feedback, answer privacy and check confirmation come from [choices-hotspots](../choices-hotspots/requirements.md). The item order is engine-owned; the player never shuffles items.
 
+## Glossary
+
+- **Sequence_Schema**: The validation schema for the `sequence` interaction and its items.
+- **Sequence_Renderer**: The player component that renders the `sequence` interaction and collects the child's ordered answer.
+- **Player**: The mystira-player front end that renders nodes and submits answers.
+- **Engine**: The component that owns correctness, initial item order and node compilation. The Player never decides these.
+- **Runtime_Node**: The node the Engine hands to the Player, with raw story answer fields removed.
+- **Local_Block**: The transformed `local` block on a node, defined by Spec 2, that carries practice-only data such as `local.order`.
+- **Item**: One entry in a sequence, with a stable unique `id`, a text `label`, and optional `imageUrl` and `alt` text.
+- **Standalone_Demo**: The standalone shell of the player that renders enabled interactions.
+
 ## Requirements
 
-### Requirement 1: Sequence content schema
+### Requirement 1: Sequence content schema (Requirement 1)
 
-**User Story:** As a content author, I want to define a bounded list of ordered items, so a child can arrange them into a meaningful sequence.
-
-#### Acceptance Criteria
-
-1. THE Sequence Schema SHALL accept 3 to 5 items, each with a stable unique `id`, a text `label`, and optional `imageUrl` and `alt` text.
-2. THE Sequence Schema SHALL reject duplicate item IDs and lists outside the supported item count.
-3. THE runtime node SHALL carry any practice-only correct order only in the transformed `local` block defined by Spec 2; raw story answer fields SHALL NOT be copied to the renderer node.
-
-### Requirement 2: Engine-supplied item order
-
-**User Story:** As a child, I want the items presented in a mixed order, so I can arrange them myself.
+**User Story:** As a content author, I want to define a bounded list of ordered items, so that a child can arrange them into a meaningful sequence.
 
 #### Acceptance Criteria
 
-1. THE Engine SHALL supply the initial item order in the sequence node.
-2. THE Player SHALL render items in the supplied order and SHALL NOT shuffle or otherwise reorder them during initialization.
-3. WHEN a session resumes with the same current sequence node, THE Player SHALL render the order supplied by that node and SHALL NOT generate a new order.
+1. THE Sequence_Schema SHALL accept 3 to 5 Items, each with a stable unique `id`, a text `label`, and optional `imageUrl` and `alt` text.
+2. THE Sequence_Schema SHALL reject duplicate Item IDs and lists outside the supported Item count.
+3. THE Runtime_Node SHALL carry any practice-only correct order only in the Local_Block defined by Spec 2.
+4. THE Engine SHALL omit raw story answer fields from the Runtime_Node.
 
-### Requirement 3: Sequence interaction
+### Requirement 2: Engine-supplied item order (Requirement 2)
 
-**User Story:** As a child, I want to place items in order and correct my work before submitting.
-
-#### Acceptance Criteria
-
-1. THE Sequence Renderer SHALL let the child place each item into an ordered answer list using pointer or keyboard input.
-2. THE Sequence Renderer SHALL provide an Undo action that removes the most recently placed item without losing the remaining order.
-3. THE Sequence Renderer SHALL provide an explicit Done action and SHALL NOT submit automatically when all items are placed.
-4. WHEN Done is activated, THE Player SHALL submit an answer of kind `sequence` containing the selected item IDs in their chosen order.
-5. THE Sequence Renderer SHALL identify placed and remaining items to assistive technology and SHALL expose keyboard-operable controls.
-
-### Requirement 4: Shared modes and feedback
-
-**User Story:** As a child, I want sequence interactions to behave like other interactions in each mode.
+**User Story:** As a child, I want the items presented in a mixed order, so that I can arrange them myself.
 
 #### Acceptance Criteria
 
-1. THE Sequence Renderer SHALL use the shared mode classifier and practice feedback contract defined in Spec 2.
-2. IN open and check modes, THE Player SHALL submit the answer to the Engine without determining correctness locally.
-3. IN practice mode, THE Player MAY compare the answer to the transformed `local.order` value and SHALL use Spec 2's feedback ladder and `revealAfter` behavior.
-4. THE Player SHALL preserve the explicit Done/confirmation flow for check submissions.
+1. THE Engine SHALL supply the initial Item order in the sequence node.
+2. THE Player SHALL render Items in the supplied order during initialization.
+3. THE Player SHALL leave the supplied Item order unshuffled and unreordered during initialization.
+4. WHEN a session resumes with the same current sequence node, THE Player SHALL render the order supplied by that node.
+5. WHEN a session resumes with the same current sequence node, THE Player SHALL leave the order ungenerated by the Player.
 
-### Requirement 5: Presentation and accessibility
+### Requirement 3: Sequence interaction (Requirement 3)
 
-**User Story:** As a child using different devices or input methods, I want sequence controls that are clear and usable.
+**User Story:** As a child, I want to place items in order and correct my work before submitting, so that my answer is the one I meant.
 
 #### Acceptance Criteria
 
-1. THE Sequence Renderer SHALL meet the active age-density target for controls and tap targets.
-2. THE Sequence Renderer SHALL provide visible focus, accessible labels and status announcements for placement and Undo.
-3. WHERE reduced motion is enabled, THE Sequence Renderer SHALL avoid non-essential movement while preserving state feedback.
-4. Sequence controls SHALL remain usable while dialogue audio is playing; interaction input stops current speech according to the shared audio lifecycle.
+1. THE Sequence_Renderer SHALL let the child place each Item into an ordered answer list using pointer or keyboard input.
+2. THE Sequence_Renderer SHALL provide an Undo action that removes the most recently placed Item without losing the remaining order.
+3. THE Sequence_Renderer SHALL provide an explicit Done action.
+4. WHEN all Items are placed, THE Sequence_Renderer SHALL wait for the Done action before submitting.
+5. WHEN Done is activated, THE Player SHALL submit an answer of kind `sequence` containing the selected Item IDs in their chosen order.
+6. THE Sequence_Renderer SHALL identify placed and remaining Items to assistive technology.
+7. THE Sequence_Renderer SHALL expose keyboard-operable controls.
 
-### Requirement 6: Configuration and unsupported behavior
+### Requirement 4: Shared modes and feedback (Requirement 4)
+
+**User Story:** As a child, I want sequence interactions to behave like other interactions in each mode, so that the player feels consistent.
+
+#### Acceptance Criteria
+
+1. THE Sequence_Renderer SHALL use the shared mode classifier and practice feedback contract defined in Spec 2.
+2. WHILE the interaction mode is open or check, THE Player SHALL submit the answer to the Engine without determining correctness locally.
+3. WHILE the interaction mode is practice, THE Player MAY compare the answer to the transformed `local.order` value.
+4. WHILE the interaction mode is practice, THE Player SHALL use Spec 2's feedback ladder and `revealAfter` behavior.
+5. THE Player SHALL preserve the explicit Done and confirmation flow for check submissions.
+
+### Requirement 5: Presentation and accessibility (Requirement 5)
+
+**User Story:** As a child using different devices or input methods, I want sequence controls that are clear and usable, so that I can complete the sequence my way.
+
+#### Acceptance Criteria
+
+1. THE Sequence_Renderer SHALL meet the active age-density target for controls and tap targets.
+2. THE Sequence_Renderer SHALL provide visible focus, accessible labels and status announcements for placement and Undo.
+3. WHERE reduced motion is enabled, THE Sequence_Renderer SHALL avoid non-essential movement while preserving state feedback.
+4. WHILE dialogue audio is playing, THE Sequence_Renderer SHALL keep its controls usable.
+5. WHEN the child provides interaction input while dialogue audio is playing, THE Player SHALL stop the current speech according to the shared audio lifecycle.
+
+### Requirement 6: Configuration and unsupported behavior (Requirement 6)
+
+**User Story:** As a maintainer, I want sequence support controlled by configuration, so that the interaction can be enabled or disabled per deployment.
+
+#### Acceptance Criteria
 
 1. WHEN `sequence` is absent from `config.interactions.enabled`, THE Engine SHALL return the shared unsupported state for sequence content.
-2. WHEN `sequence` is enabled, THE standalone demo SHALL render the interaction without requiring app-specific knowledge of child identity.
+2. WHEN `sequence` is enabled, THE Standalone_Demo SHALL render the interaction without requiring app-specific knowledge of child identity.

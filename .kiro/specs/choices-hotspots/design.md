@@ -4,19 +4,29 @@
 
 Spec 2 adds choice and hotspot interactions and defines shared practice/check behavior for all four interaction specs. Core Engine interfaces, generic session protocol and shared scene presentation remain authoritative in player-core.
 
-## Ownership and traceability
+### Ownership and traceability
 
 This spec owns the check-node refinements migrated from player-core Requirements 2.2–2.3; assessment/research/result compilation from Requirements 5.5–5.7; check-specific navigation and scoring from Requirements 8.5–8.6; task omission from Requirement 11.3; assessment and follow-up demo entry points from Requirement 19.3; and shared mode/check confirmation from Requirements 13–15.
+
+In the code blocks below, "Requirement N" comments refer to the player-core numbering where the code was first written. Within this spec the requirements are numbered 1 to 7 (legacy CH1 to CH6 plus cross-spec invariants).
+
+## Architecture
 
 ### Check schema invariants
 
 Apply check refinements to the completed node union so they run after discriminated-union parsing. Reject local or task on check nodes, reject reveal on hotspot spots in checks, and reject attempt 2 with scored true. Cover each invalid invariant with validator tests. Do not use omit where it would silently strip invalid content.
 
-## Choice and hotspot rendering
+### Cross-spec reuse
+
+Sequence and inspect use the same mode classification, feedback ladder, answer submission and lifecycle conventions. Their interaction-specific placement/inspection behavior remains in their own specs. Do not introduce duplicate mode classifiers or check-confirmation implementations.
+
+## Components and Interfaces
+
+### Choice and hotspot rendering
 
 Choice and hotspot components consume typed runtime nodes and submit stable IDs using the core Engine respond contract. Both are gated by config interactions.enabled. Components use the shared mode classifier; correctness stays in the Engine in open and check modes. In practice, the local block supports deterministic feedback. Hotspot practice must not mark a wrong location with an explicit miss indicator.
 
-### Frozen practice outcome contract (task 0)
+#### Frozen practice outcome contract (task 0)
 
 Baton Spec 2 decision `e3f1c06f` approves answer-specific wrong-choice feedback and an optional changed scene image with an explanatory line after a correct practice choice, before Next. Task 0 freezes the following authoring and runtime contract for Spec 2. This is a design decision; schema, compiler and renderer implementation remain in tasks 1–6. Existing practice stories without `outcomes` stay valid.
 
@@ -42,7 +52,7 @@ The compiler maps authored outcomes into typed `local.outcomes` entries and maps
 
 For a wrong practice selection, look up that ID's `on_wrong` first. If absent, use per-try `practice.on_wrong[n-1]`, then `practice.hint`, then “Not yet. Try again.” An authored keyed message still increments the wrong-try count and does not bypass `revealAfter`. Hotspots retain the no-wrong-location-marker rule. For a correct practice choice without `on_correct`, preserve the existing progression. With `on_correct`, hold the correct selection and wrong-try count locally; keep the current node active; replace only its displayed scene image when supplied; show the explanatory line as text; and begin recorded audio or speech fallback when narration is enabled. Suppress scene `autoAdvance` for this presentation. Enable Next when narration finishes. If narration is disabled, unavailable, or fails, enable Next as soon as text appears. Offer an explicit skip/continue-without-audio control while narration is pending so a stalled playback cannot trap the child; that control enables Next. Next submits the held answer once with `wrongTries`, then uses the Engine's returned Step. Repeated Next or network retries preserve the same `answerRequestId` until the response resolves. Navigation away, replay, or session switch cancels stale audio and presentation.
 
-## Assessment/research/result compilation
+### Assessment/research/result compilation
 
 After assessment and follow-up nodes compile, the standalone demo shell obtains their start IDs from the Engine or its local-demo adapter, rather than hard-coding scene IDs. It enables an entry point only when the target node and its interaction are supported by the current build. Selecting an enabled entry point starts a new session at that node; first-attempt and unscored follow-up rules remain Engine-owned. Core leaves these options disabled until this path is verified.
 
@@ -297,9 +307,7 @@ function assertNoAnswerOnNode(node: Node): void {
 
 
 
-## Shared mode machinery
-
-### 6. Shared mode machinery (Requirements 13, 14, 15)
+### Shared mode machinery (player-core Requirements 13, 14, 15)
 
 #### `modes.ts` — Classification (Requirement 13)
 
@@ -434,23 +442,36 @@ function CheckConfirmation({ node, onSubmit, inFlight }: CheckConfirmationProps)
   </button>
 }
 ```
+## Data Models
 
+This spec adds no standalone data store. It uses the Node, Step, Answer and Engine types from player-core, plus these shapes shown in Components and Interfaces: the `local.outcomes` entries (`onWrong`, `onCorrect` with `image?: { imageUrl, alt }` and `line: Narration`) from the frozen practice outcome contract, `DemoSelection`, `Session`, `FeedbackResult` and `CheckConfirmationProps`. The exact choice/hotspot outcome types belong in the interaction schemas in task 1.3.
 
+## Correctness Properties
 
+*A property is a characteristic or behavior that should hold true across all valid executions of a system-essentially, a formal statement about what the system should do. Properties serve as the bridge between human-readable specifications and machine-verifiable correctness guarantees.*
 
-## Correctness properties
-
-### Property: Mode totality
+### Property 1: Mode totality
 
 For any valid runtime node, the shared mode classifier returns exactly one of `open`, `practice`, or `check`, deterministically. Validate across generated node types and local-block presence.
 
-### Property: Answer-stripping invariant
+**Validates: Requirements 4.1, 4.2, 4.3, 4.4**
+
+### Property 2: Answer-stripping invariant
 
 For any supported story and profile, compiled runtime nodes never expose raw answer values from practice blocks or assessment answers. Practice may carry only the transformed local representation; assessment answers remain Engine-private.
 
-### Property: Check-node invariants
+**Validates: Requirements 3.3, 3.8, 5.5, 5.8**
+
+### Property 3: Check-node invariants
 
 For any generated check node, `local`, `task`, and forbidden hotspot `reveal` fields are rejected; attempt 2 cannot be scored; and `canGoBack` is false. Valid checks retain their Engine-private answer data and render the confirmation step.
-## Cross-spec reuse
 
-Sequence and inspect use the same mode classification, feedback ladder, answer submission and lifecycle conventions. Their interaction-specific placement/inspection behavior remains in their own specs. Do not introduce duplicate mode classifiers or check-confirmation implementations.
+**Validates: Requirements 3.1, 3.2, 3.6, 3.7, 6.2**
+
+## Error Handling
+
+This spec adds no separate error-handling model. Invalid check nodes (local block, task, reveal on a hotspot, or attempt 2 with scored true) and invalid practice outcomes are rejected by schema validation. A `respond` call with a stale version throws `EngineError { kind: "conflict" }`, and `back` answers are rejected with a conflict when `canGoBack` is false. A retry after an error reuses the same `answerRequestId`, and the Engine idempotency check returns the original result without re-scoring.
+
+## Testing Strategy
+
+Cover each invalid check invariant with validator tests (task 1.2). Property tests cover mode totality, the answer-stripping invariant and the check-node invariants in Correctness Properties (task 6.1). Component tests and example-based tests cover choice and hotspot rendering and check confirmation. Task 6.4 lists the cases to cover: keyed-feedback precedence, absent outcome fallback, changed-image and line ordering, narration disabled, failed or stalled access, explicit skip, auto-advance suppression, retry idempotency and check-mode answer privacy. Each property test should carry a tag of the form `Feature: choices-hotspots, Property N: <title>`. The repository has no property-testing library installed, so choosing one is left to task 6.1.
