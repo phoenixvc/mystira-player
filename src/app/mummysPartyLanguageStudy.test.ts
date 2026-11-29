@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import english from './mummysPartyVoiceManifest.json';
 import afrikaans from './mummysPartyVoiceManifest.af.json';
+import timing from './mummysPartyTiming.json';
 import storyRaw from '../../content/manor/fire-door.story.yaml?raw';
 import { parse } from 'yaml';
 import { createMummysPartyLanguagePair } from './mummysPartyLanguageStudy';
@@ -32,8 +33,29 @@ describe('Mummy’s Party language study', () => {
     expect(mummysPartyLanguagePair(after.sceneId, 0, after.text, `/mummys-party/audio/en/${after.file}`)?.links.map((link) => link.af)).toContain('geen vlam nie');
     const max = english.lines.find((line) => line.sceneId === 'max_s1_01' && line.lineIndex === 0)!;
     expect(mummysPartyLanguagePair(max.sceneId, 0, max.text, `/mummys-party/audio/en/${max.file}`)?.links.some((link) => link.en === 'fire hazards')).toBe(true);
-    expect(mummysPartyLanguagePair(max.sceneId, 0, max.text, `/mummys-party/audio/en/${max.file}`)?.af.words).toBeUndefined();
     const table = english.lines.find((line) => line.sceneId === 'spot_table' && line.lineIndex === 0)!;
-    expect(mummysPartyLanguagePair(table.sceneId, 0, table.text, `/mummys-party/audio/en/${table.file}`)?.en.words).toBeUndefined();
+    const pilotKeys = new Set(['spot_table:0', 'max_s1_01:0']);
+    expect(timing.clips).toHaveLength(4);
+    for (const line of english.lines.filter((entry) => entry.lineIndex >= -1)) {
+      const lineIndex = line.lineIndex === -1 ? 0 : line.lineIndex;
+      const pair = mummysPartyLanguagePair(line.sceneId, lineIndex, line.text, `/mummys-party/audio/en/${line.file}`)!;
+      const hasPilotTiming = pilotKeys.has(`${line.sceneId}:${lineIndex}`);
+      for (const locale of ['en', 'af'] as const) {
+        if (!hasPilotTiming) {
+          expect(pair[locale].words).toBeUndefined();
+          continue;
+        }
+        const clip = timing.clips.find((entry) => entry.sceneId === line.sceneId && entry.lineIndex === lineIndex && entry.locale === locale)!;
+        expect(pair[locale].audioUrl).toContain(`/audio/${locale}/${clip.file}`);
+        expect(pair[locale].words?.map(({ text, startMs, endMs }) => ({ text, startMs, endMs }))).toEqual(clip.words);
+        expect(pair[locale].words?.every((word) => word.start !== undefined && word.end !== undefined
+          && word.end > word.start && word.endMs > word.startMs)).toBe(true);
+      }
+    }
+    const tablePair = mummysPartyLanguagePair(table.sceneId, 0, table.text, `/mummys-party/audio/en/${table.file}`)!;
+    expect(tablePair.soundSpelling?.[0]?.word.toLowerCase()).toBe('binne');
+    expect(tablePair.soundSpelling?.[0]?.sound?.groups.map((group) => group.text)).toEqual(['bin', 'ne']);
+    expect(tablePair.soundSpelling?.[0]?.spell?.map((letter) => letter.letter)).toEqual(['b', 'i', 'n', 'n', 'e']);
+    expect(mummysPartyLanguagePair(max.sceneId, 0, max.text, `/mummys-party/audio/en/${max.file}`)?.soundSpelling).toBeUndefined();
   });
 });

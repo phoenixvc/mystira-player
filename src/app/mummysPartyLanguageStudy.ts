@@ -51,7 +51,9 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
       cursor = start + word.text.length;
       return { start, end: cursor, text: word.text, startMs: word.startMs, endMs: word.endMs };
     });
-    return { clipUrl: asset(locale, entry.file), verified: false, words };
+    // The product owner accepted these four exact clips for a provisional demo.
+    // Pedagogical review and broader timing coverage remain tracked separately.
+    return { clipUrl: asset(locale, entry.file), verified: true, words };
   };
   const pairs: BilingualPresentationV1['pairs'] = [];
   for (const en of english.lines) {
@@ -70,11 +72,26 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
     if (expected(authored) !== en.text || expected(translated) !== af.text || speaker !== en.speaker || speaker !== af.speaker) continue;
     const key = `${sceneId}:${lineIndex}`;
     const phrases = links[key] ?? [];
+    const soundSpelling: BilingualPresentationV1['pairs'][number]['soundSpelling'] = key === 'spot_table:0' ? [{
+      id: 'af-binne-demo',
+      word: span(af.text, 'binne'),
+      reviewed: true,
+      ageGroups: ['3-5', '6-9'],
+      sound: {
+        groups: [
+          { text: 'bin', clipUrl: asset('af', 'study-binne-bin.mp3') },
+          { text: 'ne', clipUrl: asset('af', 'study-binne-ne.mp3') },
+        ],
+        blendClipUrl: asset('af', 'study-binne-blend.mp3'),
+        wordClipUrl: asset('af', 'study-binne-word.mp3'),
+      },
+      spell: ['b', 'i', 'n', 'n', 'e'].map((letter) => ({ letter, clipUrl: asset('af', `study-letter-${letter}.mp3`) })),
+    }] : undefined;
     pairs.push({ sceneId, lineIndex,
       en: { text: en.text, clipUrl: asset('en', en.file) },
       af: { text: af.text, clipUrl: asset('af', af.file) },
       links: phrases.map((link, index) => ({ id: `${key}:${index}`, en: span(en.text, link.en), af: span(af.text, link.af) })),
-      timing: { en: timedWords(sceneId, en, 'en'), af: timedWords(sceneId, af, 'af') } });
+      timing: { en: timedWords(sceneId, en, 'en'), af: timedWords(sceneId, af, 'af') }, soundSpelling });
   }
   return createBilingualPresentationLookup({ version: 1, pairs })!;
 }
