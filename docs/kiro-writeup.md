@@ -96,6 +96,8 @@ On 2026-11-29 the product owner accepted the pilot timing, sound groups and reco
 
 The follow-up visual pass moved choice questions into a compact lower-centre prompt on desktop and kept them below the artwork on narrow screens. A single dialogue card now places the speaker portrait and name beside the line, then stacks them above it on mobile. Local desktop and 390 px browser captures showed the first Max choice in Afrikaans without the former overlapping instruction and speech blocks.
 
+Spec 8 task 0.3 froze the optional version 1 bilingual presentation record as host-supplied data, with exact scene, line, text and active-clip matching. The Mummy's Party adapter and a separate element host both use it; Story YAML 2.1 and Engine answers remain outside this contract. The [contract review](../.kiro/specs/bilingual-learning/contract-review.md) now distinguishes the product owner's provisional timing and `binne` demo acceptance from the still pending Afrikaans speaker and educator review. The task list marks only the technical contract freeze complete.
+
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.

@@ -1,6 +1,6 @@
 # Spec 8 task 0: bilingual demo and contract review
 
-Status: technical inventory and proposed v1 contract, 28 November 2026. The Afrikaans teaching copy, phrase meaning, pronunciation, timing and age fit remain **demo content pending Afrikaans-speaker and educator review**. This note is not pedagogical acceptance.
+Status: technical inventory from 28 November 2026; version 1 host presentation contract frozen on 29 November 2026. The Afrikaans teaching copy, phrase meaning, pronunciation, timing and age fit remain **demo content pending Afrikaans-speaker and educator review**. This note is not pedagogical acceptance.
 
 ## Current first-piece paths
 
@@ -39,13 +39,13 @@ The English and Afrikaans voice manifests each have 28 entries for this piece: 2
 | max_s1_04_after | 0 | mummy | mummy-d42f883e0263a4d14ca4.mp3 | mummy-4ecdf15b918a5ff0c2ce.mp3 | |
 | max_s1_05 | 0 | ghost | ghost-397a2ea453766bfdc5b4.mp3 | ghost-d1a5eadc669a05b37dff.mp3 | |
 
-`src/app/mummysPartyTiming.json` has exactly four generated word-timing records: `spot_table:0` and `max_s1_01:0`, each in English and Afrikaans. Each matches its manifest scene, line, text and filename in the current source inventory. They have **not** been checked against audible playback by an Afrikaans speaker, so this note does not call them verified. The other 18 comparable dialogue/description lines have no timing record and should stay readable without moving highlights. The five distinct guide utterances (eight uses) are outside comparison and timing. No paired clip exists for the opening video.
+`src/app/mummysPartyTiming.json` has exactly four generated word-timing records: `spot_table:0` and `max_s1_01:0`, each in English and Afrikaans. Each matches its manifest scene, line, text and filename in the current source inventory. The product owner accepted these exact clips for a provisional demo on 29 November. They have **not** been checked against audible playback by an Afrikaans speaker, so this note does not claim pedagogical verification. The other 18 comparable dialogue/description lines have no timing record and stay readable without moving highlights. The five distinct guide utterances (eight uses) are outside comparison and timing. No paired clip exists for the opening video.
 
-Local browser audio metadata confirms all four pilot files load. Their durations and final generated timestamp endpoints match: `spot_table` English 3158 ms, Afrikaans 4320 ms; `max_s1_01` English 2740 ms, Afrikaans 4480 ms. This bounds check does not establish where spoken words begin or end. Keep their `verified` flags false until the exact clips are heard and each word boundary is approved.
+Local browser audio metadata confirms all four pilot files load. Their durations and final generated timestamp endpoints match: `spot_table` English 3158 ms, Afrikaans 4320 ms; `max_s1_01` English 2740 ms, Afrikaans 4480 ms. This bounds check does not establish where spoken words begin or end. The demo adapter sets their technical `verified` flags true under the product owner's provisional acceptance; keep broader timing disabled until the exact clips are heard and each word boundary is approved.
 
 ## Current coupling and gaps
 
-`App` obtains the lookup from `loadLocalDemo`; that host imports the Mummy's Party story, Afrikaans preview, both voice manifests, timing JSON and curated phrase map. `Player` receives a lookup prop. The element host can now supply a versioned presentation record independently. The lookup validates scene ID, displayed line index, exact current text and active `Step` audio URL. A stale or missing active clip suppresses comparison without changing normal playback. The pilot timestamps are generated and unverified, so they no longer produce moving highlights. Authored phrase spans distinguish repeated words. The generic implementation is recorded below.
+`App` obtains the lookup from `loadLocalDemo`; that host imports the Mummy's Party story, Afrikaans preview, both voice manifests, timing JSON and curated phrase map. `Player` receives a lookup prop. The element host can supply a versioned presentation record independently. The lookup validates scene ID, displayed line index, exact current text and active `Step` audio URL. A stale or missing active clip suppresses comparison without changing normal playback. The product owner accepted the four exact pilot timing records for provisional demo use on 29 November, so those four now animate readalong; audible word-boundary and educator review remain open. Authored phrase spans distinguish repeated words.
 
 ## Task 1 hardening evidence
 
@@ -53,7 +53,7 @@ The lookup tests exercise every voiced English and Afrikaans first-piece line ag
 
 Playwright opened the local branch at 1280×800 and 390×844. Zoe reached `spot_table_after` through the pumpkin-lantern choice and Next in both languages; Max reached `max_s1_01_after` through the battery-candle choice in both languages. The first-scene comparison opened in all four profile/language combinations; Max's second line also showed the mummy pair. The narrow artwork hotspots had overlapping minimum-size rectangles, so narrow screens now show separate object choices below the scene. Instruction and dialogue cards have a visible gap, long narrow titles wrap, and the desktop choice and comparison panels do not overlap. Keyboard Tab reached Replay English with a 3 px focus outline. Reduced-motion emulation removed the stage animation. Muting stops comparison replay and disables its replay buttons. This is technical browser and component evidence, not audible timing or educator acceptance.
 
-## Proposed optional v1 presentation contract
+## Frozen technical version 1 presentation contract
 
 Use **host-supplied presentation data first**, mapped into the Player independently of Story YAML 2.1. This preserves the existing content schema and lets a second host prove portability before authoring fields are added. A later Story YAML adapter may emit the same record. No Engine method, `Answer` variant or story transition is added.
 
@@ -71,13 +71,21 @@ type BilingualPresentationV1 = {
       verified: boolean;
       words: Array<{ start: number; end: number; text: string; startMs: number; endMs: number }>;
     }>>;
+    soundSpelling?: Array<{
+      id: string;
+      word: { start: number; end: number; text: string }; // Afrikaans span
+      reviewed: boolean;
+      ageGroups: AgeGroupId[];
+      sound?: { groups: Array<{ text: string; clipUrl: string }>; blendClipUrl: string; wordClipUrl: string };
+      spell?: Array<{ letter: string; clipUrl: string }>;
+    }>;
   }>;
 };
 ```
 
 The host normalizes authored description audio to displayed line index 0 before lookup; guide prompts remain separate. The validator requires unique `(sceneId, lineIndex)` and link IDs, nonblank text, usable HTTP(S) or relative clip URLs, in-range UTF-16 text spans, exact source substrings and ordered non-overlapping time ranges. It cannot prove that host clip files exist or that word bounds fit the audio duration; hosts must verify both. A timing entry is eligible only after the host marks that exact clip `verified: true`; absent or unverified timing renders text without a moving highlight. At render time, the current scene ID, displayed line index, active locale text **and the active `Step` line's clip URL** must match the corresponding locale record. Both clip URLs must pass validation before showing comparison. If any pair check fails, omit the panel and leave ordinary playback intact. If only timing fails, retain the pair but suppress readalong. If a link fails validation, omit that link; never infer an alternative phrase.
 
-`Player` reads the validated optional record and renders learning controls, but only `Engine.respond` can submit an answer or advance the story. Replay stops normal narration, and line, scene, panel close, mute or unmount cancels comparison audio. The presentation adapter does not inspect check answers, emit raw child speech or call a voice service during playback. This is implemented as a technical v1 host contract; its teaching content is still pending educator review, and task 0.3 remains open until contract review is frozen.
+`Player` reads the validated optional record and renders learning controls, but only `Engine.respond` can submit an answer or advance the story. Replay stops normal narration, and line, scene, panel close, mute or unmount cancels comparison audio. The presentation adapter does not inspect check answers, emit raw child speech or call a voice service during playback. Version 1 is now frozen as the first reusable **host data** source, with no Story YAML 2.1 change. A later Story YAML adapter must produce this record without moving validation or story progression into the Player. Adding a breaking field or changing exact-match behavior requires a new contract version; optional additive teaching fields may remain in version 1 when invalid data can be ignored independently. The `reviewed` and `verified` flags are host assertions about content and clip timing, not proof of an external educator decision. The bundled provisional demo is identified separately from pedagogically approved content.
 
 ## Review decisions still needed
 
