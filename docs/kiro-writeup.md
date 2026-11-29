@@ -90,6 +90,8 @@ Spec 5 began with a source-backed compatibility audit against the live Mystira i
 
 Spec 8 task 2 now uses a versioned, optional bilingual presentation record. The Mummy's Party app adapts its existing manifest and curated phrases into this record, while a separate plain HTML element host supplies its own pair. Exact active text and clip matching gates Compare; invalid or absent records leave Engine progression intact. Authored text spans identify repeated phrases, and generated timing remains unverified and does not animate. The [contract review](../.kiro/specs/bilingual-learning/contract-review.md) and [tasks](../.kiro/specs/bilingual-learning/tasks.md) distinguish this technical implementation from the still pending Afrikaans speaker and educator review.
 
+The next Spec 8 branch adds generic dialogue readalong from an exact host clip with `verified: true` timing, plus an optional reviewed sound/spelling record with age-gated controls. The existing four pilot clips load and their metadata durations match the generated timing endpoints, but audible word boundaries have not been reviewed. Mummy's Party therefore still supplies no moving readalong or sound/spelling actions. The open task 3 and 4 checkboxes in the [task list](../.kiro/specs/bilingual-learning/tasks.md) preserve the speaker and educator review gate.
+
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.

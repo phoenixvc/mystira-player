@@ -1,4 +1,5 @@
 import type { LanguagePair } from './LanguageExplorer';
+import type { AgeGroupId } from '../engine/types';
 
 export type TextSpan = { start: number; end: number; text: string };
 export type BilingualPresentationV1 = {
@@ -9,6 +10,14 @@ export type BilingualPresentationV1 = {
     en: { text: string; clipUrl: string };
     af: { text: string; clipUrl: string };
     links?: Array<{ id: string; en: TextSpan; af: TextSpan }>;
+    soundSpelling?: Array<{
+      id: string;
+      word: TextSpan;
+      reviewed: boolean;
+      ageGroups: AgeGroupId[];
+      sound?: { groups: Array<{ text: string; clipUrl: string }>; blendClipUrl: string; wordClipUrl: string };
+      spell?: Array<{ letter: string; clipUrl: string }>;
+    }>;
     timing?: Partial<Record<'en' | 'af', {
       clipUrl: string;
       verified: boolean;
@@ -22,6 +31,7 @@ export type LanguagePairLookup = (sceneId: string, lineIndex: number, currentTex
 type RecordValue = Record<string, unknown>;
 const object = (value: unknown): value is RecordValue => value !== null && typeof value === 'object' && !Array.isArray(value);
 const nonblank = (value: unknown): value is string => typeof value === 'string' && value.trim().length > 0;
+const ageGroups = new Set<AgeGroupId>(['1-2', '3-5', '6-9', '10-12', '13-18', '19+']);
 
 function clipUrl(value: unknown): value is string {
   if (!nonblank(value)) return false;
@@ -56,6 +66,32 @@ function words(value: unknown, source: string, activeClip: string): LanguagePair
   return result;
 }
 
+function soundSpelling(value: unknown, afText: string): LanguagePair['soundSpelling'] {
+  if (!Array.isArray(value)) return undefined;
+  const result: NonNullable<LanguagePair['soundSpelling']> = [];
+  const seen = new Set<string>();
+  for (const entry of value) {
+    if (!object(entry) || entry.reviewed !== true || !nonblank(entry.id) || seen.has(entry.id)
+      || !span(entry.word, afText) || !/^[\p{L}]+$/u.test(entry.word.text)
+      || !Array.isArray(entry.ageGroups) || !entry.ageGroups.length
+      || !entry.ageGroups.every((age) => ageGroups.has(age)) || new Set(entry.ageGroups).size !== entry.ageGroups.length) continue;
+    const word = entry.word.text;
+    const sound = object(entry.sound) && Array.isArray(entry.sound.groups) && entry.sound.groups.length
+      && entry.sound.groups.every((group) => object(group) && nonblank(group.text) && /^[\p{L}]+$/u.test(group.text) && clipUrl(group.clipUrl))
+      && entry.sound.groups.map((group: RecordValue) => group.text).join('').toLocaleLowerCase('af-ZA') === word.toLocaleLowerCase('af-ZA')
+      && clipUrl(entry.sound.blendClipUrl) && clipUrl(entry.sound.wordClipUrl)
+      ? { groups: entry.sound.groups as { text: string; clipUrl: string }[], blendClipUrl: entry.sound.blendClipUrl, wordClipUrl: entry.sound.wordClipUrl } : undefined;
+    const letters = Array.from(word.toLocaleLowerCase('af-ZA'));
+    const spell = Array.isArray(entry.spell) && entry.spell.length === letters.length
+      && entry.spell.every((item, index) => object(item) && typeof item.letter === 'string' && item.letter.toLocaleLowerCase('af-ZA') === letters[index] && clipUrl(item.clipUrl))
+      ? entry.spell as { letter: string; clipUrl: string }[] : undefined;
+    if (!sound && !spell) continue;
+    seen.add(entry.id);
+    result.push({ id: entry.id, word, ageGroups: entry.ageGroups as AgeGroupId[], ...(sound ? { sound } : {}), ...(spell ? { spell } : {}) });
+  }
+  return result.length ? result : undefined;
+}
+
 function validatedPair(value: unknown): LanguagePair | undefined {
   if (!object(value) || !nonblank(value.sceneId) || !Number.isInteger(value.lineIndex) || (value.lineIndex as number) < 0
     || !object(value.en) || !object(value.af) || !nonblank(value.en.text) || !nonblank(value.af.text)
@@ -73,7 +109,8 @@ function validatedPair(value: unknown): LanguagePair | undefined {
   const timing = object(value.timing) ? value.timing : {};
   return { sceneId: value.sceneId, lineIndex: value.lineIndex as number,
     en: { text: en.text, audioUrl: en.clipUrl, words: words(timing.en, en.text, en.clipUrl) },
-    af: { text: af.text, audioUrl: af.clipUrl, words: words(timing.af, af.text, af.clipUrl) }, links };
+    af: { text: af.text, audioUrl: af.clipUrl, words: words(timing.af, af.text, af.clipUrl) }, links,
+    soundSpelling: soundSpelling(value.soundSpelling, af.text) };
 }
 
 /** Invalid presentation data is optional: it never changes the Engine's story path. */

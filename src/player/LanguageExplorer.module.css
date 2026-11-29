@@ -12,5 +12,8 @@
 .links { display:grid; gap:.5rem; }
 .linkList { display:flex; gap:.5rem; flex-wrap:wrap; }
 .linkList button { display:flex; gap:.55rem; align-items:center; flex-wrap:wrap; padding:.35rem .65rem; text-align:left; }
+.soundSpelling { display:grid; gap:.5rem; }
+.wordTools { display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; border-top:1px solid color-mix(in srgb,var(--mp-accent) 35%,transparent); padding-top:.6rem; }
+.wordTools button { min-height:44px; }
 .srOnly { position:absolute; width:1px; height:1px; padding:0; margin:-1px; overflow:hidden; clip:rect(0,0,0,0); white-space:nowrap; border:0; }
 @media(max-width:640px) { .sentences { grid-template-columns:1fr; } }

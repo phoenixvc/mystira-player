@@ -119,3 +119,34 @@ it('stops the old clip and resets comparison when the host replaces a valid pair
   expect(sounds.at(-1)?.pause).toHaveBeenCalled();
   expect(screen.getByRole('button', { name: 'Compare English and Afrikaans' }).getAttribute('aria-expanded')).toBe('false');
 });
+
+it('plays reviewed sound groups, blend and word in order and gates them by age and mute', () => {
+  const sounds: Array<{ src: string; onended?: () => void; pause: ReturnType<typeof vi.fn> }> = [];
+  vi.stubGlobal('Audio', class {
+    onended?: () => void;
+    onerror?: () => void;
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+    constructor(public src: string) { sounds.push(this); }
+  });
+  const learning: LanguagePair = { ...pair, soundSpelling: [{ id: 'vuur', word: 'vuur', ageGroups: ['6-9'],
+    sound: { groups: [{ text: 'v', clipUrl: '/v.mp3' }, { text: 'uur', clipUrl: '/uur.mp3' }], blendClipUrl: '/blend.mp3', wordClipUrl: '/vuur.mp3' },
+    spell: [...'vuur'].map((letter, index) => ({ letter, clipUrl: `/letter-${index}.mp3` })) }] };
+  const view = render(<LanguageExplorer pair={learning} locale="en" ageGroupId="3-5" muted={false} onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare English and Afrikaans' }));
+  expect(screen.queryByRole('button', { name: 'Sound it out' })).toBeNull();
+  view.rerender(<LanguageExplorer pair={learning} locale="en" ageGroupId="6-9" muted={false} onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Sound it out' }));
+  act(() => { sounds[0]!.onended?.(); sounds[1]!.onended?.(); sounds[2]!.onended?.(); sounds[3]!.onended?.(); });
+  expect(sounds.map((sound) => sound.src)).toEqual(['/v.mp3', '/uur.mp3', '/blend.mp3', '/vuur.mp3']);
+  fireEvent.click(screen.getByRole('button', { name: 'Spell' }));
+  expect(sounds[4]!.src).toBe('/letter-0.mp3');
+  view.rerender(<LanguageExplorer pair={learning} locale="en" ageGroupId="3-5" muted={false} onExplore={vi.fn()} />);
+  expect(sounds[4]!.pause).toHaveBeenCalled();
+  expect(screen.queryByRole('button', { name: 'Sound it out' })).toBeNull();
+  view.rerender(<LanguageExplorer pair={learning} locale="en" ageGroupId="6-9" muted={false} onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Spell' }));
+  view.rerender(<LanguageExplorer pair={learning} locale="en" ageGroupId="6-9" muted onExplore={vi.fn()} />);
+  expect(sounds[5]!.pause).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Sound it out' }).hasAttribute('disabled')).toBe(true);
+});
