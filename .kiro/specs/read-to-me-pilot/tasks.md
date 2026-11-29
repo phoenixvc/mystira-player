@@ -56,8 +56,11 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
   - [ ] 4.2 Handle interruptions and failure
     - Stop on Competing_Surface, node change, mute and unmount
     - Treat an unrequested `pause` event and `visibilitychange` to hidden as Pause with Resume offered and no auto-resume
-    - Clip error or rejected `play()` sets `failed`, goes to Silent_Mode and does not retry
-    - _Requirements: 6.1, 6.2, 6.3, 6.5, 8.3_
+    - A `pause` event after the element has ended is not an external pause
+    - Clip error, unauthorized clip, or a `play()` rejection other than the two below sets `failed`, goes to Silent_Mode and does not retry
+    - `NotAllowedError` from `play()` is not `failed`: keep text and Next or choice visible, show a Play control, and retry only when it is activated
+    - `AbortError` after the controller's own pause, stop or element replacement reports the requested `paused` or `stopped` state, not `failed`
+    - _Requirements: 6.1, 6.2, 6.3, 6.5, 8.3, 8.4, 8.5_
 
   - [ ]* 4.3 Write tests for the controller
     - **Property 7: Pause then resume reuses the audio element**
@@ -81,31 +84,32 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
   - [ ] 7.1 Add `pauseNarration()` and the `mp-narration` event to the Element
     - Add the method and the event with detail `{ sessionId, nodeId, state }` only, through the existing `emit` helper in `src/element/mystira-player.tsx`
     - Make mount, unmount and remount leave no playing audio
-    - _Requirements: 6.4, 8.4, 8.5, 8.6, 8.9_
+    - _Requirements: 6.4, 8.6, 8.7, 8.8, 8.11_
 
   - [ ] 7.2 Add the React handle and callback
     - `PlayerHandle.pauseNarration()` through an imperative handle and an `onNarration` callback prop
     - Start narration only after a user gesture and make no other network request for narration
-    - _Requirements: 8.1, 8.2, 8.7_
+    - _Requirements: 8.1, 8.2, 8.9_
 
   - [ ] 7.3 Update `docs/element-host.md`
     - Document `pauseNarration()`, `mp-narration`, the gesture rule, the media URL rule, and the `music="host"` duck rule (duck on `started` and `resumed`, restore on the other states)
     - State the acceptance levels (a) to (d) and that level (b) is not host integration or pilot acceptance
-    - _Requirements: 8.8, 9.1, 9.2, 9.3, 9.4, 9.5_
+    - _Requirements: 8.10, 9.1, 9.2, 9.3, 9.4, 9.5_
 
   - [ ]* 7.4 Write tests for the host API
     - **Property 8: Mount cycles leave no playing audio**
-    - **Validates: Requirements 6.5, 8.9**
+    - **Validates: Requirements 6.5, 8.11**
 
 - [ ] 8. Acceptance tests
   - [ ] 8.1 Write the focused acceptance tests
     - Compiler unit tests: source preference, conflict, mismatch, unresolved placeholder, lines-scene not mapped
     - Component tests with a mocked `HTMLAudioElement`: clock follows `currentTime` and does not move when only time passes; seek sets `currentTime` with no `respond` call; pause and resume use the same element with no new `Audio`; visibility change and external pause; `pauseNarration`; each Competing_Surface stops narration
     - Auto-advance negative tests: no audio, failed audio with speech available, and muted, each with no `respond` call
+    - Failure classification: `NotAllowedError` shows Play and is not `failed`; `AbortError` after the controller's own stop reports `stopped`; natural end emits `ended`, not `paused`
     - Element tests: `mp-narration` event sequence with no values in detail; unmount stops audio
     - Accessibility: axe, keyboard roving between timed words, reduced motion
     - One Playwright element-harness check with a short real audio fixture and timings
-    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 3.1, 3.3, 3.6, 4.1, 4.3, 4.5, 5.3, 6.1, 6.2, 6.3, 6.4, 6.5, 7.2, 7.4, 8.4, 8.5, 8.9_
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 3.1, 3.3, 3.6, 4.1, 4.3, 4.5, 5.3, 6.1, 6.2, 6.3, 6.4, 6.5, 7.2, 7.4, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11_
 
 - [ ] 9. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.

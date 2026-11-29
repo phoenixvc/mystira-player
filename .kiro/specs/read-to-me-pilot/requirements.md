@@ -113,7 +113,7 @@ Nothing in this spec is implemented, verified or accepted by being written.
 #### Acceptance Criteria
 
 1. WHEN a Competing_Surface starts, THE Player SHALL stop narration.
-2. WHEN the audio element fires `pause` and the Player did not initiate it, THE Narration_Controller SHALL treat it as Pause, offer Resume and not resume automatically.
+2. WHEN the audio element fires `pause`, the Player did not initiate it, and the element has not ended, THE Narration_Controller SHALL treat it as Pause, offer Resume and not resume automatically.
 3. WHEN the document `visibilityState` becomes `hidden`, THE Narration_Controller SHALL treat it as Pause, offer Resume and not resume automatically.
 4. WHEN the Host calls `pauseNarration()`, THE Narration_Controller SHALL treat it as Pause.
 5. WHEN the node changes, the Player mutes, or the Element unmounts, THE Narration_Controller SHALL stop playback and release the audio element.
@@ -140,12 +140,14 @@ Nothing in this spec is implemented, verified or accepted by being written.
 1. THE Player SHALL start recorded narration only after a user gesture.
 2. THE Player SHALL play only the authorized, stable media URLs the Host supplies and SHALL make no other network request for narration.
 3. IF a clip fails or is unauthorized, THEN THE Player SHALL enter the `failed` state, fall to Silent_Mode for that line and make no retry attempt.
-4. WHEN narration changes state, THE Element SHALL dispatch a bubbling, composed `mp-narration` event whose detail is `{ sessionId, nodeId, state }` with `state` as a Narration_State.
-5. THE Element SHALL carry no text, URL or timing value in an `mp-narration` detail.
-6. THE Element SHALL provide a `pauseNarration()` method for a Host to call when its own speech surface starts.
-7. THE React export SHALL offer `pauseNarration` through an imperative handle and the state events through a callback.
-8. WHERE `music="host"` is set, THE Host SHALL duck its music on `started` and `resumed` and restore it on `paused`, `ended`, `stopped` and `failed`.
-9. WHEN the Element is mounted, unmounted and mounted again, THE Player SHALL leave no audio element playing from the earlier mount.
+4. IF `play()` rejects with `NotAllowedError`, THEN THE Player SHALL not enter the `failed` state, SHALL keep the text and the Next or choice action visible, and SHALL try playback again only when a user activates the Play control.
+5. IF `play()` rejects because the Player itself paused, stopped or replaced the audio element, THEN THE Player SHALL report the requested `paused` or `stopped` state and not `failed`.
+6. WHEN narration changes state, THE Element SHALL dispatch a bubbling, composed `mp-narration` event whose detail is `{ sessionId, nodeId, state }` with `state` as a Narration_State.
+7. THE Element SHALL carry no text, URL or timing value in an `mp-narration` detail.
+8. THE Element SHALL provide a `pauseNarration()` method for a Host to call when its own speech surface starts.
+9. THE React export SHALL offer `pauseNarration` through an imperative handle and the state events through a callback.
+10. WHERE `music="host"` is set, THE Host SHALL duck its music on `started` and `resumed` and restore it on `paused`, `ended`, `stopped` and `failed`.
+11. WHEN the Element is mounted, unmounted and mounted again, THE Player SHALL leave no audio element playing from the earlier mount.
 
 ### Requirement 9: Acceptance levels
 

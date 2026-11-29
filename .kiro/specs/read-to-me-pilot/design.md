@@ -86,10 +86,10 @@ Behaviour:
 
 - Owns one audio element per line. `resume` never constructs a new `Audio`.
 - Reads `currentTime` on animation frames while playing. It stops the frame loop on pause, end, stop and failure. If `requestAnimationFrame` is missing it listens to `timeupdate`.
-- Listens to `pause`. A `pause` the controller did not request is an external pause: state `paused`, Resume offered, no auto-resume.
+- Listens to `pause`. A `pause` the controller did not request, on an element whose `ended` is false, is an external pause: state `paused`, Resume offered, no auto-resume. The browser fires `pause` before `ended` at the natural end of a clip; that `pause` is ignored and `ended` produces state `ended`.
 - Listens to `document.visibilitychange`. `hidden` pauses the same way.
 - `ended` on the last line of an `autoAdvance` + `continue` scene is the only path that lets the Player submit `continue`. Speech `onend` no longer calls the auto-advance branch of `advanceLine`.
-- A clip `error` or rejected `play()` sets `failed`, goes to Silent_Mode for that line and does not retry. Whether browser speech then plays is left to the open Host and Guardian decision; whichever way it goes, its completion submits no Answer.
+- A clip `error`, or a `play()` rejection on the current element that the controller did not cause, sets `failed`, goes to Silent_Mode for that line and does not retry. A rejection after the controller itself paused, stopped or replaced the element (typically `AbortError`) is part of that stop: the state is `stopped` or `paused` as requested, never `failed`. A `NotAllowedError` rejection (autoplay or browser policy) is not a failure: no playback, text and Next stay visible, a Play control is shown, and playback is attempted again only when the child or adult activates that control. Whether browser speech plays after a failure is left to the open Host and Guardian decision; whichever way it goes, its completion submits no Answer.
 
 ### ReadalongText with seekable words
 
@@ -150,7 +150,7 @@ For any scene, any Timing_Source lists and any displayed line text, the compiled
 
 ### Property 2: Source preference and conflict
 
-For any scene with no authored lines and with `media.audio`, if both Timing_Sources are present and equal the output uses that list, if they differ the output has no `wordTimings`, and if only one is present the output uses it when valid.
+For any scene with no authored lines and with `media.audio`: if both Timing_Sources are present and equal, the output uses that list only when it is Valid_Timing for the displayed text and the text has no unresolved placeholder, and otherwise has no `wordTimings`; if they differ, the output has no `wordTimings`; if only one is present, the output uses it under the same validity condition.
 
 **Validates: Requirements 1.1, 1.2, 1.3**
 
@@ -188,7 +188,7 @@ For any pause and resume sequence on a line, the number of audio elements create
 
 For any sequence of mount, start, unmount and remount actions, no audio element from an earlier mount is playing after unmount.
 
-**Validates: Requirements 6.5, 8.9**
+**Validates: Requirements 6.5, 8.11**
 
 ## Error Handling
 
@@ -198,9 +198,11 @@ For any sequence of mount, start, unmount and remount actions, no audio element 
 | Timing invalid or mismatched | `wordTimings` dropped for that line only; clip still plays. |
 | Sources differ | No timing emitted. |
 | Unresolved placeholder | Treated as mismatch; timing dropped. |
-| Clip fails or is unauthorized | State `failed`, Silent_Mode for that line, no retry loop, Next or choice stays visible. |
-| Autoplay blocked or no gesture yet | No playback; text and Next stay visible; playback starts after the next user gesture. |
-| `play()` rejected | Same as clip failure. |
+| Clip `error`, or `play()` rejected for another reason the controller did not cause (for example `NotSupportedError` or a network or authorization failure) | State `failed`, Silent_Mode for that line, no retry loop, Next or choice stays visible. |
+| No user gesture yet | No playback; text and Next stay visible; a Play control starts playback when activated. |
+| `play()` rejected with `NotAllowedError` (autoplay or browser policy, possible even after a gesture) | Not a failure. No playback; text and Next stay visible; a Play control is shown and playback is attempted again only when that control is activated. |
+| `play()` rejected with `AbortError` after the controller paused, stopped or replaced the element | Part of that stop; state `stopped` or `paused` as requested, never `failed`. |
+| Natural end of a clip (`pause` fires before `ended`) | Not an external pause; state `ended`. |
 | External pause, hidden tab, `pauseNarration()` | State `paused`, Resume offered, no auto-resume. |
 | Timing does not fit the clip | No highlight (`timingFitsClip`). |
 | Muted | No playback and no seek. |
