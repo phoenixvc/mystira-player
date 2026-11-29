@@ -424,7 +424,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const currentLine = node.lines[lineIndex];
   const comparison = !node.media.video && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
   const narrationKey = `${step.sessionId}:${step.version}:${node.id}:${lineIndex}`;
-  const readalongWords = comparison?.[locale].words;
+  const readalongWords = currentLine && comparison
+    ? comparison.en.text === currentLine.text && comparison.en.audioUrl === currentLine.audioUrl ? comparison.en.words
+      : comparison.af.text === currentLine.text && comparison.af.audioUrl === currentLine.audioUrl ? comparison.af.words : undefined
+    : undefined;
   const speaker = node.speakers.find((item) => item.id === currentLine?.speakerId);
   const assigned = new Set<string>();
   const characters = node.characters.slice(0, 3).map((character) => {
