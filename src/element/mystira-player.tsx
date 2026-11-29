@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Player } from '../player/Player';
 import { createBilingualPresentationLookup, type LanguagePairLookup } from '../player/bilingualPresentation';
 import type { Answer, Engine, StartSessionRequest, Step } from '../engine/types';
+import type { SecondLanguage } from '../player/LanguageExplorer';
 import playerCss from '../player/Player.module.css?inline';
 import languageExplorerCss from '../player/LanguageExplorer.module.css?inline';
 
@@ -18,8 +19,13 @@ const elementCss = `
 ${playerCss.replace(/min-height:100vh/g, 'min-height:100%')}
 ${languageExplorerCss}`;
 
+/** `second-language` is optional; anything other than en, af or de means no second language. */
+function secondLanguageAttribute(value: string | null): SecondLanguage {
+  return value === 'en' || value === 'af' || value === 'de' ? value : 'none';
+}
+
 export class MystiraPlayerElement extends HTMLElement {
-  static observedAttributes = ['theme', 'music', 'locale', 'notes'];
+  static observedAttributes = ['theme', 'music', 'locale', 'notes', 'second-language'];
 
   private reactRoot?: Root;
   private mount?: HTMLDivElement;
@@ -125,6 +131,7 @@ export class MystiraPlayerElement extends HTMLElement {
       muted: this.isMuted,
       locale: this.getAttribute('locale') === 'af' ? 'af' : 'en',
       languagePair: this.presentationLookup,
+      secondLanguage: secondLanguageAttribute(this.getAttribute('second-language')),
       initialGesture: this.hadGesture,
       onStep: this.onStep,
       onAnswer: this.onAnswer,

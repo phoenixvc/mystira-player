@@ -21,6 +21,7 @@ describe('mystira-player host element', () => {
     const voiced: Step = { ...first, node: { ...first.node, lines: [{ speakerId: 'ghost', text: 'Fire, fire!', audioUrl: '/clips/en.mp3' }] } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(voiced), resumeSession: vi.fn(), respond: vi.fn().mockResolvedValue(end) };
     const element = document.createElement('mystira-player') as MystiraPlayerElement;
+    element.setAttribute('second-language', 'af');
     element.engine = engine;
     element.muted = true;
     element.presentation = { version: 1, pairs: [{ sceneId: 'door', lineIndex: 0,

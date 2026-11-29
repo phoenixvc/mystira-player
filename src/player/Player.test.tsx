@@ -30,11 +30,11 @@ describe('Player', () => {
     });
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(voiced), resumeSession: vi.fn(), respond: vi.fn() };
     const request = { activityId: 'story', players: [] };
-    const view = render(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" />);
+    const view = render(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" secondLanguage="en" />);
     await screen.findByRole('button', { name: 'Vergelyk Engels en Afrikaans' });
     act(() => { sounds[0]!.onplay?.(); sounds[0]!.currentTime = 0.2; sounds[0]!.ontimeupdate?.(); });
     expect(view.container.querySelector('[class*="readingWord"]')?.textContent).toBe('second');
-    view.rerender(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" muted />);
+    view.rerender(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" secondLanguage="en" muted />);
     expect(view.container.querySelector('[class*="readingWord"]')).toBeNull();
     expect(sounds[0]!.pause).toHaveBeenCalled();
     expect(engine.respond).not.toHaveBeenCalled();
@@ -52,7 +52,7 @@ describe('Player', () => {
       play = vi.fn().mockResolvedValue(undefined);
     });
     const languagePair = vi.fn(() => pair);
-    render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} languagePair={languagePair} />);
+    render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} languagePair={languagePair} secondLanguage="af" />);
     fireEvent.click(await screen.findByRole('button', { name: 'Compare English and Afrikaans' }));
     expect(languagePair).toHaveBeenCalledWith('gate', 0, 'Welcome.', '/en.mp3');
     fireEvent.click(screen.getByRole('button', { name: 'Hoor Afrikaans weer' }));
