@@ -9,6 +9,8 @@ export type BilingualPresentationV1 = {
     lineIndex: number;
     en: { text: string; clipUrl: string };
     af: { text: string; clipUrl: string };
+    /** Optional, additive in version 1: German as a second language. Without a clip it is spoken by the browser's German voice. */
+    de?: { text: string; clipUrl?: string };
     links?: Array<{ id: string; en: TextSpan; af: TextSpan }>;
     soundSpelling?: Array<{
       id: string;
@@ -18,7 +20,7 @@ export type BilingualPresentationV1 = {
       sound?: { groups: Array<{ text: string; clipUrl: string }>; blendClipUrl: string; wordClipUrl: string };
       spell?: Array<{ letter: string; clipUrl: string }>;
     }>;
-    timing?: Partial<Record<'en' | 'af', {
+    timing?: Partial<Record<'en' | 'af' | 'de', {
       clipUrl: string;
       verified: boolean;
       words: Array<TextSpan & { startMs: number; endMs: number }>;
@@ -107,9 +109,17 @@ function validatedPair(value: unknown): LanguagePair | undefined {
       enSpan: { start: link.en.start, end: link.en.end }, afSpan: { start: link.af.start, end: link.af.end } });
   }
   const timing = object(value.timing) ? value.timing : {};
+  // German is optional: an invalid entry is dropped on its own and never removes the English/Afrikaans pair.
+  // Clips are compared after resolving, so './clips/en.mp3' and '/clips/en.mp3' count as the same file.
+  const resolved = (url: string) => new URL(url, 'https://player.invalid/').href;
+  const de = object(value.de) && nonblank(value.de.text) && (value.de.clipUrl === undefined || clipUrl(value.de.clipUrl))
+    && (typeof value.de.clipUrl !== 'string' || (resolved(value.de.clipUrl) !== resolved(en.clipUrl) && resolved(value.de.clipUrl) !== resolved(af.clipUrl)))
+    ? { text: value.de.text, ...(typeof value.de.clipUrl === 'string' ? { audioUrl: value.de.clipUrl, words: words(timing.de, value.de.text, value.de.clipUrl) } : {}) }
+    : undefined;
   return { sceneId: value.sceneId, lineIndex: value.lineIndex as number,
     en: { text: en.text, audioUrl: en.clipUrl, words: words(timing.en, en.text, en.clipUrl) },
-    af: { text: af.text, audioUrl: af.clipUrl, words: words(timing.af, af.text, af.clipUrl) }, links,
+    af: { text: af.text, audioUrl: af.clipUrl, words: words(timing.af, af.text, af.clipUrl) },
+    ...(de ? { de } : {}), links,
     soundSpelling: soundSpelling(value.soundSpelling, af.text) };
 }
 

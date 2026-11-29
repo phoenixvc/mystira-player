@@ -2,6 +2,7 @@ import english from './mummysPartyVoiceManifest.json';
 import afrikaans from './mummysPartyVoiceManifest.af.json';
 import timing from './mummysPartyTiming.json';
 import translations from '../../content/manor/fire-door.af.preview.json';
+import german from '../../content/manor/fire-door.de.second-language.json';
 import type { LanguagePair } from '../player/LanguageExplorer';
 import { createBilingualPresentationLookup, type BilingualPresentationV1, type LanguagePairLookup, type TextSpan } from '../player/bilingualPresentation';
 
@@ -71,6 +72,7 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
     const speaker = authored?.lines?.[lineIndex]?.speaker ?? (!authored?.lines?.length ? authored?.active_character : undefined);
     if (expected(authored) !== en.text || expected(translated) !== af.text || speaker !== en.speaker || speaker !== af.speaker) continue;
     const key = `${sceneId}:${lineIndex}`;
+    const germanLine = (german.lines as Record<string, { en: string; de: string } | undefined>)[key];
     const phrases = links[key] ?? [];
     const soundSpelling: BilingualPresentationV1['pairs'][number]['soundSpelling'] = key === 'spot_table:0' ? [{
       id: 'af-binne-demo',
@@ -90,6 +92,8 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
     pairs.push({ sceneId, lineIndex,
       en: { text: en.text, clipUrl: asset('en', en.file) },
       af: { text: af.text, clipUrl: asset('af', af.file) },
+      // Unreviewed demo German, spoken by the browser voice. It is attached only while its English still matches.
+      ...(germanLine?.en === en.text ? { de: { text: germanLine.de } } : {}),
       links: phrases.map((link, index) => ({ id: `${key}:${index}`, en: span(en.text, link.en), af: span(af.text, link.af) })),
       timing: { en: timedWords(sceneId, en, 'en'), af: timedWords(sceneId, af, 'af') }, soundSpelling });
   }

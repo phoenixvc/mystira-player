@@ -7,8 +7,9 @@ import { practiceFeedback } from './feedbackLadder';
 import type { Region } from '../schema/node';
 import { SequenceView } from './SequenceView';
 import { InspectView } from './InspectView';
-import { LanguageExplorer, type LanguagePair } from './LanguageExplorer';
-import { ReadalongText } from './ReadalongText';
+import { comparedLanguages, LanguageExplorer, type LanguagePair, type SecondLanguage } from './LanguageExplorer';
+import { ReadalongText, wordsFromLineTimings } from './ReadalongText';
+import { WordTools } from './WordTools';
 
 type Props = {
   engine: Engine;
@@ -29,11 +30,25 @@ type Props = {
   hotspotAsChoices?: (sceneId: string) => boolean;
   locale?: 'en' | 'af';
   languagePair?: (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
+  /**
+   * The host's starting second language. An explicit value (including 'none') wins when the player starts;
+   * when the host gives none, the child's choice from this browser session is restored, else none.
+   */
+  secondLanguage?: SecondLanguage;
 };
+
+const secondLanguageKey = 'mp:second-language';
+const secondLanguages: SecondLanguage[] = ['none', 'en', 'af', 'de'];
+function storedSecondLanguage(): SecondLanguage | undefined {
+  try {
+    const value = typeof sessionStorage === 'undefined' ? null : sessionStorage.getItem(secondLanguageKey);
+    return secondLanguages.find((language) => language === value);
+  } catch { return undefined; }
+}
 
 const slots = ['left', 'center', 'right'] as const;
 
-export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair }: Props) {
+export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, secondLanguage }: Props) {
   const afrikaans = locale === 'af';
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
@@ -47,7 +62,19 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [narration, setNarration] = useState<boolean>();
   const [hasGesture, setHasGesture] = useState(initialGesture);
   const [lineIndex, setLineIndex] = useState(0);
-  const [narrationClock, setNarrationClock] = useState<{ key: string; elapsedMs: number }>();
+  const [narrationClock, setNarrationClock] = useState<{ key: string; elapsedMs: number; durationMs?: number }>();
+  const [second, setSecond] = useState<SecondLanguage>(() => secondLanguage ?? storedSecondLanguage() ?? 'none');
+  const hostSecond = useRef(secondLanguage);
+  useEffect(() => {
+    // A later change from the host applies; the first render already used it (or the stored choice).
+    if (hostSecond.current === secondLanguage) return;
+    hostSecond.current = secondLanguage;
+    if (secondLanguage !== undefined) setSecond(secondLanguage);
+  }, [secondLanguage]);
+  const chooseSecond = useCallback((value: SecondLanguage) => {
+    setSecond(value);
+    try { sessionStorage.setItem(secondLanguageKey, value); } catch { /* storage unavailable: keep the choice in memory */ }
+  }, []);
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width:700px)').matches);
   const [reaction, setReaction] = useState<string>();
   const [selected, setSelected] = useState<Answer>();
@@ -64,6 +91,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
   const comparisonStop = useRef<(() => void) | undefined>(undefined);
   const registerComparisonStop = useCallback((stop: (() => void) | undefined) => { comparisonStop.current = stop; }, []);
+  const wordToolsStop = useRef<(() => void) | undefined>(undefined);
+  const registerWordToolsStop = useCallback((stop: (() => void) | undefined) => { wordToolsStop.current = stop; }, []);
   useEffect(() => {
     if (typeof window.matchMedia !== 'function') return;
     const query = window.matchMedia('(max-width:700px)');
@@ -94,6 +123,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     audio.current?.pause();
     audio.current = undefined;
     comparisonStop.current?.();
+    wordToolsStop.current?.();
     if (pauseVideo) (video.current ?? lastVideo.current)?.pause();
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
@@ -255,8 +285,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
         const sound = new Audio(line.audioUrl);
         const lineKey = `${step.sessionId}:${step.version}:${step.node.id}:${index}`;
         audio.current = sound;
-        sound.onplay = () => { if (token === generation.current) setNarrationClock({ key: lineKey, elapsedMs: sound.currentTime * 1000 }); };
-        sound.ontimeupdate = () => { if (token === generation.current) setNarrationClock({ key: lineKey, elapsedMs: sound.currentTime * 1000 }); };
+        const tick = () => { if (token === generation.current) setNarrationClock({ key: lineKey, elapsedMs: sound.currentTime * 1000, durationMs: Number.isFinite(sound.duration) && sound.duration > 0 ? sound.duration * 1000 : undefined }); };
+        sound.onplay = tick;
+        sound.ontimeupdate = tick;
         sound.onpause = () => { if (token === generation.current) setNarrationClock(undefined); };
         sound.onended = () => { if (token === generation.current) { setNarrationClock(undefined); advanceLine(index); } };
         sound.onerror = () => { if (token === generation.current) { setNarrationClock(undefined); speech(); } };
@@ -424,10 +455,17 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const currentLine = node.lines[lineIndex];
   const comparison = !node.media.video && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
   const narrationKey = `${step.sessionId}:${step.version}:${node.id}:${lineIndex}`;
-  const readalongWords = currentLine && comparison
+  const readalongWords = (currentLine && comparison
     ? comparison.en.text === currentLine.text && comparison.en.audioUrl === currentLine.audioUrl ? comparison.en.words
       : comparison.af.text === currentLine.text && comparison.af.audioUrl === currentLine.audioUrl ? comparison.af.words : undefined
-    : undefined;
+    : undefined)
+    // Ordinary dialogue: Step word timings apply only to recorded audio, where the clock comes from the clip.
+    ?? (currentLine?.audioUrl ? wordsFromLineTimings(currentLine.text, currentLine.wordTimings) : undefined);
+  const shownSecond = second === locale ? 'none' : second;
+  const comparedTo = comparison && shownSecond !== 'none' && comparedLanguages(comparison, locale, shownSecond) ? shownSecond : undefined;
+  // Afrikaans sound/spelling follows the Afrikaans text: inside the panel when it is open, below the dialogue when
+  // Afrikaans is the story language and nothing is being compared.
+  const standaloneWordTools = locale === 'af' && !comparedTo && comparison?.soundSpelling?.length ? comparison.soundSpelling : undefined;
   const speaker = node.speakers.find((item) => item.id === currentLine?.speakerId);
   const promptText = node.type === 'check' ? node.question.text : node.task?.text;
   const promptAudio = node.type === 'check' ? undefined : node.task?.audioUrl;
@@ -466,7 +504,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     </div>
     {!stagePrompt && prompt}
     <div className={styles.dialogue} aria-live="polite">
-      {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={narrationClock?.key === narrationKey ? narrationClock.elapsedMs : undefined} readingClassName={styles.readingWord} /></p></>}
+      {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={narrationClock?.key === narrationKey ? narrationClock.elapsedMs : undefined} durationMs={narrationClock?.key === narrationKey ? narrationClock.durationMs : undefined} readingClassName={styles.readingWord} /></p></>}
       {node.lines.length > 1 && lineIndex < node.lines.length - 1 && <div className={styles.lineControls}><button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button></div>}
     </div>
     {node.type === 'check' && <p role="status" className={styles.banner}>{node.attempt === 1 ? 'Only the first try counts' : 'This try does not count for the score'}</p>}
@@ -481,7 +519,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {feedback && <p role="status" className={styles.feedback}>{feedback}</p>}
     {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}</div>}
     </div>
-    {comparison && <LanguageExplorer key={`language:${node.id}:${lineIndex}`} pair={comparison} locale={locale} ageGroupId={step.ageGroupId} muted={muted} onExplore={() => stopMedia()} registerStop={registerComparisonStop} />}
+    {languagePair && !node.media.video && node.type !== 'check' && <div className={styles.languageBar}>
+      <label>{afrikaans ? 'Tweede taal' : 'Second language'} <select value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}>
+        <option value="none">{afrikaans ? 'Geen' : 'None'}</option>
+        {(['en', 'af', 'de'] as const).filter((language) => language !== locale).map((language) => <option key={language} value={language}>{afrikaans ? { en: 'Engels', af: 'Afrikaans', de: 'Duits' }[language] : { en: 'English', af: 'Afrikaans', de: 'German' }[language]}</option>)}
+      </select></label>
+    </div>}
+    {comparison && comparedTo && <LanguageExplorer key={`language:${node.id}:${lineIndex}`} pair={comparison} locale={locale} second={comparedTo} ageGroupId={step.ageGroupId} muted={muted} onExplore={() => stopMedia()} registerStop={registerComparisonStop} />}
+    {standaloneWordTools && <WordTools key={`words:${node.id}:${lineIndex}`} items={standaloneWordTools} locale={locale} ageGroupId={step.ageGroupId} muted={muted} onStart={() => stopMedia()} registerStop={registerWordToolsStop} />}
     {node.type === 'result' && <aside className={styles.feedback} aria-label="Lesson result">{node.total > 0 && <p>{node.correctFirstTry} of {node.total} correct on the first try</p>}{node.key && <div className={styles.resultKey}>{node.key.iconUrl && !keyImageFailed ? <img src={node.key.iconUrl} alt="" onError={() => setKeyImageFailed(true)} /> : <span aria-hidden="true">✦</span>}<strong>{node.key.label}</strong></div>}</aside>}
     {node.type !== 'terminal' && <div className={styles.actions}>
       <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}>{afrikaans ? 'Terug' : 'Back'}</button>
