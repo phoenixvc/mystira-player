@@ -63,9 +63,9 @@ For any stale or conflicting action, the host engine response SHALL carry the cu
 
 **Validates: Requirements 3.2**
 
-### Property 4: Private answers do not reach other seats
+### Property 4: Private answers and identifiers stay out of events and other seats
 
-For any Step or lifecycle event delivered to a participant or to the host chrome, the payload SHALL contain no other participant's private answer, profile ID or access token.
+For any Step delivered to a participant, the payload SHALL contain no other participant's private answer. For any lifecycle event emitted to the host, the payload SHALL contain no answer value, private vote, profile ID or access token of any participant, including the acting participant.
 
 **Validates: Requirements 3.3, 5.2**
 

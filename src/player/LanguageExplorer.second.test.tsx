@@ -70,6 +70,13 @@ describe('German as the second language', () => {
     expect(replay.hasAttribute('disabled')).toBe(false);
     expect(screen.queryByText('No German voice on this device.')).toBeNull();
   });
+  it('hides Afrikaans word tools when an Afrikaans story is compared with German', () => {
+    stubSpeech();
+    render(<LanguageExplorer pair={pair} locale="af" second="de" ageGroupId="6-9" muted={false} onExplore={vi.fn()} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Vergelyk Afrikaans en Duits' }));
+    expect(document.querySelector('[lang="af-ZA"] p')?.textContent).toBe('Dieselfde lig, geen vlam nie.');
+    expect(screen.queryByRole('button', { name: 'Spel' })).toBeNull();
+  });
   it('renders nothing when the requested second language is missing from the pair', () => {
     const view = render(<LanguageExplorer pair={{ ...pair, de: undefined }} locale="en" second="de" muted={false} onExplore={vi.fn()} />);
     expect(view.container.textContent).toBe('');

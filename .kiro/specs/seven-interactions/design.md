@@ -56,7 +56,7 @@ For any interaction type that is not enabled in `interactions.enabled`, a node u
 
 ### Property 3: Check Steps carry no private check values
 
-For any check-mode node of type pattern, keypad or count, the rendered Step contains no expected sequence, reference, correct IDs or other Private_Check_Value field.
+For any check-mode node of type pattern, keypad or count, the rendered Step contains no Private_Check_Value field, such as a hidden expected sequence, reference or correct IDs. A pattern demonstration that is the question Stimulus is public and is not a Private_Check_Value.
 
 **Validates: Requirements 2.9, 3.5, 4.6**
 
@@ -101,4 +101,4 @@ For any sequence of retries, node changes or unmounts, each answer request is su
 
 Each type has valid and invalid schema tests, mode and answer-shape tests, keyboard and accessible-state tests, reduced-motion and no-audio tests, and a realistic end-to-end fixture. Add invalid, disabled and 2.1-backward-compatibility tests for each type. Test one fixture per type in open, practice and check mode. Run a second-host contract check through Spec 6 before claiming portable seven-type support.
 
-Properties 1 to 8 are candidates for property-based tests, using an existing property-based testing library with at least 100 iterations each, tagged `Feature: seven-interactions, Property N`. Properties that depend on rendering use component tests instead. Per the workspace testing rule, a test plan is shown and approved before any test file is written.
+Properties 1 to 8 are candidates for property-based tests, using a property-based testing library (none is installed yet) with at least 100 iterations each, tagged `Feature: seven-interactions, Property N`. Properties that depend on rendering use component tests instead. Per the workspace testing rule, a test plan is shown and approved before any test file is written.

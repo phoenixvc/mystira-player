@@ -4,7 +4,7 @@
 
 Spec 4 adds inspect interactions: the child reads a fictional message, page or sign, marks suspicious parts, then submits the selected part IDs. It reuses shared Engine, session, mode, feedback, check-confirmation and presentation contracts.
 
-Inspect is the first core interaction type to cut when time is short. When `inspect` is disabled in `config.interactions.enabled`, the Engine returns the shared unsupported state and the affected lesson piece falls back to choices.
+Inspect is the first core interaction type to cut when time is short. When `inspect` is disabled in `config.interactions.enabled`, the Engine returns the shared unsupported state for inspect content, and the player does not substitute another interaction at runtime. Cutting inspect from a lesson is a content decision: the approved lesson content is authored with a core-interaction fallback such as choices, and that authoring is outside this spec.
 
 ## Architecture
 
@@ -64,14 +64,14 @@ Validate the role enum, document kind, part bounds, unique IDs and `minMarks` ra
 
 ### Property 1: Submission is the selected subset in document order, and only explicit actions submit
 
-For any inspect document and any selected subset of its part IDs, the submitted answer contains exactly that subset in deterministic document order, and for any sequence of part toggles, a submission occurs only on an explicit Done action or the empty-response action.
+For any inspect document and any selected subset of its part IDs, the submitted answer contains exactly that subset in deterministic document order, and for any sequence of part toggles, a submission occurs only on an explicit Done action or the empty-response action; in check mode that action first opens the shared confirmation, and the answer is submitted when the child confirms.
 
 **Validates: Requirements 2.2, 3.1, 3.3**
 
 ## Error Handling
 
 - Schema validation rejects duplicate part IDs, unsupported roles, out-of-range `minMarks` and part counts outside 3 to 8 (Requirements 1.4).
-- When `inspect` is absent from `config.interactions.enabled`, the Engine returns the shared unsupported state, and the piece falls back to choices (Requirements 6.1).
+- When `inspect` is absent from `config.interactions.enabled`, the Engine returns the shared unsupported state and no runtime fallback occurs (Requirements 6.1).
 - Done stays disabled until the selected count meets `minMarks` (Requirements 3.2).
 - Links and buttons never navigate; raw answers never reach renderer nodes (Requirements 5.4, 4.4).
 
@@ -81,4 +81,4 @@ For any inspect document and any selected subset of its part IDs, the submitted 
 - Renderer tests: role-specific parts display, selecting toggles state, Done threshold, explicit empty response when minimum is zero, no submission on selection.
 - Mode tests: open/check submit to Engine; check uses shared confirmation; practice uses transformed flagged IDs and shared feedback.
 - Accessibility/safety tests: keyboard controls, selected state announcements, contrast/state cue, inert links/buttons and no non-example external domains in fixtures.
-- Property: for any selected subset of part IDs, the submitted answer is exactly that subset in deterministic document order, and only explicit Done or the empty-response action submits (Property 1). Use fast-check with at least 100 iterations, tagged **Feature: inspect, Property 1: Submission is the selected subset in document order, and only explicit actions submit**.
+- Property: for any selected subset of part IDs, the submitted answer is exactly that subset in deterministic document order, and only explicit Done or the empty-response action submits (Property 1). No property-testing library is installed yet; when one is added, run at least 100 iterations, tagged **Feature: inspect, Property 1: Submission is the selected subset in document order, and only explicit actions submit**.

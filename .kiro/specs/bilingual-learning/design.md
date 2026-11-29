@@ -73,7 +73,7 @@ type BilingualPresentationV1 = {
     af: { text: string; clipUrl: string };
     de?: { text: string; clipUrl?: string }; // optional, additive, no version bump
     links?: Array<{ id: string; en: { start: number; end: number; text: string }; af: { start: number; end: number; text: string } }>;
-    timing?: Partial<Record<'en' | 'af', {
+    timing?: Partial<Record<'en' | 'af' | 'de', {
       clipUrl: string;
       verified: boolean;
       words: Array<{ start: number; end: number; text: string; startMs: number; endMs: number }>;
@@ -107,9 +107,9 @@ Validation rules:
 
 ### Property 1: Exact-match gating
 
-For any Presentation_Record, Step scene ID, line index, displayed text and active clip URL, the comparison is available if and only if both the English and Afrikaans records for that scene and line match the displayed text and active clip identity; otherwise ordinary playback is unchanged.
+For any Presentation_Record, Step scene ID, line index, displayed text, active clip URL, story language and second-language selection, the comparison is shown if and only if the scene has no opening video, the selection is not None and differs from the story language, the pair for that scene and line has a valid entry for the selected language, and the record for the displayed language matches the displayed text and active clip identity; otherwise ordinary playback is unchanged.
 
-**Validates: Requirements 1.1, 1.2**
+**Validates: Requirements 1.1, 1.2, 1.7, 8.2, 8.3**
 
 ### Property 2: Learning layer never changes the story
 
@@ -125,7 +125,7 @@ For any line text and list of timed words, if every timed word occurs in the tex
 
 ### Property 4: Clip-fit check
 
-For any timing record and known clip duration, the highlight is suppressed if and only if the last word ends more than 100 ms after the duration or before half of the duration; for an unknown duration the host's verified flag alone decides.
+For any timing record and known clip duration, the clip-fit check rejects the timing if and only if the last word ends more than 100 ms after the duration or before half of the duration; for an unknown duration the check accepts timing that is otherwise valid. Timing that is absent, not marked `verified`, bound to a different clip or text, or rejected by Property 3 is also suppressed, independently of the clip-fit check.
 
 **Validates: Requirements 3.1, 3.2, 3.8, 3.9, 3.10**
 
@@ -167,7 +167,7 @@ For any demo line and stored English text, German text is attached to the pair i
 
 Tests cover pure validation and playback lifecycle; a browser pass checks both child paths, desktop and narrow layouts, keyboard, mute and reduced motion. Task 0 first records current demo evidence and gets product, Afrikaans-speaker and educator decisions on phrases and pronunciation. Implementation tasks then establish the reusable contract, extend verified readalong, and add reviewed exercises one layer at a time.
 
-Property-based tests apply to the pure logic: exact-match gating, word-timing mapping, the clip-fit check, record validation, selector options and German attachment (Properties 1 and 3 to 8). Use a property-based testing library such as fast-check, with at least 100 iterations per property, one test per property, tagged `Feature: bilingual-learning, Property N: <text>`. Property 2 is checked with component tests against a recording Engine double.
+Property-based tests apply to the pure logic: exact-match gating, word-timing mapping, the clip-fit check, record validation, selector options and German attachment (Properties 1 and 3 to 8). No property-testing library is installed yet; when one is added (for example fast-check), run at least 100 iterations per property, one test per property, tagged `Feature: bilingual-learning, Property N: <text>`. Property 2 is checked with component tests against a recording Engine double.
 
 Example-based tests cover UI rendering, audio cleanup, keyboard and narrow-screen operation, mute, reduced motion, the status messages and the headless browser pass. UI layout is not property-tested.
 

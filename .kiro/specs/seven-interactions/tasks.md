@@ -9,7 +9,7 @@ This plan adds pattern, keypad and count after the four core interactions. It be
 - [ ] 0. Review and freeze the first post-core interaction contract before implementation.
   - [ ] 0.1 Verify the current Specs 1–4 acceptance records and record the release's actual enabled-type matrix; do not treat an authored spec or disabled schema variant as accepted support.
   - [ ] 0.2 Compare PRD 07, this spec, Story YAML 2.1, JSON Schema, Zod, node, Answer and `interactions.enabled`; freeze keypad field names, bounds, mode data placement and `unsupported` behavior in a reviewable contract note.
-  - [ ] 0.3 Confirm the Fire Door's separately authored core-interaction path and keypad's independent acceptance gate. Repeat the contract review for pattern and count before enabling either one.
+  - [ ] 0.3 Confirm the Fire Door's separately authored core-interaction path and keypad's independent acceptance gate. The contract reviews for pattern and count are repeated at the start of tasks 4.1 and 5.1.
   - _Requirements: 1.4, 1.5, 1.7, 3.1, 6.3, 6.4 (S7-1, S7-3, S7-6)_
 - [ ] 1. Record the seven-type capability and release boundary.
   - [ ] 1.1 Publish the supported-type matrix and accepted types for the target release.
@@ -25,11 +25,11 @@ This plan adds pattern, keypad and count after the four core interactions. It be
   - [ ] 3.3 Verify the fire-safety lesson's separately authored core-interaction fallback; keypad is not a submission blocker.
   - _Requirements: 3.1, 3.2, 3.3, 3.5, 3.7, 5.1, 6.3 (S7-3, S7-5, S7-6)_
 - [ ] 4. Deliver pattern.
-  - [ ] 4.1 Implement visual and optional audio demo/replay, input correction and explicit submission.
+  - [ ] 4.1 First repeat the contract review for pattern (fields, bounds, mode data placement, `unsupported` behavior) before enabling it, then implement visual and optional audio demo/replay, input correction and explicit submission.
   - [ ] 4.2 Reuse shared modes; test no-audio, keyboard, reduced motion and check stimulus boundary.
   - _Requirements: 2.1, 2.2, 2.3, 2.4, 2.5, 2.6, 2.9, 2.10, 5.1, 6.1 (S7-2, S7-5, S7-6)_
 - [ ] 5. Deliver count.
-  - [ ] 5.1 Implement candidate regions, neutral selection tally and explicit submission.
+  - [ ] 5.1 First repeat the contract review for count (fields, bounds, mode data placement, `unsupported` behavior) before enabling it, then implement candidate regions, neutral selection tally and explicit submission.
   - [ ] 5.2 Reuse shared modes; test touch/keyboard, check neutrality and stable IDs.
   - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.7, 5.1, 6.1 (S7-4, S7-5, S7-6)_
 - [ ] 6. Prove and announce coverage.

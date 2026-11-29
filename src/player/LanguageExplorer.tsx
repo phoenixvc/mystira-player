@@ -163,7 +163,8 @@ export function LanguageExplorer({ pair, locale, second, ageGroupId, muted, onEx
   const [firstLanguage, secondLanguage] = languages as [CompareLanguage, CompareLanguage];
   const names = namesIn[locale];
   const showsLinks = languages.includes('en') && languages.includes('af') && pair.links.length > 0;
-  const showsWordTools = languages.includes('af') && !!pair.soundSpelling?.length;
+  // Afrikaans word tools belong to an English-Afrikaans comparison only; never beside German (requirement 9.6).
+  const showsWordTools = languages.includes('af') && !languages.includes('de') && !!pair.soundSpelling?.length;
   const selected = showsLinks && selectedLink !== undefined ? pair.links[selectedLink] : undefined;
   const activeWord = (language: CompareLanguage) => {
     if (playing !== language) return undefined;

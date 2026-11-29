@@ -32,8 +32,6 @@ Spec 4 inspect interaction: schema, fictional fixtures, renderer, shared-mode in
   - [x] 5.1 Add schema, renderer, mode, accessibility and safety tests.
     - _Requirements: 1.4 (legacy 1.4), 2.2 (legacy 2.2), 4.2 (legacy 4.2), 5.2 (legacy 5.2), 5.4 (legacy 5.4)_
   - [x] 5.2 Add property coverage for selection determinism and explicit-only submission.
-    - **Property 1: Submission is the selected subset in document order, and only explicit actions submit**
-    - **Validates: Requirements 2.2, 3.1, 3.3**
 
 ## Notes
 

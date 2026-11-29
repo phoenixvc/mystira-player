@@ -37,7 +37,7 @@ Requirement numbers below were previously labelled CH1 to CH6 (and the cross-spe
 4. WHERE a choice carries a Local_Block, THE Player SHALL apply the shared practice rules in Requirement 4 and Requirement 5.
 5. WHERE a choice has no Local_Block, THE Player SHALL accept selection as open mode and leave correctness to the Engine.
 6. WHERE a practice choice has authored feedback for the selected choice ID, THE Player SHALL use that choice-specific feedback for a wrong selection before the shared feedback fallback.
-7. WHERE a correct practice choice has an authored scene-image change and explanatory line, THE Player SHALL show that image and present the line before offering Next, and THE Player SHALL keep the scene from advancing on the selection alone.
+7. WHERE a correct practice choice has an authored explanatory line, THE Player SHALL present the line before offering Next, SHALL show the replacement scene image as well when one is authored, and SHALL keep the scene from advancing on the selection alone.
 8. THE Player SHALL require authored alt text for a replacement scene image.
 9. WHILE narration is enabled and working, THE Player SHALL offer Next after narration completes or after an explicit skip.
 10. IF narration is disabled, unavailable or fails, THEN THE Player SHALL keep the text available and offer Next without waiting for audio.
@@ -97,13 +97,13 @@ Requirement numbers below were previously labelled CH1 to CH6 (and the cross-spe
 
 #### Acceptance Criteria
 
-1. WHEN wrong try n occurs in practice mode, THE Feedback_Ladder SHALL use the corresponding onWrong message when present, else hint, else "Not yet. Try again."
+1. WHEN wrong try n occurs in practice mode and no choice- or object-specific feedback applies under criterion 6, THE Feedback_Ladder SHALL use the corresponding onWrong message when present, else hint, else "Not yet. Try again."
 2. WHEN a wrong try occurs, THE Feedback_Ladder SHALL accompany it with a gentle shake and low tone, and SHALL show no red cross or failure sound.
 3. WHEN revealAfter wrong tries have occurred, THE Feedback_Ladder SHALL reveal the correct target, and THE Player SHALL leave the final selection to the child.
 4. WHEN the child gives the correct answer in practice mode, THE Mode_Logic SHALL submit the final answer with wrongTries set to the count of wrong tries.
 5. THE Player SHALL receive the correct answer for local practice judgment only through the practice-local runtime contract, and THE LocalEngine SHALL NOT copy raw content answer fields onto renderer nodes.
 6. WHEN a wrong try is judged, THE Feedback_Ladder SHALL look up choice- or object-specific wrong feedback by stable submitted ID, and IF none is authored, THEN THE Feedback_Ladder SHALL apply the existing per-try onWrong, hint and built-in fallback order.
-7. WHERE a correct-selection scene-image change and explanatory line is authored, THE Player SHALL present it only after local practice judgment succeeds, SHALL keep the current scene active until the line is presented and the child activates Next, and IF no such presentation is authored, THEN THE Player SHALL apply the existing correct-answer progression.
+7. WHERE a correct-selection explanatory line is authored, with an optional scene-image change, THE Player SHALL present it only after local practice judgment succeeds, SHALL keep the current scene active until the line is presented and the child activates Next, and IF no such presentation is authored, THEN THE Player SHALL apply the existing correct-answer progression.
 8. WHILE a node is in check mode, THE Player SHALL receive no answer-keyed outcome data and SHALL NOT use practice-local outcome presentation, and THE Engine SHALL retain correctness and scoring.
 9. WHEN the child activates Next after a correct-selection presentation, THE Player SHALL submit the held answer once with its wrong-try count, SHALL preserve the same answerRequestId on retry, and SHALL NOT let scene auto-advance bypass that presentation.
 

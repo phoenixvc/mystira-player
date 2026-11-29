@@ -37,7 +37,7 @@ Audio has one owner per channel. Blazor's `SceneAudioOrchestrator` owns backgrou
 
 The source-level coverage inventory is in [source-audit.md](source-audit.md). It does not replace the fixture-backed matrix required before migration.
 
-Normalize `narrative`, `choice`, `roll`, `special`, the app-domain scene names, and numeric wire values through an explicit, tested mapping table. Preserve the original value in diagnostics. An unmapped or behaviorally distinct value produces `unsupported`; it never silently becomes `continue`.
+Normalize `narrative`, `choice`, `roll`, `special`, the app-domain scene names, and numeric wire values through an explicit, tested mapping table. Preserve the original value in diagnostics. A value with no behavior-preserving mapping produces `unsupported`; it never silently becomes `continue`. Roll and choice values map to their existing interactions and are not `unsupported`.
 
 Initial cases to verify against the integration branch:
 
@@ -90,7 +90,7 @@ type RollAnswer = { kind: 'roll' };
 
 ### Property 1: Unmapped scene types never become continue
 
-For any legacy scene-type value (string or numeric) that is unmapped or behaviorally distinct from a narrative scene, the adapter returns an unsupported result carrying the scene ID and raw type, and does not produce an ordinary narrative or `continue` step.
+For any legacy scene-type value (string or numeric) that has no behavior-preserving mapping to a player scene or interaction, the adapter returns an unsupported result carrying the scene ID and raw type, and does not produce an ordinary narrative or `continue` step. Values that map to an existing interaction, such as roll and choice, are not unsupported.
 
 **Validates: Requirements 2.2, 2.3, 2.5**
 
@@ -144,4 +144,4 @@ For any answer, the emitted `mp-answer` event payload contains no answer value a
 
 The matrix records each old capability, fixture, mapping, expected result, implementation owner, and test. Use non-sensitive fixtures from `mystira-workspace/apps/story-generator/test-data` plus sanitized API snapshots that exercise numeric scene types and session state. Compare old and new paths on IDs, branch destinations, rolls, player attribution, choice index/compass, pause/resume, completion/finalization, media, narration timing and accessibility. Record current Rewind as unavailable. Test a real Blazor harness with mount/unmount/remount and signed-in acceptance before switching the host flag. Do not label the player fully backward compatible until this gate passes.
 
-Properties 1 to 7 above cover pure adapter and engine logic and are candidates for property-based tests with a library such as fast-check, run for at least 100 iterations each and tagged `Feature: legacy-story-compatibility, Property N`. Host integration, media, audio, 3D rendering and accessibility are checked with fixture replays and the Blazor harness, not property tests.
+Properties 1 to 7 above cover pure adapter and engine logic and are candidates for future property-based tests (no property-testing library is installed yet, for example fast-check), run for at least 100 iterations each and tagged `Feature: legacy-story-compatibility, Property N`. Host integration, media, audio, 3D rendering and accessibility are checked with fixture replays and the Blazor harness, not property tests.

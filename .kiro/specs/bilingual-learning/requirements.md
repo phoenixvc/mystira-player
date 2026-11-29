@@ -35,7 +35,7 @@ All Afrikaans and German teaching material in the Mummy's Party demo is provisio
 
 #### Acceptance Criteria
 
-1. WHEN a line is shown, THE Player SHALL show a comparison only when both the English record and the Afrikaans record match the current scene ID, line index, exact displayed text and static clip identity.
+1. WHEN a line is shown, THE Player SHALL show a comparison only when the pair has a valid record for the selected second language and the record for the displayed language matches the current scene ID, line index, exact displayed text and static clip identity.
 2. IF a Pair is missing or mismatched, THEN THE Player SHALL leave ordinary story playback intact.
 3. THE Comparison_Panel SHALL label both languages in visible text and programmatically.
 4. THE Comparison_Panel SHALL provide an independent replay control for each clip.
@@ -43,7 +43,7 @@ All Afrikaans and German teaching material in the Mummy's Party demo is provisio
 6. WHEN the line, the scene or the panel state changes, THE Player SHALL stop comparison audio.
 7. WHILE the opening video has no verified paired recordings, THE Player SHALL show no comparison for the opening video.
 8. THE Player SHALL keep existing video captions and audio behavior usable.
-9. THE Comparison_Panel SHALL play prebuilt static resources and make no voice-service request during child-facing playback.
+9. THE Comparison_Panel SHALL play prebuilt static clips for every entry that has a clip and SHALL make no voice-service request during child-facing playback; requirement 9.4 covers a German entry without a clip, which uses the browser's own speech voice.
 
 ### Requirement 2: Curated phrase connections (S8-2)
 
@@ -84,7 +84,7 @@ All Afrikaans and German teaching material in the Mummy's Party demo is provisio
 2. WHERE a reviewed Afrikaans word is offered, THE Sound_Tools SHALL provide a separate **Spell** action that plays reviewed letter names.
 3. THE Player SHALL use only reviewed recorded clips for Sound_Tools, and SHALL NOT infer phonemes by slicing whole-word audio or synthesize isolated sounds during playback.
 4. IF reviewed assets are missing, THEN THE Player SHALL hide the action or show plain text, and SHALL NOT play a guessed pronunciation.
-5. THE Player SHALL enable the first content set for a child-facing demo only after an Afrikaans-speaking educator has approved the content set and its age presentation.
+5. THE Player SHALL enable the first content set for a child-facing demo only as provisional demo material accepted by the product owner on 2026-11-29, and SHALL NOT describe it as approved teaching content until an Afrikaans-speaking educator has approved the content set and its age presentation.
 6. IF a Sound_Tools clip fails to load or play, THEN THE Player SHALL show the status "This sound is not available right now." (Afrikaans: "Hierdie klank is nie nou beskikbaar nie.") and reset the control.
 7. WHERE Afrikaans is being compared, THE Player SHALL show the Sound_Tools inside the Comparison_Panel.
 8. WHILE Afrikaans is the Story_Language and no second language is chosen, THE Player SHALL show the Sound_Tools below the dialogue.

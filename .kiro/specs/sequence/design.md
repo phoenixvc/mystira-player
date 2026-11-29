@@ -1,6 +1,6 @@
 ## Overview
 
-Spec 3 adds the sequence interaction on top of the shared contracts in player-core and choices-hotspots. The engine supplies a shuffled item list. The Player preserves that order, collects the child's ordered answer, and submits only when the child activates Done. The engine shuffles items and the player never presents them in answer order.
+Spec 3 adds the sequence interaction on top of the shared contracts in player-core and choices-hotspots. The engine supplies a shuffled item list. The Player preserves that order, collects the child's ordered answer, and submits only when the child activates Done. The engine owns shuffling, and the Player never shuffles or reorders the supplied items. The Player does not guarantee that the supplied order differs from the answer order.
 
 ## Architecture
 
@@ -69,7 +69,7 @@ For any valid item permutation and any sequence of placement and Undo actions, t
 
 ### Property 2: Engine item order is preserved
 
-For any valid item list supplied by the Engine, the Player renders the items in exactly the supplied order, including on session resume, and does not shuffle them.
+For any valid item list supplied by the Engine, the Player renders the initial item list, and the remaining-items list before any placement, in exactly the supplied order, including on session resume, and does not shuffle them.
 
 **Validates: Requirements 2.2, 2.3, 2.4, 2.5**
 
@@ -92,4 +92,4 @@ For any compiled sequence node with practice data, `local.order` is an exact per
 - Reducer/component tests: place items, Undo last item, Done submits the exact order once, final placement does not submit, focus and live announcements work.
 - Mode tests: open/check answers go to Engine; check uses shared confirmation; practice uses shared feedback and reveal threshold.
 - Accessibility tests: keyboard-only completion, accessible names/status, density target, reduced-motion behavior.
-- Property: for any valid item permutation and placement/Undo sequence, selected IDs remain unique and ordered according to the child's actions; submission occurs only after explicit Done. Use a property-based testing library with at least 100 iterations, tagged `Feature: sequence, Property N`.
+- Property: for any valid item permutation and placement/Undo sequence, selected IDs remain unique and ordered according to the child's actions; submission occurs only after explicit Done. No property-testing library is installed yet; when one is added, run at least 100 iterations, tagged `Feature: sequence, Property N`.

@@ -32,8 +32,6 @@ Implements the `sequence` interaction: schema and answer types, Engine compilati
   - [x] 5.1 Add schema, compiler, reducer/component and accessibility tests.
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 5.2_
   - [x] 5.2 Add property coverage proving no implicit submit and stable item order.
-    - **Property 1: Selection stays unique and ordered, and submission needs Done**
-    - **Property 2: Engine item order is preserved**
     - _Requirements: 2.2, 3.4_
 
 ## Notes
