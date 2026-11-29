@@ -432,7 +432,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const promptText = node.type === 'check' ? node.question.text : node.task?.text;
   const promptAudio = node.type === 'check' ? undefined : node.task?.audioUrl;
   const stagePrompt = immersive && !narrow && node.interaction.type === 'choices';
-  const prompt = promptText && <div className={`${styles.task} ${stagePrompt ? styles.stagePrompt : ''}`}>
+  const prompt = promptText && <div className={`${styles.task} ${stagePrompt ? styles.stagePrompt : ''}`} tabIndex={stagePrompt ? 0 : undefined}>
     <span>{promptText}</span>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}
   </div>;
   const assigned = new Set<string>();

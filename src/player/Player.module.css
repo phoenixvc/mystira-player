@@ -106,6 +106,7 @@
 .immersive .task { position:relative; z-index:5; margin-top:.75rem; margin-bottom:0; padding:.8rem 1.25rem; border-radius:1rem; background:color-mix(in srgb,var(--mp-surface) 94%,transparent); box-shadow:0 6px 24px #0008; }
 .immersive .taskReplay { min-width:2.2rem; min-height:2.2rem; margin-left:.65rem; padding:.1rem .35rem; vertical-align:middle; border-radius:50%; font-size:1.15rem; }
 .immersive .stagePrompt { position:absolute; left:50%; bottom:1rem; transform:translateX(-50%); box-sizing:border-box; width:min(62%,34rem); max-height:calc(100% - 2rem); overflow:auto; margin:0; padding:.8rem 1rem; border:1px solid var(--mp-accent); border-left:4px solid var(--mp-accent); border-radius:.9rem; background:color-mix(in srgb,var(--mp-surface) 96%,transparent); text-align:center; }
+.immersive .stagePrompt:focus-visible { outline:3px solid #fff; outline-offset:-3px; }
 .immersive .sceneFrame > .choices { position:relative; z-index:5; width:min(90%,880px); justify-content:center; margin-top:.75rem; margin-bottom:.75rem; }
 .immersive .banner { position:relative; z-index:5; width:96%; margin-top:.7rem; padding:.55rem .85rem; font-size:.9rem; }
 .immersive .choices button { flex:1 1 16rem; display:flex; align-items:center; justify-content:space-between; gap:1rem; text-align:left; border-color:color-mix(in srgb,var(--mp-accent) 42%,transparent); background:color-mix(in srgb,var(--mp-surface) 95%,#5642a6); box-shadow:0 5px 16px #0005; transition:transform .16s ease,background-color .16s ease,border-color .16s ease,box-shadow .16s ease; }
