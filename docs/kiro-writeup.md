@@ -94,6 +94,8 @@ The next Spec 8 branch adds generic dialogue readalong from an exact host clip w
 
 On 2026-11-29 the product owner accepted the pilot timing, sound groups and recordings for a provisional demo and asked to return to formal review later. The Mummy's Party adapter now marks only the four exact pilot timing records as demo-verified, so word highlighting appears for those clips. A small Zoe first-hazard `binne` exercise uses separately generated Afrikaans clips for `bin`, `ne`, the blended word, whole-word replay and letter names; the optional controls remain age-scoped and do not alter the Engine. The clips are stored static and replayed, never regenerated per child. Baton `76c9cbf0` tracks later Afrikaans speaker and educator review of boundaries, pronunciation, groups, letter names and age fit; the [task list](../.kiro/specs/bilingual-learning/tasks.md) keeps that acceptance open.
 
+The follow-up visual pass moved choice questions into a compact lower-centre prompt on desktop and kept them below the artwork on narrow screens. A single dialogue card now places the speaker portrait and name beside the line, then stacks them above it on mobile. Local desktop and 390 px browser captures showed the first Max choice in Afrikaans without the former overlapping instruction and speech blocks.
+
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.

@@ -429,6 +429,12 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       : comparison.af.text === currentLine.text && comparison.af.audioUrl === currentLine.audioUrl ? comparison.af.words : undefined
     : undefined;
   const speaker = node.speakers.find((item) => item.id === currentLine?.speakerId);
+  const promptText = node.type === 'check' ? node.question.text : node.task?.text;
+  const promptAudio = node.type === 'check' ? undefined : node.task?.audioUrl;
+  const stagePrompt = immersive && !narrow && node.interaction.type === 'choices';
+  const prompt = promptText && <div className={`${styles.task} ${stagePrompt ? styles.stagePrompt : ''}`}>
+    <span>{promptText}</span>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}
+  </div>;
   const assigned = new Set<string>();
   const characters = node.characters.slice(0, 3).map((character) => {
     const position = assigned.has(character.position) ? slots.find((slot) => !assigned.has(slot))! : character.position;
@@ -456,9 +462,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !narrow && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={spot.region.shape === 'rect' ? { left: `${spot.region.x * 100}%`, top: `${spot.region.y * 100}%`, width: `${spot.region.w * 100}%`, height: `${spot.region.h * 100}%` } : { left: `${(spot.region.x - spot.region.r) * 100}%`, top: `${(spot.region.y - spot.region.r) * 100}%`, width: `${spot.region.r * 200}%`, height: `${spot.region.r * 200}%`, borderRadius: '50%' }} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
       {held?.spot && <div className={styles.hotspotReveal} role="status" style={held.spot.region.shape === 'rect' ? { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` } : { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` }}>{held.spot.imageUrl && <img src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p>{held.spot.text}</p></div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
+      {stagePrompt && prompt}
     </div>
-    {node.type === 'check' && <p className={styles.task}>{node.question.text}</p>}
-    {node.task && <div className={styles.task}><span>{node.task.text}</span>{node.task.audioUrl && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}</div>}
+    {!stagePrompt && prompt}
     <div className={styles.dialogue} aria-live="polite">
       {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={narrationClock?.key === narrationKey ? narrationClock.elapsedMs : undefined} readingClassName={styles.readingWord} /></p></>}
       {node.lines.length > 1 && lineIndex < node.lines.length - 1 && <div className={styles.lineControls}><button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button></div>}
