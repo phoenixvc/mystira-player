@@ -21,11 +21,14 @@ The [task 0 contract review](contract-review.md) records the source inventory, f
   - Requirements: S8-1, S8-2, S8-6
 - [ ] 3. Extend verified readalong.
   - [ ] 3.1 Visually verify Zoe and Max pilot timestamps against their exact English and Afrikaans clips; reject stale or approximate timings.
+    - [x] Confirm the four static clips load and their metadata durations match the final recorded timestamps; audible word-boundary review remains open.
   - [ ] 3.2 Map verified timestamps into remaining recorded clips and generic dialogue, with pause/resume/replay/line-change cleanup. Treat video separately when paired recordings and timing exist.
+    - [x] Render host-verified exact-clip spans during ordinary dialogue narration, clearing on stop, mute, replay or line change. Remaining clips have no verified timestamps yet.
   - Requirements: S8-3, S8-7
 - [ ] 4. Add reviewed sound and spelling for a small Afrikaans set.
   - [ ] 4.1 Author and approve sound groups, separate sound and letter-name clips, blend order and whole-word replay with an Afrikaans-speaking educator.
   - [ ] 4.2 Build optional Sound it out and Spell controls and verify unavailable-asset, age, keyboard and mute behavior.
+    - [x] Add the optional reviewed/age-scoped host record, independent controls and clip-sequence cleanup; no Mummy's Party vocabulary is enabled before 4.1.
   - Requirements: S8-4, S8-6, S8-7
 - [ ] 5. Pilot optional sentence building for an older-child path.
   - [ ] 5.1 Author phrase cards, accepted order, explanation and replay; get age and language review.

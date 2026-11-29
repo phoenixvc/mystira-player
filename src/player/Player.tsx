@@ -8,6 +8,7 @@ import type { Region } from '../schema/node';
 import { SequenceView } from './SequenceView';
 import { InspectView } from './InspectView';
 import { LanguageExplorer, type LanguagePair } from './LanguageExplorer';
+import { ReadalongText } from './ReadalongText';
 
 type Props = {
   engine: Engine;
@@ -46,6 +47,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [narration, setNarration] = useState<boolean>();
   const [hasGesture, setHasGesture] = useState(initialGesture);
   const [lineIndex, setLineIndex] = useState(0);
+  const [narrationClock, setNarrationClock] = useState<{ key: string; elapsedMs: number }>();
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width:700px)').matches);
   const [reaction, setReaction] = useState<string>();
   const [selected, setSelected] = useState<Answer>();
@@ -88,6 +90,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
 
   const stopMedia = useCallback((pauseVideo = true) => {
     generation.current += 1;
+    setNarrationClock(undefined);
     audio.current?.pause();
     audio.current = undefined;
     comparisonStop.current?.();
@@ -250,9 +253,13 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       };
       if (line.audioUrl) {
         const sound = new Audio(line.audioUrl);
+        const lineKey = `${step.sessionId}:${step.version}:${step.node.id}:${index}`;
         audio.current = sound;
-        sound.onended = () => advanceLine(index);
-        sound.onerror = speech;
+        sound.onplay = () => { if (token === generation.current) setNarrationClock({ key: lineKey, elapsedMs: sound.currentTime * 1000 }); };
+        sound.ontimeupdate = () => { if (token === generation.current) setNarrationClock({ key: lineKey, elapsedMs: sound.currentTime * 1000 }); };
+        sound.onpause = () => { if (token === generation.current) setNarrationClock(undefined); };
+        sound.onended = () => { if (token === generation.current) { setNarrationClock(undefined); advanceLine(index); } };
+        sound.onerror = () => { if (token === generation.current) { setNarrationClock(undefined); speech(); } };
         void sound.play().catch(speech);
       } else speech();
     };
@@ -416,6 +423,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const young = step.ageGroupId === '1-2' || step.ageGroupId === '3-5';
   const currentLine = node.lines[lineIndex];
   const comparison = !node.media.video && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
+  const narrationKey = `${step.sessionId}:${step.version}:${node.id}:${lineIndex}`;
+  const readalongWords = currentLine && comparison
+    ? comparison.en.text === currentLine.text && comparison.en.audioUrl === currentLine.audioUrl ? comparison.en.words
+      : comparison.af.text === currentLine.text && comparison.af.audioUrl === currentLine.audioUrl ? comparison.af.words : undefined
+    : undefined;
   const speaker = node.speakers.find((item) => item.id === currentLine?.speakerId);
   const assigned = new Set<string>();
   const characters = node.characters.slice(0, 3).map((character) => {
@@ -448,7 +460,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {node.type === 'check' && <p className={styles.task}>{node.question.text}</p>}
     {node.task && <div className={styles.task}><span>{node.task.text}</span>{node.task.audioUrl && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}</div>}
     <div className={styles.dialogue} aria-live="polite">
-      {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p>{currentLine.text}</p></>}
+      {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={narrationClock?.key === narrationKey ? narrationClock.elapsedMs : undefined} readingClassName={styles.readingWord} /></p></>}
       {node.lines.length > 1 && lineIndex < node.lines.length - 1 && <div className={styles.lineControls}><button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button></div>}
     </div>
     {node.type === 'check' && <p role="status" className={styles.banner}>{node.attempt === 1 ? 'Only the first try counts' : 'This try does not count for the score'}</p>}
@@ -463,7 +475,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {feedback && <p role="status" className={styles.feedback}>{feedback}</p>}
     {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}</div>}
     </div>
-    {comparison && <LanguageExplorer key={`language:${node.id}:${lineIndex}`} pair={comparison} locale={locale} muted={muted} onExplore={() => stopMedia()} registerStop={registerComparisonStop} />}
+    {comparison && <LanguageExplorer key={`language:${node.id}:${lineIndex}`} pair={comparison} locale={locale} ageGroupId={step.ageGroupId} muted={muted} onExplore={() => stopMedia()} registerStop={registerComparisonStop} />}
     {node.type === 'result' && <aside className={styles.feedback} aria-label="Lesson result">{node.total > 0 && <p>{node.correctFirstTry} of {node.total} correct on the first try</p>}{node.key && <div className={styles.resultKey}>{node.key.iconUrl && !keyImageFailed ? <img src={node.key.iconUrl} alt="" onError={() => setKeyImageFailed(true)} /> : <span aria-hidden="true">✦</span>}<strong>{node.key.label}</strong></div>}</aside>}
     {node.type !== 'terminal' && <div className={styles.actions}>
       <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}>{afrikaans ? 'Terug' : 'Back'}</button>

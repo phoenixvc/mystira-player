@@ -28,6 +28,7 @@
 .task,.dialogue,.notes { background:var(--mp-surface); border-radius:1rem; padding:1rem 1.25rem; margin:0; max-width:960px; }
 .task { border-left:5px solid var(--mp-accent); font-weight:700; }
 .dialogue p { margin:.5rem 0; line-height:1.5; }
+.readingWord { text-decoration:underline; text-decoration-thickness:.18em; text-decoration-color:var(--mp-accent); text-underline-offset:.15em; }
 .speaker,.lineControls { display:flex; align-items:center; gap:.6rem; }
 .speaker img { width:2.25rem; height:2.25rem; border-radius:50%; object-fit:cover; }
 .lineControls { justify-content:space-between; }

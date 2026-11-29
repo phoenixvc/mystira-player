@@ -14,6 +14,31 @@ const first: Step = {
 const second: Step = { ...first, version: '2', canGoBack: true, progress: { done: 1, total: 2 }, node: { ...first.node, id: 'hall', title: 'In the hall' } };
 
 describe('Player', () => {
+  it('tracks verified dialogue timing from the active narration clip and clears it on mute', async () => {
+    const voiced: Step = { ...first, node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'First second third', audioUrl: '/en.mp3' }] } };
+    const pair: LanguagePair = { sceneId: 'gate', lineIndex: 0,
+      en: { text: 'First second third', audioUrl: '/en.mp3', words: [{ text: 'second', start: 6, end: 12, startMs: 100, endMs: 400 }] },
+      af: { text: 'Eerste tweede derde', audioUrl: '/af.mp3' }, links: [] };
+    const sounds: Array<{ currentTime: number; onplay?: () => void; ontimeupdate?: () => void; pause: ReturnType<typeof vi.fn> }> = [];
+    vi.stubGlobal('Audio', class {
+      currentTime = 0;
+      onplay?: () => void;
+      ontimeupdate?: () => void;
+      pause = vi.fn();
+      play = vi.fn().mockResolvedValue(undefined);
+      constructor(public src: string) { sounds.push(this); }
+    });
+    const engine: Engine = { startSession: vi.fn().mockResolvedValue(voiced), resumeSession: vi.fn(), respond: vi.fn() };
+    const request = { activityId: 'story', players: [] };
+    const view = render(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" />);
+    await screen.findByRole('button', { name: 'Vergelyk Engels en Afrikaans' });
+    act(() => { sounds[0]!.onplay?.(); sounds[0]!.currentTime = 0.2; sounds[0]!.ontimeupdate?.(); });
+    expect(view.container.querySelector('[class*="readingWord"]')?.textContent).toBe('second');
+    view.rerender(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" muted />);
+    expect(view.container.querySelector('[class*="readingWord"]')).toBeNull();
+    expect(sounds[0]!.pause).toHaveBeenCalled();
+    expect(engine.respond).not.toHaveBeenCalled();
+  });
   it('keeps language replay separate from the story engine answer', async () => {
     const pair: LanguagePair = { sceneId: 'gate', lineIndex: 0, en: { text: 'Welcome.', audioUrl: '/en.mp3' }, af: { text: 'Welkom.', audioUrl: '/af.mp3' }, links: [] };
     const voiced = { ...first, node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'Welcome.', audioUrl: '/en.mp3' }] } };

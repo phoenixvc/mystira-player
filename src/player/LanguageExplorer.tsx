@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './LanguageExplorer.module.css';
+import type { AgeGroupId } from '../engine/types';
 
 type Locale = 'en' | 'af';
 export type LanguagePair = {
@@ -8,8 +9,15 @@ export type LanguagePair = {
   en: { text: string; audioUrl: string; words?: { text: string; startMs: number; endMs: number; start?: number; end?: number }[] };
   af: { text: string; audioUrl: string; words?: { text: string; startMs: number; endMs: number; start?: number; end?: number }[] };
   links: { id?: string; en: string; af: string; enSpan?: { start: number; end: number }; afSpan?: { start: number; end: number } }[];
+  soundSpelling?: Array<{
+    id: string;
+    word: string;
+    ageGroups: AgeGroupId[];
+    sound?: { groups: Array<{ text: string; clipUrl: string }>; blendClipUrl: string; wordClipUrl: string };
+    spell?: Array<{ letter: string; clipUrl: string }>;
+  }>;
 };
-type Props = { pair: LanguagePair; locale: Locale; muted: boolean; onExplore: () => void; registerStop?: (stop: (() => void) | undefined) => void };
+type Props = { pair: LanguagePair; locale: Locale; ageGroupId?: AgeGroupId; muted: boolean; onExplore: () => void; registerStop?: (stop: (() => void) | undefined) => void };
 
 function highlighted(text: string, phrase: string | undefined, range: { start: number; end: number } | undefined, activeWord: { index: number; start?: number; end?: number } | undefined) {
   const phraseStart = range?.start ?? (phrase ? text.toLowerCase().indexOf(phrase.toLowerCase()) : -1);
@@ -28,11 +36,12 @@ function highlighted(text: string, phrase: string | undefined, range: { start: n
   return <>{parts}{text.slice(cursor)}</>;
 }
 
-export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop }: Props) {
+export function LanguageExplorer({ pair, locale, ageGroupId, muted, onExplore, registerStop }: Props) {
   const [open, setOpen] = useState(false);
   const [playing, setPlaying] = useState<Locale>();
   const [elapsedMs, setElapsedMs] = useState(0);
   const [selectedLink, setSelectedLink] = useState<number>();
+  const [exercise, setExercise] = useState<{ id: string; kind: 'sound' | 'spell'; step: number }>();
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
 
   const stopReplay = useCallback(() => {
@@ -40,6 +49,7 @@ export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop 
     audio.current = undefined;
     setPlaying(undefined);
     setElapsedMs(0);
+    setExercise(undefined);
   }, []);
 
   useEffect(() => {
@@ -48,6 +58,10 @@ export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop 
   }, [registerStop, stopReplay]);
 
   useEffect(() => { if (muted) stopReplay(); }, [muted, stopReplay]);
+
+  useEffect(() => {
+    if (exercise && !pair.soundSpelling?.some((item) => item.id === exercise.id && ageGroupId && item.ageGroups.includes(ageGroupId))) stopReplay();
+  }, [ageGroupId, exercise, pair.soundSpelling, stopReplay]);
 
   useEffect(() => {
     stopReplay();
@@ -66,6 +80,26 @@ export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop 
     sound.ontimeupdate = () => { if (audio.current === sound) setElapsedMs(sound.currentTime * 1000); };
     setPlaying(language);
     void sound.play().catch(() => { if (audio.current === sound) setPlaying(undefined); });
+  }
+
+  function playExercise(item: NonNullable<LanguagePair['soundSpelling']>[number], kind: 'sound' | 'spell') {
+    onExplore();
+    stopReplay();
+    setSelectedLink(undefined);
+    if (muted) return;
+    const clips = kind === 'sound' && item.sound
+      ? [...item.sound.groups.map((group) => group.clipUrl), item.sound.blendClipUrl, item.sound.wordClipUrl]
+      : item.spell?.map((letter) => letter.clipUrl) ?? [];
+    const playPart = (index: number) => {
+      if (index >= clips.length) { setExercise(undefined); return; }
+      const sound = new Audio(clips[index]);
+      audio.current = sound;
+      setExercise({ id: item.id, kind, step: index });
+      sound.onended = () => { if (audio.current === sound) playPart(index + 1); };
+      sound.onerror = () => { if (audio.current === sound) stopReplay(); };
+      void sound.play().catch(() => { if (audio.current === sound) stopReplay(); });
+    };
+    playPart(0);
   }
 
   const selected = selectedLink === undefined ? undefined : pair.links[selectedLink];
@@ -89,6 +123,17 @@ export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop 
         <div className={styles.linkList}>{pair.links.map((link, index) => <button type="button" key={link.id ?? `${link.en}:${link.af}`} aria-pressed={selectedLink === index} onClick={() => setSelectedLink((current) => current === index ? undefined : index)}>
           <span lang="en">{link.en}</span><span className={styles.srOnly}>{locale === 'af' ? ' beteken ' : ' means '}</span><span aria-hidden="true">↔</span><span lang="af-ZA">{link.af}</span>
         </button>)}</div>
+      </div>}
+      {ageGroupId && pair.soundSpelling?.some((item) => item.ageGroups.includes(ageGroupId)) && <div className={styles.soundSpelling}>
+        {pair.soundSpelling.filter((item) => item.ageGroups.includes(ageGroupId)).map((item) => <div key={item.id} className={styles.wordTools}>
+          <strong lang="af-ZA">{item.word}</strong>
+          {item.sound && <button type="button" disabled={muted} aria-pressed={exercise?.id === item.id && exercise.kind === 'sound'} onClick={() => playExercise(item, 'sound')}>{locale === 'af' ? 'Klink dit uit' : 'Sound it out'}</button>}
+          {item.spell && <button type="button" disabled={muted} aria-pressed={exercise?.id === item.id && exercise.kind === 'spell'} onClick={() => playExercise(item, 'spell')}>{locale === 'af' ? 'Spel' : 'Spell'}</button>}
+          {exercise?.id === item.id && <span role="status">{exercise.kind === 'sound'
+            ? exercise.step < (item.sound?.groups.length ?? 0) ? `${item.sound?.groups[exercise.step]?.text} · ${item.sound?.groups.map((group) => group.text).join(' · ')}`
+              : exercise.step === item.sound?.groups.length ? (locale === 'af' ? 'Saamgevoeg' : 'Blend') : (locale === 'af' ? 'Hele woord' : 'Whole word')
+            : `${locale === 'af' ? 'Letter' : 'Letter'} ${item.spell?.[exercise.step]?.letter}`}</span>}
+        </div>)}
       </div>}
     </div>}
   </section>;

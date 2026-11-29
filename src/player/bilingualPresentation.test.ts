@@ -50,4 +50,17 @@ describe('optional bilingual presentation record', () => {
       { start: 6, end: 11, text: 'fire!', startMs: 100, endMs: 400 },
     ]);
   });
+
+  it('exposes only reviewed, age-scoped sound and letter recordings', () => {
+    const approved = { id: 'vuur', word: { start: 6, end: 10, text: 'vuur' }, reviewed: true, ageGroups: ['6-9'],
+      sound: { groups: [{ text: 'v', clipUrl: '/sound/v.mp3' }, { text: 'uur', clipUrl: '/sound/uur.mp3' }], blendClipUrl: '/sound/blend.mp3', wordClipUrl: '/sound/vuur.mp3' },
+      spell: [...'vuur'].map((letter, index) => ({ letter, clipUrl: `/letters/${index}.mp3` })) };
+    const find = lookup({ ...pair, soundSpelling: [approved, { ...approved, id: 'unreviewed', reviewed: false }] })!;
+    expect(find('door', 0, pair.en.text, pair.en.clipUrl)?.soundSpelling).toHaveLength(1);
+    const partial = lookup({ ...pair, soundSpelling: [{ ...approved, sound: { ...approved.sound, groups: [{ text: 'wrong', clipUrl: '/sound/wrong.mp3' }] } }] })!;
+    expect(partial('door', 0, pair.en.text, pair.en.clipUrl)?.soundSpelling?.[0]).toMatchObject({ spell: approved.spell });
+    expect(partial('door', 0, pair.en.text, pair.en.clipUrl)?.soundSpelling?.[0]?.sound).toBeUndefined();
+    const missing = lookup({ ...pair, soundSpelling: [{ ...approved, sound: undefined, spell: [{ letter: 'v', clipUrl: '' }] }] })!;
+    expect(missing('door', 0, pair.en.text, pair.en.clipUrl)?.soundSpelling).toBeUndefined();
+  });
 });

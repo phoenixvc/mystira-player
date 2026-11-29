@@ -2,7 +2,7 @@
 
 ## Existing slice and ownership
 
-The demo currently supplies an optional English/Afrikaans pair lookup to `Player`; `LanguageExplorer` renders the comparison and its static replays. Mummy's Party builds the lookup from authored content and an exact-clip timing manifest. The [task 0 contract review](contract-review.md) inventories the current first-piece clips and proposes a versioned host-supplied record. That proposal is not yet an implemented generic contract or educator acceptance claim. The Engine still owns the current Step and progression; the learning layer observes its scene and line and cannot submit an Answer.
+The demo supplies an optional English/Afrikaans pair lookup to `Player`; `LanguageExplorer` renders the comparison and its static replays. Mummy's Party builds the lookup from authored content and an exact-clip timing manifest. The [task 0 contract review](contract-review.md) inventories the first-piece clips. The versioned host record is implemented, but this is not educator acceptance. The Engine still owns the current Step and progression; the learning layer observes its scene and line and cannot submit an Answer.
 
 The data path for the reusable design is:
 
@@ -15,7 +15,7 @@ story Answer and transition -> Engine only
 
 ## Presentation contract
 
-Define a versioned optional presentation record keyed by scene ID and line index. It contains each locale's exact displayed text and static clip identity, curated phrase spans with a shared connection ID, and optional timing data tied to the clip. Validate lengths, span boundaries, uniqueness and resource references at import. At render, compare the record with the active Step text and clip identity; a mismatch suppresses the relevant layer. The host may supply records without depending on Mummy's Party fixture code. The task 0 review proposes host data as the first reusable source; a later Story YAML representation would be mapped into it by an adapter. Do not change either contract until the proposal is reviewed.
+The versioned optional presentation record is keyed by scene ID and line index. It contains each locale's exact displayed text and static clip identity, curated phrase spans with a shared connection ID, and optional timing data tied to the clip. Validate lengths, span boundaries, uniqueness and resource references at import. At render, compare the record with the active Step text and clip identity; a mismatch suppresses the relevant layer. The host may supply records without depending on Mummy's Party fixture code. Host data is the first reusable source; a later Story YAML representation would be mapped into it by an adapter. The optional `soundSpelling` extension within version 1 requires `reviewed: true`, an exact Afrikaans word span, approved age groups, and separate sound-group, blend, whole-word and letter-name clip URLs. Invalid or incomplete actions are omitted without suppressing comparison. No built-in story supplies this extension yet.
 
 Only one audio owner plays at a time. Starting a comparison replay stops scene narration; closing the panel or moving to another line or scene cancels playback and clears the highlight. Replay never calls `Engine.answer` or `Engine.next`. Mute and failed playback preserve readable text and normal navigation. Opening video stays outside pair lookup until paired clips and timing have their own verified mapping.
 
@@ -25,9 +25,9 @@ Keep story dialogue and interaction controls in their existing places. Place the
 
 ## Timing and later learning tools
 
-Use recorded clip time as the source for readalong. A timing record binds the scene, line, locale, exact text and clip identity; highlight only while the corresponding clip is active. Validate monotonic non-overlapping ranges inside clip duration where duration is known. On seek, pause or resume, derive the active span from current playback time instead of running a separate guessed timer. The existing `narration_timestamps` authoring field is currently schema validated but not rendered by the generic player; mapping it requires an explicit implementation and tests.
+Use recorded clip time as the source for readalong. A timing record binds the scene, line, locale, exact text and clip identity; highlight only while the corresponding clip is active. Generic dialogue reads validated host timing from the active pair, updates from `HTMLAudioElement.currentTime`, and clears on pause, stop, mute and line change. Validate monotonic non-overlapping ranges inside clip duration where duration is known. The existing `narration_timestamps` authoring field is schema validated but remains outside this host record; its current shape lacks explicit clip identity and an audible-verification flag. Video remains separate. The four generated Mummy pilot timing records remain unverified and disabled for moving highlights.
 
-Sound it out uses educator-reviewed grapheme groups and separate sound assets, then a whole-word clip. Spell uses reviewed letter-name assets. Sentence building uses authored cards, accepted order and explanation. Both are optional presentation exercises, independently enabled after age and content review; neither changes the Engine's fire-safety check state.
+Sound it out plays educator-reviewed grapheme-group clips in order, a separate blend clip, then the whole-word clip. Spell plays reviewed letter-name clips independently. Both use an age-scoped host record and the same stop/mute lifecycle as comparison replay. The Mummy fixture has no approved sound/spelling records, so its child-facing demo shows neither action. Sentence building uses authored cards, accepted order and explanation. These optional exercises do not change the Engine's fire-safety check state.
 
 ## Verification boundary
 
