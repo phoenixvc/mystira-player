@@ -56,7 +56,7 @@ Requirement references use the new acceptance-criterion numbers, with the legacy
   - [x] 7.2 Accept the optional `de: { text, clipUrl? }` entry in the version 1 record, with browser-voice playback (de-DE) and a no-voice fallback that disables replay and shows "No German voice on this device." when the device lists no German voice (re-checked on `voiceschanged`).
   - [x] 7.3 Add provisional German text for the 20 comparable first-piece lines in `content/manor/fire-door.de.second-language.json`, attached only while the stored English exactly matches the line.
   - [x] 7.4 Add tests (36 new tests across 7 files) and run a headless browser pass. That browser lists no German voice, so German replay was disabled with "No German voice on this device."; German speech has only unit-test coverage and has not been heard.
-  - [ ] 7.5 Get a German speaker and educator to review the 20 German lines. This is a separate gate from the Afrikaans review; no Baton task exists yet because the Baton write failed with ACTOR_AUTHENTICATION_REQUIRED.
+  - [ ] 7.5 Get a German speaker and educator to review the 20 German lines. This is a separate gate from the Afrikaans review, tracked in [Baton 3b55274d](https://baton.celladoresystems.com/tasks/3b55274d-2315-4c9f-bfe3-f74b81bc8550) together with 7.6.
   - [ ] 7.6 Check German playback by ear on a device with a German voice.
   - _Requirements: 8.1, 8.2, 8.3, 8.4, 8.5, 8.6, 8.7, 8.8, 8.9, 9.1, 9.2, 9.3, 9.4, 9.5, 9.6, 9.7, 9.8, 9.9, 9.10 (S8-8, S8-9)_
 
