@@ -6,14 +6,14 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
 
 ## Tasks
 
-- [ ] 1. Compile and validate scene timing
-  - [ ] 1.1 Add the timing compile function
+- [x] 1. Compile and validate scene timing
+  - [x] 1.1 Add the timing compile function
     - Add `compileSceneTiming` in `src/engine/local/` with the rules in the design (source preference, conflict, no authored lines, placeholder check, validation through `wordsFromLineTimings`)
     - Call it from `compileScene` for the single narrator line that plays `media.audio`
     - Do not change `schema/story-schema-2.1.json` or add a Story YAML field
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7, 1.8, 2.4_
 
-  - [ ]* 1.2 Write unit and property tests for timing compilation
+  - [x]* 1.2 Write unit and property tests for timing compilation
     - **Property 1: Compiled timing matches displayed text or is absent**
     - **Property 2: Source preference and conflict**
     - **Property 3: Authored lines receive no scene timing**
