@@ -86,3 +86,4 @@ Requirement references use the numbering in `requirements.md` (Requirement N, cr
 - Checkbox states are unchanged from the previous version. Tasks 1.1, 4.1 and 4.2 are done and are left out of the dependency graph because it lists incomplete tasks only.
 - The graph follows the existing task numbering, one task per wave. It does not claim any parallelism the plan did not already state.
 - Task 7 lists every requirement because the original plan referenced Requirements 1–7.
+- Narration timing, highlight and word-tap seek (tasks 2.2 and 6.4) depend on the Player contract in the [Read to Me pilot spec](../read-to-me-pilot/requirements.md): timing compilation rules, `pauseNarration()` and the `mp-narration` event. Its design lists the host adapter items proposed for Baton 9cca1e9d.
