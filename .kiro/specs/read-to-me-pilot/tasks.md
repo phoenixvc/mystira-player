@@ -104,12 +104,13 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
   - [ ] 8.1 Write the focused acceptance tests
     - Compiler unit tests: source preference, conflict, mismatch, unresolved placeholder, lines-scene not mapped
     - Component tests with a mocked `HTMLAudioElement`: clock follows `currentTime` and does not move when only time passes; seek sets `currentTime` with no `respond` call; pause and resume use the same element with no new `Audio`; visibility change and external pause; `pauseNarration`; each Competing_Surface stops narration
+    - Auto-advance positive test: the last recorded clip of an `autoAdvance` + `continue` scene reaching `ended` submits `continue` exactly once
     - Auto-advance negative tests: no audio, failed audio with speech available, and muted, each with no `respond` call
     - Failure classification: `NotAllowedError` shows Play and is not `failed`; `AbortError` after the controller's own stop reports `stopped`; natural end emits `ended`, not `paused`
     - Element tests: `mp-narration` event sequence with no values in detail; unmount stops audio
     - Accessibility: axe, keyboard roving between timed words, reduced motion
     - One Playwright element-harness check with a short real audio fixture and timings
-    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 3.1, 3.3, 3.6, 4.1, 4.3, 4.5, 5.3, 6.1, 6.2, 6.3, 6.4, 6.5, 7.2, 7.4, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11_
+    - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 3.1, 3.3, 3.6, 4.1, 4.3, 4.5, 5.3, 6.1, 6.2, 6.3, 6.4, 6.5, 7.2, 7.3, 7.4, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11_
 
 - [ ] 9. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
