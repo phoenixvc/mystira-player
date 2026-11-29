@@ -43,7 +43,7 @@ The English and Afrikaans voice manifests each have 28 entries for this piece: 2
 
 ## Current coupling and gaps
 
-`App` obtains the lookup from `loadLocalDemo`; that host imports the Mummy's Party story, Afrikaans preview, both voice manifests, timing JSON and curated phrase map. `Player` receives a lookup prop; the standalone element host does not supply it. `LanguageExplorer` is reusable UI, but the fixture creation is app-owned. The lookup validates scene ID, displayed line index, exact current text, active `Step` audio URL, source/translation text and speaker. It validates timing against the manifest's filename and text. A stale or missing active clip suppresses comparison without changing normal playback. The current pilot highlight uses generated timestamps without a recorded audible verification gate. The current data shape has no version or import validation; phrase links are searched by text and can be ambiguous if repeated. Generic contract work belongs to task 2.
+`App` obtains the lookup from `loadLocalDemo`; that host imports the Mummy's Party story, Afrikaans preview, both voice manifests, timing JSON and curated phrase map. `Player` receives a lookup prop. The element host can now supply a versioned presentation record independently. The lookup validates scene ID, displayed line index, exact current text and active `Step` audio URL. A stale or missing active clip suppresses comparison without changing normal playback. The pilot timestamps are generated and unverified, so they no longer produce moving highlights. Authored phrase spans distinguish repeated words. The generic implementation is recorded below.
 
 ## Task 1 hardening evidence
 
@@ -67,15 +67,15 @@ type BilingualPresentationV1 = {
     timing?: Partial<Record<'en' | 'af', {
       clipUrl: string;
       verified: boolean;
-      words: Array<{ start: number; end: number; startMs: number; endMs: number }>;
+      words: Array<{ start: number; end: number; text: string; startMs: number; endMs: number }>;
     }>>;
   }>;
 };
 ```
 
-The host normalizes authored description audio to displayed line index 0 before lookup; guide prompts remain separate. Validate unique `(sceneId, lineIndex)` and link IDs, nonblank text, locally resolvable static clip URLs, in-range UTF-16 text spans, exact source substrings, ordered non-overlapping time ranges and time bounds when clip duration is known. A timing entry is eligible only after audible review sets `verified: true`; absent or unverified timing renders text without a moving highlight. At render time, require exact current scene ID, displayed line index, active locale text **and the active `Step` line's clip URL** to match the corresponding locale record. Also require both recorded clips to be present before showing comparison. If any pair check fails, omit the panel and leave ordinary playback intact. If only timing fails, retain the pair but suppress readalong. If a link fails validation, omit that link; never infer an alternative phrase.
+The host normalizes authored description audio to displayed line index 0 before lookup; guide prompts remain separate. The validator requires unique `(sceneId, lineIndex)` and link IDs, nonblank text, usable HTTP(S) or relative clip URLs, in-range UTF-16 text spans, exact source substrings and ordered non-overlapping time ranges. It cannot prove that host clip files exist or that word bounds fit the audio duration; hosts must verify both. A timing entry is eligible only after audible review sets `verified: true`; absent or unverified timing renders text without a moving highlight. At render time, the current scene ID, displayed line index, active locale text **and the active `Step` line's clip URL** must match the corresponding locale record. Both clip URLs must pass validation before showing comparison. If any pair check fails, omit the panel and leave ordinary playback intact. If only timing fails, retain the pair but suppress readalong. If a link fails validation, omit that link; never infer an alternative phrase.
 
-`Player` may read this optional record and render learning controls, but only `Engine.respond` can submit an answer or advance the story. Replay stops normal narration, and line, scene, panel close, mute or unmount cancels comparison audio. The presentation adapter must not inspect check answers, emit raw child speech or call a voice service during playback. This is a proposed technical contract for review, not an implemented or accepted API.
+`Player` reads the validated optional record and renders learning controls, but only `Engine.respond` can submit an answer or advance the story. Replay stops normal narration, and line, scene, panel close, mute or unmount cancels comparison audio. The presentation adapter does not inspect check answers, emit raw child speech or call a voice service during playback. This is implemented as a technical v1 host contract; its teaching content is still pending educator review, and task 0.3 remains open until contract review is frozen.
 
 ## Review decisions still needed
 
@@ -87,4 +87,4 @@ The host normalizes authored description audio to displayed line index 0 before 
 | Initial sound/spelling set and isolated sound recordings | Afrikaans-speaking educator | Pending; task 4 must not enable before review |
 | Initial outcome measures: voluntary replay, comprehension and continuation | Product owner and educator | Pending; no telemetry proposal approved |
 
-The next technical slice can implement and validate this record after contract review, then prove it through a second host. The next content slice should present the current phrase and clip examples to the named reviewers. Neither requires changing the fire-safety answer path.
+Task 2 adds `src/player/bilingualPresentation.ts`, a Mummy's Party adapter in the app, and an independent plain HTML element host that supplies the same record. Focused tests cover exact bilingual clip gating, invalid/duplicate pairs, authored repeated-phrase spans, rejected stale or unverified timing, and ordinary Engine progression when the host replaces the record with an unsupported version. A local browser pass on the built element host showed Compare and the authored phrase highlight, then hid Compare after an invalid record while Next still reached the result. The next content slice should present the current phrase and clip examples to the named reviewers. Neither slice changes the fire-safety answer path.

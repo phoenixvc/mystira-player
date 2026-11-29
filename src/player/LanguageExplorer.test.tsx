@@ -69,3 +69,53 @@ it('stops replay on language switch, mute and unmount', () => {
   expect(onExplore).toHaveBeenCalledTimes(3);
   expect(registerStop).toHaveBeenLastCalledWith(undefined);
 });
+
+it('highlights an authored repeated phrase at its exact span', () => {
+  const repeated: LanguagePair = {
+    sceneId: 'door', lineIndex: 0,
+    en: { text: 'Fire, fire!', audioUrl: '/clips/en.mp3' },
+    af: { text: 'Vuur, vuur!', audioUrl: '/clips/af.mp3' },
+    links: [{ id: 'second', en: 'fire', af: 'vuur', enSpan: { start: 6, end: 10 }, afSpan: { start: 6, end: 10 } }],
+  };
+  render(<LanguageExplorer pair={repeated} locale="en" muted onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare English and Afrikaans' }));
+  fireEvent.click(screen.getByRole('button', { name: /fire.*vuur/i }));
+  expect(document.querySelector('[lang="en"] p [class*="matched"]')?.textContent).toBe('fire!');
+  expect(document.querySelector('[lang="af-ZA"] p [class*="matched"]')?.textContent).toBe('vuur!');
+  expect(document.querySelectorAll('[lang="en"] p [class*="matched"]')).toHaveLength(1);
+});
+
+it('uses authored offsets when timing covers only a later word', () => {
+  let sound: { currentTime: number; ontimeupdate?: () => void } | undefined;
+  vi.stubGlobal('Audio', class {
+    constructor(public src: string) { sound = this; }
+    currentTime = 0;
+    ontimeupdate?: () => void;
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+  });
+  const partial: LanguagePair = { ...pair, en: { text: 'First second third', audioUrl: '/clips/en.mp3', words: [
+    { text: 'second', start: 6, end: 12, startMs: 100, endMs: 400 },
+  ] }, links: [] };
+  render(<LanguageExplorer pair={partial} locale="en" muted={false} onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare English and Afrikaans' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Replay English' }));
+  act(() => { sound!.currentTime = 0.2; sound!.ontimeupdate?.(); });
+  expect(document.querySelector('[lang="en"] [class*="reading"]')?.textContent).toBe('second');
+});
+
+it('stops the old clip and resets comparison when the host replaces a valid pair', () => {
+  const sounds: Array<{ src: string; pause: ReturnType<typeof vi.fn> }> = [];
+  vi.stubGlobal('Audio', class {
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+    constructor(public src: string) { sounds.push(this); }
+  });
+  const { rerender } = render(<LanguageExplorer pair={pair} locale="en" muted={false} onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare English and Afrikaans' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Hoor Afrikaans weer' }));
+  expect(sounds.at(-1)?.src).toBe('/audio/af/test.mp3');
+  rerender(<LanguageExplorer pair={{ ...pair, af: { text: 'Nuwe vertaling.', audioUrl: '/audio/af/new.mp3' } }} locale="en" muted={false} onExplore={vi.fn()} />);
+  expect(sounds.at(-1)?.pause).toHaveBeenCalled();
+  expect(screen.getByRole('button', { name: 'Compare English and Afrikaans' }).getAttribute('aria-expanded')).toBe('false');
+});

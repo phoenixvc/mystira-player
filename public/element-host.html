@@ -20,7 +20,7 @@
     import '/mystira-player.js';
     const player = document.querySelector('mystira-player');
     const status = document.querySelector('#host-status');
-    const scene = { type:'scene', id:'welcome', title:'Welcome', media:{}, characters:[], speakers:[], lines:[{speakerId:'narrator',text:'The host supplies this scene.'}], overlays:[], interaction:{type:'continue'} };
+    const scene = { type:'scene', id:'welcome', title:'Welcome', media:{}, characters:[], speakers:[], lines:[{speakerId:'narrator',text:'A fire hazard can start a fire, or trap us inside.',audioUrl:'/mummys-party/audio/en/ghost-26df728149aeefe0c617.mp3'}], overlays:[], interaction:{type:'continue'} };
     const end = { ...scene, type:'result', id:'end', title:'The End', correctFirstTry:0, total:0 };
     let version = 1;
     player.engine = {
@@ -28,6 +28,11 @@
       async resumeSession() { return { sessionId:'example-session', version:String(version), ageGroupId:'6-9', players:[], node:version > 1 ? end : scene }; },
       async respond() { version += 1; return { sessionId:'example-session', version:String(version), ageGroupId:'6-9', players:[], node:end }; },
     };
+    player.presentation = { version:1, pairs:[{ sceneId:'welcome', lineIndex:0,
+      en:{ text:scene.lines[0].text, clipUrl:scene.lines[0].audioUrl },
+      af:{ text:"'n Brandgevaar kan 'n brand veroorsaak of ons binne vaskeer.", clipUrl:'/mummys-party/audio/af/ghost-84cdf7fba2370d8f3b71.mp3' },
+      links:[{ id:'hazard', en:{ start:2,end:13,text:'fire hazard' }, af:{ start:3,end:14,text:'Brandgevaar' } }],
+    }] };
     document.querySelector('#start').addEventListener('click', () => player.start({ activityId:'example', players:[] }));
     document.querySelector('#resume').addEventListener('click', () => player.resume('example-session'));
     document.querySelector('#mute').addEventListener('change', (event) => { player.muted = event.target.checked; });

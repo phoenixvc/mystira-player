@@ -5,15 +5,15 @@ type Locale = 'en' | 'af';
 export type LanguagePair = {
   sceneId: string;
   lineIndex: number;
-  en: { text: string; audioUrl: string; words?: { text: string; startMs: number; endMs: number }[] };
-  af: { text: string; audioUrl: string; words?: { text: string; startMs: number; endMs: number }[] };
-  links: { en: string; af: string }[];
+  en: { text: string; audioUrl: string; words?: { text: string; startMs: number; endMs: number; start?: number; end?: number }[] };
+  af: { text: string; audioUrl: string; words?: { text: string; startMs: number; endMs: number; start?: number; end?: number }[] };
+  links: { id?: string; en: string; af: string; enSpan?: { start: number; end: number }; afSpan?: { start: number; end: number } }[];
 };
 type Props = { pair: LanguagePair; locale: Locale; muted: boolean; onExplore: () => void; registerStop?: (stop: (() => void) | undefined) => void };
 
-function highlighted(text: string, phrase: string | undefined, activeWord: number | undefined) {
-  const phraseStart = phrase ? text.toLowerCase().indexOf(phrase.toLowerCase()) : -1;
-  const phraseEnd = phraseStart < 0 ? -1 : phraseStart + phrase!.length;
+function highlighted(text: string, phrase: string | undefined, range: { start: number; end: number } | undefined, activeWord: { index: number; start?: number; end?: number } | undefined) {
+  const phraseStart = range?.start ?? (phrase ? text.toLowerCase().indexOf(phrase.toLowerCase()) : -1);
+  const phraseEnd = range?.end ?? (phraseStart < 0 ? -1 : phraseStart + phrase!.length);
   let cursor = 0;
   const parts = [...text.matchAll(/\S+/gu)].map((match, index) => {
     const start = match.index;
@@ -21,7 +21,9 @@ function highlighted(text: string, phrase: string | undefined, activeWord: numbe
     const prefix = text.slice(cursor, start);
     cursor = end;
     const matched = phraseStart >= 0 && start < phraseEnd && end > phraseStart;
-    return <span key={start}>{prefix}<span className={`${matched ? styles.matched : ''} ${activeWord === index ? styles.reading : ''}`}>{match[0]}</span></span>;
+    const reading = activeWord && (activeWord.start !== undefined && activeWord.end !== undefined
+      ? start < activeWord.end && end > activeWord.start : activeWord.index === index);
+    return <span key={start}>{prefix}<span className={`${matched ? styles.matched : ''} ${reading ? styles.reading : ''}`}>{match[0]}</span></span>;
   });
   return <>{parts}{text.slice(cursor)}</>;
 }
@@ -47,6 +49,12 @@ export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop 
 
   useEffect(() => { if (muted) stopReplay(); }, [muted, stopReplay]);
 
+  useEffect(() => {
+    stopReplay();
+    setSelectedLink(undefined);
+    setOpen(false);
+  }, [pair, stopReplay]);
+
   function replay(language: Locale) {
     onExplore();
     stopReplay();
@@ -70,12 +78,15 @@ export function LanguageExplorer({ pair, locale, muted, onExplore, registerStop 
       <div className={styles.sentences}>
         {(['en', 'af'] as const).map((language) => <div className={styles.sentence} key={language} lang={language === 'af' ? 'af-ZA' : 'en'}>
           <div className={styles.sentenceHead}><strong>{language === 'af' ? 'Afrikaans' : 'English'}</strong><button type="button" aria-label={language === 'af' ? 'Hoor Afrikaans weer' : 'Replay English'} aria-pressed={playing === language} disabled={muted} onClick={() => replay(language)}>{playing === language ? '◼' : '▶'} {language === 'af' ? 'Hoor weer' : 'Replay'}</button></div>
-          <p>{highlighted(pair[language].text, selected?.[language], playing === language ? pair[language].words?.findIndex((word) => elapsedMs >= word.startMs && elapsedMs <= word.endMs) : undefined)}</p>
+          <p>{highlighted(pair[language].text, selected?.[language], language === 'en' ? selected?.enSpan : selected?.afSpan, playing === language ? (() => {
+            const index = pair[language].words?.findIndex((word) => elapsedMs >= word.startMs && elapsedMs <= word.endMs) ?? -1;
+            return index < 0 ? undefined : { index, ...pair[language].words![index] };
+          })() : undefined)}</p>
         </div>)}
       </div>
       {pair.links.length > 0 && <div className={styles.links}>
         <p>{locale === 'af' ? 'Tik ’n idee om te sien hoe dit vertaal.' : 'Tap an idea to see how it translates.'}</p>
-        <div className={styles.linkList}>{pair.links.map((link, index) => <button type="button" key={`${link.en}:${link.af}`} aria-pressed={selectedLink === index} onClick={() => setSelectedLink((current) => current === index ? undefined : index)}>
+        <div className={styles.linkList}>{pair.links.map((link, index) => <button type="button" key={link.id ?? `${link.en}:${link.af}`} aria-pressed={selectedLink === index} onClick={() => setSelectedLink((current) => current === index ? undefined : index)}>
           <span lang="en">{link.en}</span><span className={styles.srOnly}>{locale === 'af' ? ' beteken ' : ' means '}</span><span aria-hidden="true">↔</span><span lang="af-ZA">{link.af}</span>
         </button>)}</div>
       </div>}
