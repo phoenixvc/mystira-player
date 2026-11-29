@@ -1,8 +1,10 @@
 import { createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { Player } from '../player/Player';
+import { createBilingualPresentationLookup, type LanguagePairLookup } from '../player/bilingualPresentation';
 import type { Answer, Engine, StartSessionRequest, Step } from '../engine/types';
 import playerCss from '../player/Player.module.css?inline';
+import languageExplorerCss from '../player/LanguageExplorer.module.css?inline';
 
 const elementCss = `
 :host { display:block; min-height:0; font-family:Inter,ui-rounded,system-ui,sans-serif; color:var(--mp-text); --mp-bg:#1a0d2e; --mp-surface:#2a1a4a; --mp-text:#f5e6d3; --mp-muted:#d1c0df; --mp-accent:#ffc17a; --mp-overlay:#1a0d2e; --mp-radius:1rem; --mp-glow:0 0 20px rgba(232,149,74,.3); }
@@ -13,7 +15,8 @@ const elementCss = `
 [part="player"] { min-height:100%; height:100%; }
 [part="end-cta"] { display:none; }
 :host([data-complete]) [part="end-cta"] { display:block; }
-${playerCss.replace(/min-height:100vh/g, 'min-height:100%')}`;
+${playerCss.replace(/min-height:100vh/g, 'min-height:100%')}
+${languageExplorerCss}`;
 
 export class MystiraPlayerElement extends HTMLElement {
   static observedAttributes = ['theme', 'music', 'locale', 'notes'];
@@ -25,6 +28,7 @@ export class MystiraPlayerElement extends HTMLElement {
   private resumeId?: string;
   private sessionKey = 0;
   private isMuted = false;
+  private presentationLookup?: LanguagePairLookup;
   private hadGesture = false;
 
   constructor() {
@@ -49,6 +53,8 @@ export class MystiraPlayerElement extends HTMLElement {
 
   get muted(): boolean { return this.isMuted; }
   set muted(value: boolean) { this.isMuted = Boolean(value); this.renderPlayer(); }
+
+  set presentation(value: unknown) { this.presentationLookup = createBilingualPresentationLookup(value); this.renderPlayer(); }
 
   connectedCallback(): void {
     if (!this.reactRoot && this.mount) this.reactRoot = createRoot(this.mount);
@@ -117,6 +123,8 @@ export class MystiraPlayerElement extends HTMLElement {
       grownUpAuthorized: this.getAttribute('notes') === 'on',
       inheritTheme: true,
       muted: this.isMuted,
+      locale: this.getAttribute('locale') === 'af' ? 'af' : 'en',
+      languagePair: this.presentationLookup,
       initialGesture: this.hadGesture,
       onStep: this.onStep,
       onAnswer: this.onAnswer,

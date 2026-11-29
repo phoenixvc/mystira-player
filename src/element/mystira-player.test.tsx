@@ -17,6 +17,26 @@ function makeEngine(): Engine {
 }
 
 describe('mystira-player host element', () => {
+  it('renders host-supplied comparison only for an exact active line and preserves ordinary progression', async () => {
+    const voiced: Step = { ...first, node: { ...first.node, lines: [{ speakerId: 'ghost', text: 'Fire, fire!', audioUrl: '/clips/en.mp3' }] } };
+    const engine: Engine = { startSession: vi.fn().mockResolvedValue(voiced), resumeSession: vi.fn(), respond: vi.fn().mockResolvedValue(end) };
+    const element = document.createElement('mystira-player') as MystiraPlayerElement;
+    element.engine = engine;
+    element.muted = true;
+    element.presentation = { version: 1, pairs: [{ sceneId: 'door', lineIndex: 0,
+      en: { text: 'Fire, fire!', clipUrl: '/clips/en.mp3' }, af: { text: 'Vuur, vuur!', clipUrl: '/clips/af.mp3' } }] };
+    document.body.append(element);
+    element.start({ activityId: 'lesson', players: [] });
+    const shadow = element.shadowRoot!;
+    const compare = () => Array.from(shadow.querySelectorAll('button')).find((button) => button.textContent === 'Compare English and Afrikaans');
+    await waitFor(() => expect(compare()).toBeDefined());
+    await act(async () => { element.presentation = { version: 2, pairs: [] }; });
+    expect(compare()).toBeUndefined();
+    expect(engine.startSession).toHaveBeenCalledTimes(1);
+    fireEvent.click(Array.from(shadow.querySelectorAll('button')).find((button) => button.textContent === 'Next')!);
+    await waitFor(() => expect(shadow.querySelector('h1')?.textContent).toBe('Done'));
+    expect(engine.respond).toHaveBeenCalledTimes(1);
+  });
   it('notifies the host when a generic story ending is resumed', async () => {
     const terminal: Step = { ...first, node: { ...first.node, type: 'terminal', id: 'story-end', interaction: { type: 'terminal' } } };
     const engine: Engine = { startSession: vi.fn(), resumeSession: vi.fn().mockResolvedValue(terminal), respond: vi.fn() };

@@ -3,9 +3,10 @@ import afrikaans from './mummysPartyVoiceManifest.af.json';
 import timing from './mummysPartyTiming.json';
 import translations from '../../content/manor/fire-door.af.preview.json';
 import type { LanguagePair } from '../player/LanguageExplorer';
+import { createBilingualPresentationLookup, type BilingualPresentationV1, type LanguagePairLookup, type TextSpan } from '../player/bilingualPresentation';
 
 type AuthoredScene = { id: string; description: string; active_character: string | null; lines?: { speaker: string; text: string }[] };
-export type LanguagePairLookup = (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
+export type { LanguagePairLookup } from '../player/bilingualPresentation';
 
 // Curated concept links for the demo. Translation is often many-to-one, so these
 // are phrases, not automatically aligned individual words.
@@ -34,15 +35,31 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
     active_character: scene.active_character,
     lines: scene.lines?.map((line) => ({ speaker: line.speaker, text: line.text })),
   }]));
-  return (sceneId, lineIndex, currentText, currentAudioUrl) => {
-    const find = (lines: typeof english.lines | typeof afrikaans.lines) =>
-      lines.find((entry) => entry.sceneId === sceneId && (entry.lineIndex === lineIndex || (lineIndex === 0 && entry.lineIndex === -1)));
-    const en = find(english.lines);
-    const af = find(afrikaans.lines);
-    if (!en || !af) return undefined;
-    const asset = (locale: 'en' | 'af', file: string) => `${import.meta.env.BASE_URL}mummys-party/audio/${locale}/${file}`;
-    if (!((currentText === en.text && currentAudioUrl === asset('en', en.file))
-      || (currentText === af.text && currentAudioUrl === asset('af', af.file)))) return undefined;
+  const asset = (locale: 'en' | 'af', file: string) => `${import.meta.env.BASE_URL}mummys-party/audio/${locale}/${file}`;
+  const span = (source: string, phrase: string): TextSpan => {
+    const start = source.toLowerCase().indexOf(phrase.toLowerCase());
+    if (start < 0) throw new Error(`Invalid language study phrase: ${phrase}.`);
+    return { start, end: start + phrase.length, text: source.slice(start, start + phrase.length) };
+  };
+  const timedWords = (sceneId: string, entry: typeof english.lines[number], locale: 'en' | 'af') => {
+    const clip = timing.clips.find((item) => item.sceneId === sceneId && item.lineIndex === entry.lineIndex && item.locale === locale && item.text === entry.text && item.file === entry.file);
+    if (!clip) return undefined;
+    let cursor = 0;
+    const words = clip.words.map((word) => {
+      const start = entry.text.indexOf(word.text, cursor);
+      if (start < 0) throw new Error(`Invalid generated timing text for ${sceneId}.`);
+      cursor = start + word.text.length;
+      return { start, end: cursor, text: word.text, startMs: word.startMs, endMs: word.endMs };
+    });
+    return { clipUrl: asset(locale, entry.file), verified: false, words };
+  };
+  const pairs: BilingualPresentationV1['pairs'] = [];
+  for (const en of english.lines) {
+    if (en.lineIndex === -2) continue;
+    const af = afrikaans.lines.find((entry) => entry.sceneId === en.sceneId && entry.lineIndex === en.lineIndex);
+    if (!af) continue;
+    const sceneId = en.sceneId;
+    const lineIndex = en.lineIndex === -1 ? 0 : en.lineIndex;
     const authored = authoredScenes.get(sceneId);
     const translated = translations.scenes[sceneId as keyof typeof translations.scenes];
     const expected = (scene: { description: string; lines?: ({ text: string } | string)[] } | undefined) => {
@@ -50,13 +67,14 @@ export function createMummysPartyLanguagePair(story: { scenes: AuthoredScene[] }
       return typeof line === 'string' ? line : line?.text ?? (!scene?.lines?.length && lineIndex === 0 ? scene?.description : undefined);
     };
     const speaker = authored?.lines?.[lineIndex]?.speaker ?? (!authored?.lines?.length ? authored?.active_character : undefined);
-    if (expected(authored) !== en.text || expected(translated) !== af.text || speaker !== en.speaker || speaker !== af.speaker) return undefined;
+    if (expected(authored) !== en.text || expected(translated) !== af.text || speaker !== en.speaker || speaker !== af.speaker) continue;
     const key = `${sceneId}:${lineIndex}`;
     const phrases = links[key] ?? [];
-    if (phrases.some((link) => !en.text.toLowerCase().includes(link.en.toLowerCase()) || !af.text.toLowerCase().includes(link.af.toLowerCase()))) {
-      throw new Error(`Invalid language study link for ${key}.`);
-    }
-    const words = (locale: 'en' | 'af', entry: typeof en) => timing.clips.find((clip) => clip.sceneId === sceneId && clip.lineIndex === entry.lineIndex && clip.locale === locale && clip.text === entry.text && clip.file === entry.file)?.words;
-    return { sceneId, lineIndex, en: { text: en.text, audioUrl: asset('en', en.file), words: words('en', en) }, af: { text: af.text, audioUrl: asset('af', af.file), words: words('af', af) }, links: phrases };
-  };
+    pairs.push({ sceneId, lineIndex,
+      en: { text: en.text, clipUrl: asset('en', en.file) },
+      af: { text: af.text, clipUrl: asset('af', af.file) },
+      links: phrases.map((link, index) => ({ id: `${key}:${index}`, en: span(en.text, link.en), af: span(af.text, link.af) })),
+      timing: { en: timedWords(sceneId, en, 'en'), af: timedWords(sceneId, af, 'af') } });
+  }
+  return createBilingualPresentationLookup({ version: 1, pairs })!;
 }

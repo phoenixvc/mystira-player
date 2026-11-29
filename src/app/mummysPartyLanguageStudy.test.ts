@@ -32,8 +32,8 @@ describe('Mummy’s Party language study', () => {
     expect(mummysPartyLanguagePair(after.sceneId, 0, after.text, `/mummys-party/audio/en/${after.file}`)?.links.map((link) => link.af)).toContain('geen vlam nie');
     const max = english.lines.find((line) => line.sceneId === 'max_s1_01' && line.lineIndex === 0)!;
     expect(mummysPartyLanguagePair(max.sceneId, 0, max.text, `/mummys-party/audio/en/${max.file}`)?.links.some((link) => link.en === 'fire hazards')).toBe(true);
-    expect(mummysPartyLanguagePair(max.sceneId, 0, max.text, `/mummys-party/audio/en/${max.file}`)?.af.words?.length).toBeGreaterThan(0);
+    expect(mummysPartyLanguagePair(max.sceneId, 0, max.text, `/mummys-party/audio/en/${max.file}`)?.af.words).toBeUndefined();
     const table = english.lines.find((line) => line.sceneId === 'spot_table' && line.lineIndex === 0)!;
-    expect(mummysPartyLanguagePair(table.sceneId, 0, table.text, `/mummys-party/audio/en/${table.file}`)?.en.words?.length).toBeGreaterThan(0);
+    expect(mummysPartyLanguagePair(table.sceneId, 0, table.text, `/mummys-party/audio/en/${table.file}`)?.en.words).toBeUndefined();
   });
 });

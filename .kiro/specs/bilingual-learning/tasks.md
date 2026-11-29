@@ -15,9 +15,9 @@ The [task 0 contract review](contract-review.md) records the source inventory, f
   - [x] 1.1 Test both child paths, pair gating, phrase connection, independent replays and audio cancellation without story progression.
   - [x] 1.2 Review desktop and narrow layouts, keyboard focus, mute and reduced motion; fix any dialogue, target or control overlap.
   - Requirements: S8-1, S8-2, S8-6, S8-7
-- [ ] 2. Make bilingual presentation data reusable across hosts.
-  - [ ] 2.1 Validate and document optional pair, phrase and timing records; adapt the demo fixture without requiring it in the player package.
-  - [ ] 2.2 Prove a second host can provide the same record and that missing or invalid data leaves ordinary playback intact.
+- [x] 2. Make bilingual presentation data reusable across hosts.
+  - [x] 2.1 Validate and document optional pair, phrase and timing records; adapt the demo fixture without requiring it in the player package.
+  - [x] 2.2 Prove a second host can provide the same record and that missing or invalid data leaves ordinary playback intact.
   - Requirements: S8-1, S8-2, S8-6
 - [ ] 3. Extend verified readalong.
   - [ ] 3.1 Visually verify Zoe and Max pilot timestamps against their exact English and Afrikaans clips; reject stale or approximate timings.

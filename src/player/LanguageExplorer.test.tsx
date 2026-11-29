@@ -69,3 +69,18 @@ it('stops replay on language switch, mute and unmount', () => {
   expect(onExplore).toHaveBeenCalledTimes(3);
   expect(registerStop).toHaveBeenLastCalledWith(undefined);
 });
+
+it('highlights an authored repeated phrase at its exact span', () => {
+  const repeated: LanguagePair = {
+    sceneId: 'door', lineIndex: 0,
+    en: { text: 'Fire, fire!', audioUrl: '/clips/en.mp3' },
+    af: { text: 'Vuur, vuur!', audioUrl: '/clips/af.mp3' },
+    links: [{ id: 'second', en: 'fire', af: 'vuur', enSpan: { start: 6, end: 10 }, afSpan: { start: 6, end: 10 } }],
+  };
+  render(<LanguageExplorer pair={repeated} locale="en" muted onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare English and Afrikaans' }));
+  fireEvent.click(screen.getByRole('button', { name: /fire.*vuur/i }));
+  expect(document.querySelector('[lang="en"] p [class*="matched"]')?.textContent).toBe('fire!');
+  expect(document.querySelector('[lang="af-ZA"] p [class*="matched"]')?.textContent).toBe('vuur!');
+  expect(document.querySelectorAll('[lang="en"] p [class*="matched"]')).toHaveLength(1);
+});
