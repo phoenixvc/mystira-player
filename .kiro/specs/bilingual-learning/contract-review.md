@@ -65,8 +65,9 @@ type BilingualPresentationV1 = {
     lineIndex: number; // displayed Step line, zero based
     en: { text: string; clipUrl: string };
     af: { text: string; clipUrl: string };
+    de?: { text: string; clipUrl?: string }; // optional additive entry, added 2026-11-29 (see below)
     links?: Array<{ id: string; en: { start: number; end: number; text: string }; af: { start: number; end: number; text: string } }>;
-    timing?: Partial<Record<'en' | 'af', {
+    timing?: Partial<Record<'en' | 'af' | 'de', {
       clipUrl: string;
       verified: boolean;
       words: Array<{ start: number; end: number; text: string; startMs: number; endMs: number }>;
@@ -96,5 +97,18 @@ The host normalizes authored description audio to displayed line index 0 before 
 | Age fit and whether two replay cards or a sentence toggle work better | Educator and product owner, with child observation | Pending |
 | Initial sound/spelling set and isolated sound recordings | Afrikaans-speaking educator | Provisional `binne` demo accepted by product owner on 2026-11-29; educator review remains pending in Baton 76c9cbf0 |
 | Initial outcome measures: voluntary replay, comprehension and continuation | Product owner and educator | Pending; no telemetry proposal approved |
+| German wording, meaning and age fit for the 20 first-piece lines | German speaker and educator | Pending; separate gate from Baton 76c9cbf0. Unreviewed demo text. No Baton task yet: the write failed with `ACTOR_AUTHENTICATION_REQUIRED` and is to be retried once actor authentication is restored |
+| German playback heard on a real device voice | Technical check on a device with a German speech voice | Pending; the headless browser pass had no German voice, so it confirmed only that a `de-DE` utterance is created |
+
+## Version 1 additive entries (29 November 2026)
+
+Two optional additions stay inside version 1 because a host that omits them, or supplies invalid values, sees unchanged behaviour.
+
+- **German (`de`).** An optional `de: { text, clipUrl? }` entry on a pair. Invalid German is dropped alone; it never removes the English/Afrikaans pair. A German clip must differ from both other clips, and German timing follows the same exact-clip and `verified` rules. Without a clip the player uses the browser's `de-DE` speech voice. German comparison has no curated phrase links and no Afrikaans word tools. The Mummy's Party adapter attaches German from `content/manor/fire-door.de.second-language.json` (20 lines) only while each stored English source still matches the line exactly.
+- **Step word timings.** For ordinary recorded dialogue the player also reads the Step line's `wordTimings`. This is not a new record field; it uses the existing node schema.
+
+One runtime rule applies to every timing source: a highlight is shown only while the playing clip's duration fits the timing (the last word ends no more than 100 ms after the clip and no earlier than half of it). A stale or approximate timing record therefore shows readable text without a moving highlight. This is a technical guard and does not replace the audible word-boundary review in Baton 76c9cbf0.
+
+The player shows a **Second language** selector, default None, so comparison is off until the child or host chooses a language. This is presentation only and does not touch the Engine.
 
 Task 2 adds `src/player/bilingualPresentation.ts`, a Mummy's Party adapter in the app, and an independent plain HTML element host that supplies the same record. Focused tests cover exact bilingual clip gating, invalid/duplicate pairs, authored repeated-phrase spans, rejected stale or unverified timing, and ordinary Engine progression when the host replaces the record with an unsupported version. A local browser pass on the built element host showed Compare and the authored phrase highlight, then hid Compare after an invalid record while Next still reached the result. The next content slice should present the current phrase and clip examples to the named reviewers. Neither slice changes the fire-safety answer path.

@@ -2,7 +2,7 @@
 
 | | |
 |---|---|
-| Status | First demo slice implemented; teaching content needs Afrikaans-speaker and educator review |
+| Status | First demo slice implemented; teaching content needs Afrikaans-speaker and educator review. German (added 29 Nov) needs a German speaker's review |
 | Date | 28 November 2026 |
 | First content | The Mummy's Party, English and Afrikaans, opening and first fire-safety lesson piece |
 | Technical spec | [Spec 8: bilingual learning layers](../.kiro/specs/bilingual-learning/requirements.md) |
@@ -55,3 +55,4 @@ Older children can move a few authored phrase cards into Afrikaans order and hea
 2. Which Afrikaans spelling patterns and pronunciations should the first sound-out set use, and who signs them off?
 3. Does a sentence-level language toggle work better than the two replay cards for young children?
 4. Which measured outcomes matter: voluntary replay, comprehension, pronunciation, or ability to continue the story?
+5. German was added on 29 November 2026 as an optional second language, chosen with a **Second language** selector that starts at None. The first-piece German is unreviewed demo text spoken by the browser's German voice. Who reviews it, and should German get recorded clips before it is offered to children?
