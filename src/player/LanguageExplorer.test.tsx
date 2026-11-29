@@ -84,3 +84,22 @@ it('highlights an authored repeated phrase at its exact span', () => {
   expect(document.querySelector('[lang="af-ZA"] p [class*="matched"]')?.textContent).toBe('vuur!');
   expect(document.querySelectorAll('[lang="en"] p [class*="matched"]')).toHaveLength(1);
 });
+
+it('uses authored offsets when timing covers only a later word', () => {
+  let sound: { currentTime: number; ontimeupdate?: () => void } | undefined;
+  vi.stubGlobal('Audio', class {
+    constructor(public src: string) { sound = this; }
+    currentTime = 0;
+    ontimeupdate?: () => void;
+    pause = vi.fn();
+    play = vi.fn().mockResolvedValue(undefined);
+  });
+  const partial: LanguagePair = { ...pair, en: { text: 'First second third', audioUrl: '/clips/en.mp3', words: [
+    { text: 'second', start: 6, end: 12, startMs: 100, endMs: 400 },
+  ] }, links: [] };
+  render(<LanguageExplorer pair={partial} locale="en" muted={false} onExplore={vi.fn()} />);
+  fireEvent.click(screen.getByRole('button', { name: 'Compare English and Afrikaans' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Replay English' }));
+  act(() => { sound!.currentTime = 0.2; sound!.ontimeupdate?.(); });
+  expect(document.querySelector('[lang="en"] [class*="reading"]')?.textContent).toBe('second');
+});

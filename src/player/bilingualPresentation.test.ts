@@ -19,6 +19,7 @@ describe('optional bilingual presentation record', () => {
     expect(find('door', 0, 'Fire, fire!', '/clips/en.mp3')?.links[0]?.enSpan).toEqual({ start: 6, end: 10 });
     expect(find('door', 0, 'Vuur, vuur!', '/clips/af.mp3')?.af.audioUrl).toBe('/clips/af.mp3');
     expect(find('door', 0, 'Fire, fire!', '/clips/en.mp3')?.en.words).toHaveLength(2);
+    expect(find('door', 0, 'Fire, fire!', '/clips/en.mp3')?.en.words?.[1]).toMatchObject({ start: 6, end: 11 });
     expect(find('door', 0, 'Fire, fire!', '/clips/stale.mp3')).toBeUndefined();
     expect(find('door', 0, 'Fire, fire! changed', '/clips/en.mp3')).toBeUndefined();
     expect(find('other', 0, 'Fire, fire!', '/clips/en.mp3')).toBeUndefined();
@@ -40,5 +41,13 @@ describe('optional bilingual presentation record', () => {
     expect(result?.links).toEqual([]);
     expect(result?.en.words).toBeUndefined();
     expect(result?.af.words).toBeUndefined();
+  });
+
+  it('preserves offsets when timing covers only part of the sentence', () => {
+    const find = lookup({ ...pair, timing: { en: { clipUrl: pair.en.clipUrl, verified: true,
+      words: [{ start: 6, end: 11, text: 'fire!', startMs: 100, endMs: 400 }] } } })!;
+    expect(find('door', 0, pair.en.text, pair.en.clipUrl)?.en.words).toEqual([
+      { start: 6, end: 11, text: 'fire!', startMs: 100, endMs: 400 },
+    ]);
   });
 });

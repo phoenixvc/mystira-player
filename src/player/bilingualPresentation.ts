@@ -49,7 +49,7 @@ function words(value: unknown, source: string, activeClip: string): LanguagePair
     if (typeof timed.startMs !== 'number' || typeof timed.endMs !== 'number'
       || !Number.isFinite(timed.startMs) || !Number.isFinite(timed.endMs) || timed.startMs < previousMs
       || timed.endMs <= timed.startMs || timed.start < previousEnd) return undefined;
-    result.push({ text: timed.text, startMs: timed.startMs, endMs: timed.endMs });
+    result.push({ text: timed.text, start: timed.start, end: timed.end, startMs: timed.startMs, endMs: timed.endMs });
     previousEnd = timed.end;
     previousMs = timed.endMs;
   }
