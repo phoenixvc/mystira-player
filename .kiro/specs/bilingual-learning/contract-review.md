@@ -97,7 +97,7 @@ The host normalizes authored description audio to displayed line index 0 before 
 | Age fit and whether two replay cards or a sentence toggle work better | Educator and product owner, with child observation | Pending |
 | Initial sound/spelling set and isolated sound recordings | Afrikaans-speaking educator | Provisional `binne` demo accepted by product owner on 2026-11-29; educator review remains pending in Baton 76c9cbf0 |
 | Initial outcome measures: voluntary replay, comprehension and continuation | Product owner and educator | Pending; no telemetry proposal approved |
-| German wording, meaning and age fit for the 20 first-piece lines | German speaker and educator | Pending; separate gate from Baton 76c9cbf0. Unreviewed demo text. No Baton task yet: the write failed with `ACTOR_AUTHENTICATION_REQUIRED` and is to be retried once actor authentication is restored |
+| German wording, meaning and age fit for the 20 first-piece lines | German speaker and educator | Pending; separate gate from Baton 76c9cbf0. Unreviewed demo text. Tracked in [Baton 3b55274d](https://baton.celladoresystems.com/tasks/3b55274d-2315-4c9f-bfe3-f74b81bc8550) (open) |
 | German playback heard on a real device voice | Technical check on a device with a German speech voice | Pending; the headless browser lists no German voice, so German replay was disabled there with the no-voice note. German speech is covered only by unit tests |
 
 ## Version 1 additive entries (29 November 2026)
