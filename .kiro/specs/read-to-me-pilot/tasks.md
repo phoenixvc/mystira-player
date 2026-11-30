@@ -47,7 +47,7 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - **Validates: Requirements 4.1, 4.3**
 
 - [ ] 4. Add the NarrationController
-  - [ ] 4.1 Build the controller with pause, resume and stop
+  - [x] 4.1 Build the controller with pause, resume and stop
     - Own one audio element per line; `resume` never creates a new `Audio`
     - Add a visible Pause or Resume control in `Player.tsx`; Pause clears the highlight and keeps position
     - Replace the inline recorded-clip handling in `playLines` with the controller
@@ -62,7 +62,7 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - `AbortError` after the controller's own pause, stop or element replacement reports the requested `paused` or `stopped` state, not `failed`
     - _Requirements: 6.1, 6.2, 6.3, 6.5, 8.3, 8.4, 8.5_
 
-  - [ ]* 4.3 Write tests for the controller
+  - [x]* 4.3 Write tests for the controller
     - **Property 7: Pause then resume reuses the audio element**
     - **Validates: Requirements 5.2, 5.3**
 
