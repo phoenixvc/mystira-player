@@ -139,7 +139,10 @@
   .immersive .task:not(.stagePrompt) { margin-top:.55rem; }
 }
 @media (prefers-reduced-motion:reduce) { .immersive .choices button,.immersive .choices button::after { transition:none; } .immersive .choices button:hover:not(:disabled),.immersive .choices button:focus-visible { transform:none; } }
-.dialogue .seekWord { min-width:0; min-height:0; border:0; border-radius:.25em; padding:0 .12em; margin:0 -.12em; font:inherit; font-weight:inherit; color:inherit; cursor:pointer; }
-.dialogue .seekWord:not(.readingWord) { background:transparent; }
+.dialogue .seekWord { min-width:0; min-height:0; border:0; border-radius:.25em; padding:0 .12em; margin:0 -.12em; font:inherit; font-weight:inherit; cursor:pointer; }
+.dialogue .seekWord:not(.readingWord) { color:inherit; background:transparent; }
+.dialogue .seekWord.readingWord { color:var(--mp-read-text,var(--mp-bg)); background:var(--mp-read-bg,var(--mp-accent)); }
+@media (forced-colors:active) { .dialogue .seekWord.readingWord { forced-color-adjust:none; color:HighlightText; background:Highlight; } }
+@media (prefers-reduced-motion:reduce) { .dialogue .seekWord.readingWord { transition:none; animation:none; } }
 .dialogue .seekWord:hover:not(.readingWord) { text-decoration:underline dotted; text-underline-offset:.15em; }
 .dialogue .seekWord:focus-visible { outline-offset:2px; }

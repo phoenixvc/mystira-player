@@ -66,6 +66,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [narrationClock, setNarrationClock] = useState<{ key: string; elapsedMs: number; durationMs?: number }>();
   // Line key of the recorded clip that is loaded and usable. Tap-to-seek is offered only for that line.
   const [seekableKey, setSeekableKey] = useState<string>();
+  // Duration of that loaded clip once known. Unlike the highlight clock it survives pause and end, so timing is still checked against the clip.
+  const [clipDuration, setClipDuration] = useState<{ key: string; durationMs: number }>();
   const [second, setSecond] = useState<SecondLanguage>(() => secondLanguage ?? storedSecondLanguage() ?? 'none');
   const hostSecond = useRef(secondLanguage);
   useEffect(() => {
@@ -127,6 +129,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     clockStop.current = undefined;
     setNarrationClock(undefined);
     setSeekableKey(undefined);
+    setClipDuration(undefined);
     audio.current?.pause();
     audio.current = undefined;
     comparisonStop.current?.();
@@ -297,6 +300,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
           if (token !== generation.current) return;
           const elapsedMs = sound.currentTime * 1000;
           const durationMs = Number.isFinite(sound.duration) && sound.duration > 0 ? sound.duration * 1000 : undefined;
+          if (durationMs !== undefined) setClipDuration((previous) => previous?.key === lineKey && previous.durationMs === durationMs ? previous : { key: lineKey, durationMs });
           setNarrationClock((previous) => previous && previous.key === lineKey && previous.elapsedMs === elapsedMs && previous.durationMs === durationMs ? previous : { key: lineKey, elapsedMs, durationMs });
         };
         let stopFrames: (() => void) | undefined;
@@ -527,7 +531,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     <div className={styles.dialogue}>
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
       <p className={styles.announcer} aria-live="polite" aria-atomic="true">{currentLine && !(node.type === 'check' && currentLine.text === node.question.text) ? `${speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}: ${currentLine.text}` : ''}</p>
-      {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={narrationClock?.key === narrationKey ? narrationClock.elapsedMs : undefined} durationMs={narrationClock?.key === narrationKey ? narrationClock.durationMs : undefined} readingClassName={styles.readingWord} wordClassName={styles.seekWord} onSeek={seekToWord} /></p></>}
+      {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={narrationClock?.key === narrationKey ? narrationClock.elapsedMs : undefined} durationMs={narrationClock?.key === narrationKey ? narrationClock.durationMs : seekableKey === narrationKey && clipDuration?.key === narrationKey ? clipDuration.durationMs : undefined} readingClassName={styles.readingWord} wordClassName={styles.seekWord} onSeek={seekToWord} /></p></>}
       {node.lines.length > 1 && lineIndex < node.lines.length - 1 && <div className={styles.lineControls}><button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button></div>}
     </div>
     {node.type === 'check' && <p role="status" className={styles.banner}>{node.attempt === 1 ? 'Only the first try counts' : 'This try does not count for the score'}</p>}

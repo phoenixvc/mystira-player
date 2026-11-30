@@ -148,8 +148,17 @@ describe('clock and highlight', () => {
     expect(rule).toMatch(/transition:\s*none/);
     expect(rule).toMatch(/animation:\s*none/);
   });
-});
+  it('styles the active seek word so the global button rule and inherit do not override the read-along colours', () => {
+    const css = readFileSync(resolve(process.cwd(), 'src/player/Player.module.css'), 'utf8');
+    expect(css).toMatch(/\.dialogue \.seekWord:not\(\.readingWord\)\s*\{[^}]*color:\s*inherit/);
+    expect(css).not.toMatch(/\.dialogue \.seekWord\s*\{[^}]*color:\s*inherit/);
+    const active = /\.dialogue \.seekWord\.readingWord\s*\{([^}]*)\}/.exec(css)?.[1] ?? '';
+    expect(active).toContain('--mp-read-text');
+    expect(active).toContain('--mp-read-bg');
+    expect(css).toMatch(/forced-colors:\s*active\)\s*\{[^@]*\.dialogue \.seekWord\.readingWord\s*\{[^}]*Highlight/);
+  });
 
+});
 describe('seek', () => {
   type Seekable = FakeAudio & { paused: boolean };
   const wordButtons = () => screen.queryAllByRole('button').filter((button) => ['First', 'second', 'third'].includes(button.textContent ?? ''));
@@ -183,6 +192,16 @@ describe('seek', () => {
     }), { numRuns: 30 });
   });
 
+  it('does not expose seek buttons after the clip ends when its timing does not fit the clip duration', async () => {
+    const { sound } = await renderPlaying();
+    sound.duration = 1;
+    sound.currentTime = 0.2;
+    act(() => { sound.onplay?.(); });
+    expect(wordButtons()).toHaveLength(0);
+    act(() => { sound.onended?.(); });
+    expect(wordButtons()).toHaveLength(0);
+    expect(screen.getByText('First second third')).toBeDefined();
+  });
   it('sets currentTime to startMs/1000 and plays when the clip is paused', async () => {
     const { sound } = await renderPlaying();
     (sound as Seekable).paused = true;

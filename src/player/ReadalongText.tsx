@@ -57,7 +57,7 @@ export function ReadalongText({ text, words, elapsedMs, durationMs, readingClass
         if (word.start > cursor) parts.push(text.slice(cursor, word.start));
         const classes = [wordClassName, word === active ? readingClassName : undefined].filter(Boolean).join(' ') || undefined;
         parts.push(<button key={`${index}:${word.start}`} ref={(element) => { buttons.current[index] = element; }} type="button" className={classes}
-          tabIndex={index === stop ? 0 : -1} onFocus={() => { if (index !== stop) setRoving({ text, index }); }}
+          tabIndex={index === stop ? 0 : -1} onFocus={() => setRoving({ text, index })}
           onKeyDown={(event) => onKeyDown(event, index, word)}
           // Space activates on key-up in browsers; cancel it so it does not seek twice or scroll.
           onKeyUp={(event) => { if (event.key === ' ') event.preventDefault(); }}

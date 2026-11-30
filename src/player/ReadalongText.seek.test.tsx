@@ -18,7 +18,14 @@ function line(onSeek = vi.fn(), elapsedMs?: number) {
 }
 
 describe('seek keyboard', () => {
-  it('offers exactly one tab stop per line', () => {
+  it('keeps the focused active word as the only tab stop when playback advances', () => {
+    const { view } = line(vi.fn(), 100);
+    buttons()[0]!.focus();
+    view.rerender(<ReadalongText text={text} words={words} elapsedMs={600} onSeek={vi.fn()} readingClassName="reading" />);
+    expect(document.activeElement).toBe(buttons()[0]);
+    expect(buttons()[0]!.tabIndex).toBe(0);
+    expect(buttons().filter((button) => button.tabIndex === 0)).toHaveLength(1);
+  });  it('offers exactly one tab stop per line', () => {
     line();
     expect(buttons().filter((button) => button.tabIndex === 0)).toHaveLength(1);
   });
