@@ -112,7 +112,7 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - One Playwright element-harness check with a short real audio fixture and timings
     - _Requirements: 1.1, 1.2, 1.3, 1.4, 1.5, 1.7, 3.1, 3.3, 3.6, 4.1, 4.3, 4.5, 5.3, 6.1, 6.2, 6.3, 6.4, 6.5, 7.2, 7.3, 7.4, 8.4, 8.5, 8.6, 8.7, 8.8, 8.11_
 
-- [ ] 9. Final checkpoint - Ensure all tests pass
+- [x] 9. Final checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
 ## Notes
