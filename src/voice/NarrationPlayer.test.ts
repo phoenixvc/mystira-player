@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NarrationPlayer, type NarrationLine } from './NarrationPlayer';
+import { NarrationPlayer, type NarrationLine, type VisibilitySource } from './NarrationPlayer';
 import type { SpeechClip } from './SpeechVoice';
 import type { Voice, VoiceEvents } from './Voice';
 
@@ -281,5 +281,132 @@ describe('review fixes', () => {
     player.seek(500);
     expect(player.getSnapshot().status).toBe('playing');
     expect(speech.loads).toHaveLength(0);
+  });
+});
+
+describe('auto-advance gate: what NarrationPlayer reports', () => {
+  const rejectingAudio = (reason: unknown) => vi.stubGlobal('Audio', class extends FakeAudio {
+    constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(reason)); }
+  });
+
+  // Property 6 (machine level): only a clip that actually ends reports a recorded end. Requirements 7.2, 7.3, 7.4.
+  it.each([
+    ['a blocked clip', () => rejectingAudio(new DOMException('no', 'NotAllowedError'))],
+    ['a clip rejected with another DOMException', () => rejectingAudio(new DOMException('x', 'NotSupportedError'))],
+    ['a clip rejected with a plain Error', () => rejectingAudio(new Error('x'))],
+  ])('never reports a recorded end for %s', async (_name, arrange) => {
+    arrange();
+    const speech = new FakeSpeech();
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech });
+    player.playLine(line('a', { onEnded }));
+    await flush();
+    expect(onEnded).not.toHaveBeenCalled();
+    expect(speech.loads).toHaveLength(0);
+  });
+
+  it('never reports a recorded end for a clip that errors, and does not speak it', () => {
+    const speech = new FakeSpeech();
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech });
+    player.playLine(line('a', { onEnded }));
+    current().onerror?.();
+    expect(player.getSnapshot().status).toBe('failed');
+    expect(onEnded).not.toHaveBeenCalled();
+    expect(speech.loads).toHaveLength(0);
+  });
+
+  it('reports a spoken line as a speech end, never a recorded one', () => {
+    const speech = new FakeSpeech();
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech });
+    player.playLine(line('a', { audioUrl: undefined, onEnded }));
+    speech.loads[0]!.events.onEnded?.();
+    expect(onEnded).toHaveBeenCalledTimes(1);
+    expect(onEnded).toHaveBeenCalledWith('speech');
+  });
+});
+
+describe('interruptions', () => {
+  it('goes to paused and reports paused when the element pauses without being asked', () => {
+    const states: string[] = [];
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a'));
+    const audio = current();
+    audio.onplay?.();
+    audio.paused = true;
+    audio.onpause?.();
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'paused']);
+  });
+
+  it('goes to ended, not paused, and reports no paused state when the element pauses at the natural end', () => {
+    const states: string[] = [];
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a', { onEnded }));
+    const audio = current() as FakeAudio & { ended: boolean };
+    audio.onplay?.();
+    audio.ended = true;
+    audio.paused = true;
+    audio.onpause?.();
+    expect(player.getSnapshot().status).toBe('playing');
+    audio.onended?.();
+    expect(player.getSnapshot().status).toBe('ended');
+    expect(states).toEqual(['started', 'ended']);
+    expect(onEnded).toHaveBeenCalledWith('recorded');
+  });
+});
+
+describe('visibility', () => {
+  function fakeDocument() {
+    const listeners = new Set<() => void>();
+    const doc = {
+      visibilityState: 'visible' as DocumentVisibilityState,
+      addEventListener: vi.fn((_type: string, listener: () => void) => { listeners.add(listener); }),
+      removeEventListener: vi.fn((_type: string, listener: () => void) => { listeners.delete(listener); }),
+    };
+    const show = (state: DocumentVisibilityState) => { doc.visibilityState = state; [...listeners].forEach((listener) => listener()); };
+    return { doc, listeners, show, source: doc as unknown as VisibilitySource };
+  }
+
+  it('pauses a playing clip when the tab becomes hidden', () => {
+    const states: string[] = [];
+    const { show, source } = fakeDocument();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source, onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a'));
+    const audio = current();
+    audio.onplay?.();
+    show('hidden');
+    audio.onpause?.();
+    expect(audio.pause).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'paused']);
+  });
+
+  it('does not resume when the tab becomes visible again', () => {
+    const { show, source } = fakeDocument();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source });
+    player.playLine(line('a'));
+    const audio = current();
+    audio.onplay?.();
+    show('hidden');
+    audio.onpause?.();
+    show('visible');
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(audio.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('listens once per player and removes the same listener on stop', () => {
+    const { doc, listeners, source } = fakeDocument();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source });
+    player.playLine(line('a'));
+    player.playLine(line('b'));
+    expect(listeners.size).toBe(1);
+    const added = doc.addEventListener.mock.calls.at(-1)![1];
+    player.stop();
+    expect(doc.addEventListener).toHaveBeenCalledWith('visibilitychange', added);
+    expect(doc.removeEventListener).toHaveBeenLastCalledWith('visibilitychange', added);
+    expect(listeners.size).toBe(0);
   });
 });
