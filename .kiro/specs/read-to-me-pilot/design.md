@@ -25,17 +25,22 @@ The Player makes no approval decision. It re-validates timing at render and show
 flowchart LR
   B[Approved bundle<br/>audio + timing] --> H[Host adapter or LocalEngine Compiler]
   H -->|validated Step<br/>line.wordTimings| P[Player]
-  P --> N[NarrationController<br/>one audio element per line]
-  N -->|currentTime on animation frames| R[ReadalongText]
+  P -->|playLine, pause, resume, seek, stop| HK[useNarration]
+  HK --> N[NarrationPlayer<br/>external store]
+  N -->|transition| M[narrationMachine<br/>pure]
+  N --> RV[RecordedVoice<br/>one audio element per line]
+  N --> SV[SpeechVoice<br/>speechSynthesis]
+  N -->|snapshot: elapsedMs, durationMs, seekable| HK
+  HK --> R[ReadalongText]
   R -->|active word highlight| U[Child]
   U -->|tap or key on word| R
-  R -->|seek request| N
+  R -->|seek request| HK
   N -->|mp-narration state| E[Element]
   E -->|event| HC[Host chrome]
   HC -->|pauseNarration| E
 ```
 
-Data flow: an approved bundle reaches the Compiler (LocalEngine) or a Host_Adapter. Either produces a Step whose narrator line carries `wordTimings` only when the rules in requirement 1 hold. The Player renders the line through `ReadalongText`. The Narration_Controller owns the audio element, and `ReadalongText` reads its `currentTime` through a clock value. Seek goes back to the controller. State changes surface as `mp-narration` events. The Host calls `pauseNarration()` when its own speech starts.
+Data flow: an approved bundle reaches the Compiler (LocalEngine) or a Host_Adapter. Either produces a Step whose narrator line carries `wordTimings` only when the rules in requirement 1 hold. The Player renders the line through `ReadalongText`. The Narration_Controller role is split across modules (next section): `NarrationPlayer` owns the voices and the clip clock, the pure `narrationMachine` decides each state change, and `useNarration` gives the Player an immutable snapshot that `ReadalongText` reads. Seek goes back through the hook to `NarrationPlayer`. State changes surface as `mp-narration` events. The Host calls `pauseNarration()` when its own speech starts.
 
 ### Coordination item for Baton 9cca1e9d
 
@@ -65,37 +70,115 @@ compileSceneTiming(input: {
 
 Rules, in order: return `undefined` if `hasAuthoredLines` or no `audioUrl`; if both sources exist and differ, return `undefined`; pick `narrationTimestamps` else `mediaTimestamps`; return `undefined` if `lineText` contains an unresolved `[c:...]` placeholder; return the list only if `wordsFromLineTimings(lineText, list)` accepts it (whole word, in order, monotonic, `endMs > startMs`). Otherwise `undefined`. A Host_Adapter reuses this function or an equivalent with the same tests.
 
-### NarrationController
+### Narration layer (the Narration_Controller)
 
-A hook or small class in `src/player/` replacing the inline audio handling in `playLines` for recorded clips.
+The requirements' Narration_Controller is four small modules. The `Player` keeps only line sequencing (which line plays next, `advanceLine`) and the auto-advance decision. No module adds a dependency.
+
+| Module | Responsibility |
+|---|---|
+| `src/voice/narrationMachine.ts` | Pure state machine: `transition(state, event)` and the host-state mapping. No DOM, no React. |
+| `src/voice/Voice.ts`, `RecordedVoice.ts`, `SpeechVoice.ts` | One strategy interface and its two voices. A voice does what it is told and reports what happened. |
+| `src/voice/NarrationPlayer.ts` | Orchestrates machine and voices; owns the clip clock (`audioClock.ts`) and clip duration; applies the speech fallback. An external store. |
+| `src/player/useNarration.ts` | One `NarrationPlayer` per `Player`, read with `useSyncExternalStore`, stopped on unmount. |
+
+`src/player/NarrationControls.tsx` renders the Pause or Resume button from the snapshot status.
+
+#### narrationMachine
 
 ```ts
 type NarrationState = 'started' | 'paused' | 'resumed' | 'ended' | 'stopped' | 'failed';
-interface NarrationController {
-  play(lineIndex: number): void;      // creates the line's audio element once
-  pause(): void;                       // keeps position
-  resume(): void;                      // same element, same position
-  seek(startMs: number): void;         // sets currentTime, plays if paused
-  stop(): void;                        // ends and releases the element
-  readonly clockMs: number | undefined;
-  onState(listener: (state: NarrationState) => void): () => void;
+type NarrationMachineState =
+  | { status: 'idle' }
+  | { status: 'playing' | 'paused' | 'ended' | 'blocked' | 'failed'; source: 'recorded'; key: string }
+  | { status: 'speaking'; source: 'speech'; key: string; clipHeld: boolean }
+  | { status: 'ended' | 'failed'; source: 'speech'; key: string };
+type NarrationEvent =
+  | { type: 'play'; key: string } | { type: 'pause' } | { type: 'resume' }
+  | { type: 'seek'; mediaPaused: boolean } | { type: 'mediaPaused' }
+  | { type: 'ended' } | { type: 'error' } | { type: 'rejected'; name: string | undefined } | { type: 'stop' }
+  | { type: 'speechStarted'; key: string } | { type: 'speechEnded' } | { type: 'speechFailed' };
+function transition(state: NarrationMachineState, event: NarrationEvent): NarrationMachineState;
+function hostNarrationState(previous: NarrationMachineState, event: NarrationEvent, next: NarrationMachineState): NarrationState | undefined;
+function clipHeld(state: NarrationMachineState): boolean; // a recorded clip is loaded and usable
+```
+
+`transition` is an exhaustive switch. An event that does not apply returns the same object, so a caller detects "no change" by reference. `blocked` is a clip the browser refused to start; it stays loaded. `speaking` with `clipHeld` is speech standing in for a blocked clip that seek can still start.
+
+Behaviour rules owned by the machine:
+
+- `ended` comes only from the clip's `ended` event; the media `pause` that precedes it is `mediaPaused`, which changes no state.
+- External pause: an unrequested `mediaPaused` on an element that has not ended, and `visibilitychange` to hidden, become state `paused`, with Resume offered and no auto-resume (task 4.2; today `mediaPaused` changes no state).
+- `rejected` carries the `DOMException` name. `NotAllowedError` (autoplay or browser policy) goes to `blocked`, never `failed`: no playback, text and Next stay visible, and playback is attempted again only when the child or adult activates a control. Any other rejection, and a clip `error`, go to `failed`: Silent_Mode for that line, no retry. A rejection caused by the Player's own pause, stop or replacement (typically `AbortError`) is part of that request: the state stays `paused` or `stopped`, never `failed` (task 4.2 maps this; the event already carries the name).
+- `hostNarrationState` gives the `mp-narration` state for recorded clips: `play` and seek from `ended` or `blocked` give `started`; `resume` and seek from `paused` give `resumed`; `pause`, `ended` and `failed` map to themselves; `stop` gives `stopped` only from `playing` or `paused`. Speech changes are not reported, because whether speech is offered in an embedded Host is open (requirement 7.6).
+
+#### Voice, RecordedVoice and SpeechVoice
+
+```ts
+type VoiceEvents = { onPlaying?(): void; onTime?(): void; onPause?(): void; onEnded?(): void; onError?(): void };
+interface Voice<Clip> {
+  load(clip: Clip, events: VoiceEvents): void;  // releases the previous clip; does not start output
+  play(): Promise<void>;                          // rejects with the browser's reason
+  pause(): void;
+  resume(): Promise<void>;
+  seek(positionMs: number): void;
+  stop(): void;                                   // ends output, detaches events, releases
+  readonly positionMs: number | undefined;
+  readonly durationMs: number | undefined;
+  readonly paused: boolean;
 }
 ```
 
-Behaviour:
+- `RecordedVoice` creates one `HTMLAudioElement` per `load`. `resume` and `seek` reuse that element and never construct a new `Audio`. `stop` pauses it, clears its handlers and releases its `src`.
+- `SpeechVoice` speaks through `speechSynthesis` with the speaker's `voice.pitch` and `voice.rate` (default 1) and `lang` `af-ZA` for Afrikaans, else `en`. Unavailable speech, a throwing constructor or `speak`, and an utterance error report `onError`. `stop` cancels the browser speech queue. Speech has no Pause control, so `pause`, `resume` and `seek` do nothing.
 
-- Owns one audio element per line. `resume` never constructs a new `Audio`.
-- Reads `currentTime` on animation frames while playing. It stops the frame loop on pause, end, stop and failure. If `requestAnimationFrame` is missing it listens to `timeupdate`.
-- Listens to `pause`. A `pause` the controller did not request, on an element whose `ended` is false, is an external pause: state `paused`, Resume offered, no auto-resume. The browser fires `pause` before `ended` at the natural end of a clip; that `pause` is ignored and `ended` produces state `ended`.
-- Listens to `document.visibilitychange`. `hidden` pauses the same way.
-- `ended` on the last line of an `autoAdvance` + `continue` scene is the only path that lets the Player submit `continue`. Speech `onend` no longer calls the auto-advance branch of `advanceLine`.
-- A clip `error`, or a `play()` rejection on the current element that the controller did not cause, sets `failed`, goes to Silent_Mode for that line and does not retry. A rejection after the controller itself paused, stopped or replaced the element (typically `AbortError`) is part of that stop: the state is `stopped` or `paused` as requested, never `failed`. A `NotAllowedError` rejection (autoplay or browser policy) is not a failure: no playback, text and Next stay visible, a Play control is shown, and playback is attempted again only when the child or adult activates that control. Whether browser speech plays after a failure is left to the open Host and Guardian decision; whichever way it goes, its completion submits no Answer.
+#### NarrationPlayer (external store)
+
+```ts
+type NarrationSnapshot = Readonly<{
+  key: string | undefined;                 // the line being narrated
+  source: 'recorded' | 'speech' | undefined;
+  status: NarrationStatus;
+  elapsedMs: number | undefined;           // clip position while the clock runs
+  durationMs: number | undefined;          // clip length once known; kept through pause and end
+  seekable: boolean;                       // clipHeld(state)
+}>;
+class NarrationPlayer {
+  constructor(options?: { speechFallback?: boolean; onNarrationState?(state: NarrationState): void; recorded?: Voice<RecordedClip>; speech?: Voice<SpeechClip> });
+  subscribe(listener: () => void): () => void;
+  getSnapshot(): NarrationSnapshot;        // the same object until a field changes
+  playLine(line: { key: string; text: string; audioUrl?: string; locale: 'en' | 'af'; voice?: SpeakerVoice; onEnded?(): void }): void;
+  pause(): void;
+  resume(): void;
+  seek(startMs: number): void;             // sets currentTime; plays if paused, ended or blocked
+  stop(): void;                            // releases the clip and cancels speech
+}
+```
+
+Behaviour rules owned by `NarrationPlayer`:
+
+- It plays the line's recorded clip when there is one, otherwise speaks the line. With `speechFallback` (default true) a clip that goes to `blocked` or `failed` is spoken instead, once per line. The option exists so the open embedded-Host decision (requirement 7.6) can switch the fallback off without touching the Player.
+- It reads `currentTime` on animation frames while the state is `playing`, from the media `play` event, and also on `timeupdate`; without `requestAnimationFrame` only `timeupdate` drives it. Every change out of `playing`, and every media `pause`, stops the frame loop and clears `elapsedMs`, which clears the highlight.
+- Every `playLine` and `stop` advances a token, so late events and `play()` rejections from an earlier clip or utterance do nothing.
+- `onNarrationState` receives `hostNarrationState` results; the Element's `mp-narration` event (task 7.1) attaches there.
+- The clip's `ended` calls the line's `onEnded`. On the last line of an `autoAdvance` + `continue` scene, that is the only path that lets the Player submit `continue`. Speech `onend` no longer calls the auto-advance branch of `advanceLine` (task 5.1). Whichever way the speech decision goes, speech completion submits no Answer.
+
+#### useNarration
+
+```ts
+function useNarration(options?: NarrationPlayerOptions): {
+  narration: NarrationSnapshot; playLine; pause; resume; seek; stop;
+};
+```
+
+The hook creates one `NarrationPlayer` per component instance, subscribes with `useSyncExternalStore`, and calls `stop()` on unmount. Because the snapshot keeps its identity while nothing changes, the Player re-renders only when a field changes.
+
+The instruction guide clip and the held reveal line do not go through `NarrationPlayer`. Requirement 6 lists them as Competing_Surfaces, so routing them would show the Pause control for them and report them as narration. The reveal's speech uses `SpeechVoice` directly.
 
 ### ReadalongText with seekable words
 
 `ReadalongText` keeps its existing validation (`wordsFromLineTimings`, `timingFitsClip`). New behaviour:
 
-- Takes `elapsedMs` from the controller clock, and `onSeek(startMs)`.
+- Takes `elapsedMs` and `durationMs` from the narration snapshot for its own line, and `onSeek(startMs)` only while the snapshot is `seekable`.
 - When timing is valid and the clip is available, each timed word renders as a button-like element. The line is one tab stop (roving tabindex); Left and Right move between timed words; Enter and Space call `onSeek`.
 - Words without valid timing are plain text and not focusable.
 - The line is announced once on line change through the existing line container. Word elements carry no live region.
@@ -104,13 +187,13 @@ Behaviour:
 
 ### Player integration
 
-`Player.tsx` shows a Pause or Resume button while a recorded clip is loaded. Opening a Competing_Surface calls `controller.stop()` as it does today. Node change, mute and unmount call `stop()` through `stopMedia`.
+`Player.tsx` renders `NarrationControls`, which shows Pause while the snapshot status is `playing` and Resume while it is `paused`. Opening a Competing_Surface calls `stop()` from `useNarration` through `stopMedia`, as it does today. Node change, mute and unmount call `stop()` through `stopMedia`.
 
 ### Element host API
 
 On `MystiraPlayerElement`:
 
-- `pauseNarration(): void`, which calls the controller's `pause()` for the current line. It is safe to call when nothing plays.
+- `pauseNarration(): void`, which calls `NarrationPlayer.pause()` for the current line. It is safe to call when nothing plays.
 - Event `mp-narration`, `CustomEvent<NarrationEventDetail>`, `bubbles: true, composed: true`, emitted by the existing `emit` helper. Detail has `sessionId`, `nodeId` and `state` only.
 - React export: `PlayerHandle` with `pauseNarration()` through `forwardRef` and `useImperativeHandle`, and an `onNarration?: (detail: NarrationEventDetail) => void` prop.
 - `docs/element-host.md` documents the method, the event, the gesture requirement, the media URL rule and the music duck rule.
@@ -198,10 +281,10 @@ For any sequence of mount, start, unmount and remount actions, no audio element 
 | Timing invalid or mismatched | `wordTimings` dropped for that line only; clip still plays. |
 | Sources differ | No timing emitted. |
 | Unresolved placeholder | Treated as mismatch; timing dropped. |
-| Clip `error`, or `play()` rejected for another reason the controller did not cause (for example `NotSupportedError` or a network or authorization failure) | State `failed`, Silent_Mode for that line, no retry loop, Next or choice stays visible. |
+| Clip `error`, or `play()` rejected for another reason the Player did not cause (for example `NotSupportedError` or a network or authorization failure) | State `failed`, Silent_Mode for that line, no retry loop, Next or choice stays visible. |
 | No user gesture yet | No playback; text and Next stay visible; a Play control starts playback when activated. |
 | `play()` rejected with `NotAllowedError` (autoplay or browser policy, possible even after a gesture) | Not a failure. No playback; text and Next stay visible; a Play control is shown and playback is attempted again only when that control is activated. |
-| `play()` rejected with `AbortError` after the controller paused, stopped or replaced the element | Part of that stop; state `stopped` or `paused` as requested, never `failed`. |
+| `play()` rejected with `AbortError` after the Player paused, stopped or replaced the element | Part of that stop; state `stopped` or `paused` as requested, never `failed`. |
 | Natural end of a clip (`pause` fires before `ended`) | Not an external pause; state `ended`. |
 | External pause, hidden tab, `pauseNarration()` | State `paused`, Resume offered, no auto-resume. |
 | Timing does not fit the clip | No highlight (`timingFitsClip`). |
