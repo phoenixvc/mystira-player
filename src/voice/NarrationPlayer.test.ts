@@ -239,3 +239,54 @@ describe('late callbacks', () => {
     expect(player.getSnapshot()).toMatchObject({ key: 'b', status: 'speaking' });
   });
 });
+describe('review fixes', () => {
+  it('keeps paused when the pending play() is aborted by the Player\'s own pause', async () => {
+    const rejects: ((reason: unknown) => void)[] = [];
+    vi.stubGlobal('Audio', class extends FakeAudio {
+      constructor(src: string) { super(src); this.play = vi.fn(() => new Promise<void>((_, reject) => { rejects.push(reject); })); }
+    });
+    const states: string[] = [];
+    const speech = new FakeSpeech();
+    const player = new NarrationPlayer({ speech, onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a'));
+    const audio = current();
+    player.pause();
+    rejects[0]!(new DOMException('interrupted', 'AbortError'));
+    await flush();
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'paused']);
+    expect(speech.loads).toHaveLength(0);
+    player.resume();
+    expect(FakeAudio.all).toHaveLength(1);
+    expect(current()).toBe(audio);
+    expect(audio.play).toHaveBeenCalledTimes(2);
+    expect(player.getSnapshot().status).toBe('playing');
+  });
+  it('still fails when the live play() rejects with NotSupportedError', async () => {
+    vi.stubGlobal('Audio', class extends FakeAudio {
+      constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(new DOMException('x', 'NotSupportedError'))); }
+    });
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), speechFallback: false });
+    player.playLine(line('a'));
+    await flush();
+    expect(player.getSnapshot().status).toBe('failed');
+  });
+  it('stops speech and ignores its end when a word seeks the held clip', async () => {
+    vi.stubGlobal('Audio', class extends FakeAudio {
+      constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))); }
+    });
+    const speech = new FakeSpeech();
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech });
+    player.playLine(line('a', { onEnded }));
+    await flush();
+    expect(player.getSnapshot().status).toBe('speaking');
+    current().play = vi.fn(() => { current().paused = false; return Promise.resolve(); });
+    player.seek(500);
+    expect(speech.stop).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().status).toBe('playing');
+    speech.loads[0]!.events.onEnded?.();
+    expect(onEnded).not.toHaveBeenCalled();
+    expect(player.getSnapshot().status).toBe('playing');
+  });
+});

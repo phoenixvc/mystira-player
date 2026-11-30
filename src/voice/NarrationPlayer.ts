@@ -58,6 +58,10 @@ export class NarrationPlayer {
   private line: NarrationLine | undefined;
   /** Increases with every line and every stop, so late callbacks from an earlier line do nothing. */
   private token = 0;
+  /** Increases with every speech start, line change, stop and hand-over to the clip, so late speech callbacks do nothing. */
+  private speechToken = 0;
+  /** Increases with every play request, pause, stop and element replacement; a rejection from an older request is the Player's own doing and is ignored. */
+  private attempt = 0;
   private fallbackStarted = false;
   private elapsedMs: number | undefined;
   private durationMs: number | undefined;
@@ -88,7 +92,7 @@ export class NarrationPlayer {
     const token = this.release();
     this.line = line;
     this.fallbackStarted = false;
-    if (!line.audioUrl) { this.speak(token); return; }
+    if (!line.audioUrl) { this.speak(); return; }
     const live = () => token === this.token;
     this.recorded.load({ url: line.audioUrl }, {
       onPlaying: () => { if (live()) this.startClock(); },
@@ -103,7 +107,11 @@ export class NarrationPlayer {
 
   /** Pauses the recorded clip and keeps its position. The highlight clears because the clock stops. */
   pause = (): void => {
-    if (this.dispatch({ type: 'pause' })) this.recorded.pause();
+    if (this.dispatch({ type: 'pause' })) {
+      // Pausing aborts a play() still pending: that rejection is this request, not a failure.
+      this.attempt += 1;
+      this.recorded.pause();
+    }
   };
 
   /** Continues the same clip from the kept position. Never loads a new one. */
@@ -114,6 +122,11 @@ export class NarrationPlayer {
   /** Moves the held clip to `startMs`; plays it when it was paused, finished or blocked. Never changes the line. */
   seek = (startMs: number): void => {
     if (!clipHeld(this.state)) return;
+    if (this.state.status === 'speaking') {
+      // Hand over from speech to the held clip: drop speech callbacks, then silence it, before the clip starts.
+      this.speechToken += 1;
+      this.speech.stop();
+    }
     this.recorded.seek(startMs);
     if (this.dispatch({ type: 'seek', mediaPaused: this.recorded.paused })) this.startPlayback(this.token);
   };
@@ -128,6 +141,8 @@ export class NarrationPlayer {
 
   private release(): number {
     this.token += 1;
+    this.speechToken += 1;
+    this.attempt += 1;
     this.recorded.stop();
     this.line = undefined;
     this.stopClock();
@@ -136,16 +151,20 @@ export class NarrationPlayer {
   }
 
   private startPlayback(token: number): void {
+    this.attempt += 1;
+    const attempt = this.attempt;
     void this.recorded.play().catch((reason: unknown) => {
-      if (token === this.token) this.dispatch({ type: 'rejected', name: reason instanceof DOMException ? reason.name : undefined });
+      if (token === this.token && attempt === this.attempt) this.dispatch({ type: 'rejected', name: reason instanceof DOMException ? reason.name : undefined });
     });
   }
 
-  private speak(token: number): void {
+  private speak(): void {
     const line = this.line;
     if (!line) return;
     this.fallbackStarted = true;
-    const live = () => token === this.token;
+    this.speechToken += 1;
+    const speechToken = this.speechToken;
+    const live = () => speechToken === this.speechToken;
     this.speech.load(line, {
       onEnded: () => { if (!live()) return; this.dispatch({ type: 'speechEnded' }); line.onEnded?.(); },
       onError: () => { if (live()) this.dispatch({ type: 'speechFailed' }); },
@@ -166,7 +185,7 @@ export class NarrationPlayer {
     this.publish();
     // Fallback: a clip that cannot play, or that the browser blocked, is spoken instead, once per line.
     const unplayable = next.status === 'blocked' || (next.status === 'failed' && next.source === 'recorded');
-    if (unplayable && this.speechFallback && !this.fallbackStarted) this.speak(this.token);
+    if (unplayable && this.speechFallback && !this.fallbackStarted) this.speak();
     return true;
   }
 

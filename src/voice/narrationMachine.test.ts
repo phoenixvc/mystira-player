@@ -24,7 +24,7 @@ function doesNotApply(state: NarrationMachineState, event: NarrationEvent): bool
     case 'stop': return state.status === 'idle';
     case 'speechEnded':
     case 'speechFailed': return state.status !== 'speaking';
-    case 'rejected': return state.status !== 'playing' && state.status !== 'paused';
+    case 'rejected': return state.status !== 'playing';
     default: return false;
   }
 }

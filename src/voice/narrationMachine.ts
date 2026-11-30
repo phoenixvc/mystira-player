@@ -37,7 +37,7 @@ export type NarrationEvent =
   | { type: 'error' }
   /**
    * `play()` rejected with a `DOMException` name (or `undefined` for a non-DOMException reason).
-   * Seam for task 4.2: an `AbortError` after a requested pause or stop should keep that state instead of `failed`.
+   * Only a rejection of the live play request is sent: `NarrationPlayer` drops one caused by its own pause, stop or replacement.
    */
   | { type: 'rejected'; name: string | undefined }
   | { type: 'stop' }
@@ -75,7 +75,7 @@ export function transition(state: NarrationMachineState, event: NarrationEvent):
       if (state.status === 'speaking') return state.clipHeld ? { ...state, clipHeld: false } : state;
       return clipHeld(state) && state.status !== 'idle' ? recorded('failed', state.key) : state;
     case 'rejected':
-      if (state.status !== 'playing' && state.status !== 'paused') return state;
+      if (state.status !== 'playing') return state;
       return recorded(event.name === 'NotAllowedError' ? 'blocked' : 'failed', state.key);
     case 'stop':
       return state.status === 'idle' ? state : idleState;
