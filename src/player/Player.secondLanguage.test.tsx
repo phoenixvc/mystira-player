@@ -86,14 +86,14 @@ describe('readalong for ordinary recorded dialogue', () => {
     wordTimings: [{ word: 'First', startMs: 0, endMs: 300 }, { word: 'second', startMs: 350, endMs }] }] } });
   it('follows Step word timings while the clip plays', async () => {
     const sounds = stubAudio(1);
-    const view = render(<Player engine={engineFor(timed(950))} startRequest={request} />);
+    const view = render(<Player engine={engineFor(timed(950))} startRequest={request} initialGesture />);
     await screen.findByRole('heading', { name: 'At the gate' });
     act(() => { sounds[0]!.currentTime = 0.5; sounds[0]!.ontimeupdate?.(); });
     expect(view.container.querySelector('[class*="readingWord"]')?.textContent).toBe('second');
   });
   it('shows no highlight when the timing was made for a longer clip', async () => {
     const sounds = stubAudio(1);
-    const view = render(<Player engine={engineFor(timed(3000))} startRequest={request} />);
+    const view = render(<Player engine={engineFor(timed(3000))} startRequest={request} initialGesture />);
     await screen.findByRole('heading', { name: 'At the gate' });
     act(() => { sounds[0]!.currentTime = 0.5; sounds[0]!.ontimeupdate?.(); });
     expect(view.container.querySelector('[class*="readingWord"]')).toBeNull();

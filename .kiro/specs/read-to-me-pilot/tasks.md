@@ -77,26 +77,26 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - **Property 6: Speech completion never submits an Answer**
     - **Validates: Requirements 7.2, 7.3, 7.4**
 
-- [ ] 6. Checkpoint - Ensure all tests pass
+- [x] 6. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 
-- [ ] 7. Expose the host API
-  - [ ] 7.1 Add `pauseNarration()` and the `mp-narration` event to the Element
+- [x] 7. Expose the host API
+  - [x] 7.1 Add `pauseNarration()` and the `mp-narration` event to the Element
     - Add the method and the event with detail `{ sessionId, nodeId, state }` only, through the existing `emit` helper in `src/element/mystira-player.tsx`
     - Make mount, unmount and remount leave no playing audio
     - _Requirements: 6.4, 8.6, 8.7, 8.8, 8.11_
 
-  - [ ] 7.2 Add the React handle and callback
+  - [x] 7.2 Add the React handle and callback
     - `PlayerHandle.pauseNarration()` through an imperative handle and an `onNarration` callback prop
     - Start narration only after a user gesture and make no other network request for narration
     - _Requirements: 8.1, 8.2, 8.9_
 
-  - [ ] 7.3 Update `docs/element-host.md`
+  - [x] 7.3 Update `docs/element-host.md`
     - Document `pauseNarration()`, `mp-narration`, the gesture rule, the media URL rule, and the `music="host"` duck rule (duck on `started` and `resumed`, restore on the other states)
     - State the acceptance levels (a) to (d) and that level (b) is not host integration or pilot acceptance
     - _Requirements: 8.10, 9.1, 9.2, 9.3, 9.4, 9.5_
 
-  - [ ]* 7.4 Write tests for the host API
+  - [x]* 7.4 Write tests for the host API
     - **Property 8: Mount cycles leave no playing audio**
     - **Validates: Requirements 6.5, 8.11**
 

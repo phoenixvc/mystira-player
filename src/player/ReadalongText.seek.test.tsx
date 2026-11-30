@@ -115,7 +115,7 @@ describe('announcer', () => {
     vi.stubGlobal('requestAnimationFrame', undefined);
     try {
       const engine: Engine = { startSession: vi.fn().mockResolvedValue(timed), resumeSession: vi.fn(), respond: vi.fn() };
-      const { container } = render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} />);
+      const { container } = render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture />);
       await screen.findByText('At the gate');
       await vi.waitFor(() => expect(sounds.length).toBeGreaterThan(0));
       const announcer = () => container.querySelector('[aria-live="polite"]')!;

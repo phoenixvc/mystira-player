@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref } from 'react';
+import type { NarrationState } from '../voice/narrationMachine';
 import { EngineError, type Answer, type Engine, type StartSessionRequest, type Step } from '../engine/types';
 import styles from './Player.module.css';
 import { manorTheme, themeStyle, type PlayerTheme } from '../theme/tokens';
@@ -14,6 +15,10 @@ import { SpeechVoice } from '../voice/SpeechVoice';
 import { useNarration } from './useNarration';
 import { NarrationControls } from './NarrationControls';
 
+/** What a Host can call on a mounted Player. */
+export type PlayerHandle = { pauseNarration: () => void };
+/** The `mp-narration` detail. State only: no text, URL, timing, language or answer. */
+export type NarrationEventDetail = { sessionId: string; nodeId: string; state: NarrationState };
 type Props = {
   engine: Engine;
   startRequest?: StartSessionRequest;
@@ -24,6 +29,10 @@ type Props = {
   onStep?: (step: Step) => void;
   onAnswer?: (sessionId: string, nodeId: string, answerKind: Answer['kind']) => void;
   onError?: (kind: EngineError['kind'], retryable: boolean) => void;
+  /** Each host-facing narration state change (recorded clips only), for the Element's `mp-narration` event. */
+  onNarration?: (detail: NarrationEventDetail) => void;
+  /** Imperative handle for the Host. The Element and the React export (task 7.2) share it. */
+  ref?: Ref<PlayerHandle>;
   theme?: PlayerTheme;
   inheritTheme?: boolean;
   muted?: boolean;
@@ -51,7 +60,7 @@ function storedSecondLanguage(): SecondLanguage | undefined {
 
 const slots = ['left', 'center', 'right'] as const;
 
-export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, secondLanguage }: Props) {
+export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, secondLanguage }: Props) {
   const afrikaans = locale === 'af';
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
@@ -91,8 +100,29 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [imageFailed, setImageFailed] = useState(false);
   const [keyImageFailed, setKeyImageFailed] = useState(false);
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
+  const guideClip = useRef<{ clip: HTMLAudioElement; settle: () => void } | undefined>(undefined);
   // Line narration: recorded clip, else speech. Competing surfaces (instruction guide, held reveal line) use `audio`.
-  const narrator = useNarration();
+  const narratedStep = useRef<Step | undefined>(undefined);
+  const onNarrationRef = useRef(onNarration);
+  onNarrationRef.current = onNarration;
+  // The detail names the step the line was started for, so a stop caused by the next step still reports the one that was narrated.
+  const narrator = useNarration({ onNarrationState: (state) => {
+    const narrated = narratedStep.current;
+    if (narrated) onNarrationRef.current?.({ sessionId: narrated.sessionId, nodeId: narrated.node.id, state });
+  } });
+  // The task guide clip plays through udio, outside the narration layer, so it is not resumable. pauseNarration stops it and
+  // cancels the line it would have started; the child restarts with Replay line or Play.
+  const pauseGuide = useCallback(() => {
+    const guide = guideClip.current;
+    if (!guide) return;
+    guideClip.current = undefined;
+    guide.settle();
+    guide.clip.onended = null;
+    guide.clip.onerror = null;
+    guide.clip.pause();
+    if (audio.current === guide.clip) audio.current = undefined;
+  }, []);
+  const pauseNarration = narrator.pauseNarration;
   const { playLine, stop: stopNarration } = narrator;
   const comparisonStop = useRef<(() => void) | undefined>(undefined);
   const registerComparisonStop = useCallback((stop: (() => void) | undefined) => { comparisonStop.current = stop; }, []);
@@ -131,11 +161,28 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     stopNarration();
     audio.current?.pause();
     audio.current = undefined;
+    guideClip.current = undefined;
     comparisonStop.current?.();
     wordToolsStop.current?.();
     if (pauseVideo) (video.current ?? lastVideo.current)?.pause();
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
   }, [stopNarration]);
+
+  // Host interruption of Player-owned audio outside the narration layer: comparison replay, word tools and a held reveal.
+  // These are stopped, not resumable. A held reveal stays on screen and its Next becomes available, as with narration off.
+  const heldRef = useRef(false);
+  heldRef.current = !!held;
+  const interruptOtherAudio = useCallback(() => {
+    comparisonStop.current?.();
+    wordToolsStop.current?.();
+    if (!heldRef.current) return;
+    generation.current += 1;
+    audio.current?.pause();
+    audio.current = undefined;
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    setHeldReady(true);
+  }, []);
+  useImperativeHandle(ref, () => ({ pauseNarration: () => { pauseGuide(); interruptOtherAudio(); pauseNarration(); } }), [pauseGuide, interruptOtherAudio, pauseNarration]);
 
   const beginRequest = useCallback(() => {
     inFlight.current?.abort();
@@ -277,6 +324,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       const line = lines[index];
       if (!line || token !== generation.current) return;
       setLineIndex(index);
+      narratedStep.current = step;
       const speaker = step.node.speakers.find((item) => item.id === line.speakerId);
       // NarrationPlayer plays the clip, or speaks the line when it has none. A failed or blocked clip stays silent.
       playLine({
@@ -289,9 +337,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       const guide = new Audio(step.node.task.audioUrl);
       audio.current = guide;
       let guideSettled = false;
+      guideClip.current = { clip: guide, settle: () => { guideSettled = true; } };
       const startLines = () => {
         if (guideSettled) return;
         guideSettled = true;
+        guideClip.current = undefined;
         play(0);
       };
       guide.onended = startLines;
@@ -305,6 +355,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     stopMedia();
     const guide = new Audio(step.node.task.audioUrl);
     audio.current = guide;
+    guideClip.current = { clip: guide, settle: () => {} };
     void guide.play().catch(() => {});
   }, [step, muted, stopMedia]);
 
@@ -418,7 +469,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const defaultOn = step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9';
     if (narration === undefined) setNarration(defaultOn);
     const key = `${step.sessionId}:${step.node.id}:${step.version}`;
-    if (!muted && !step.node.media.video && (narration ?? defaultOn) && step.node.lines.length && (!['1-2', '3-5'].includes(step.ageGroupId) || hasGesture) && narrationStartedFor.current !== key) playLines(0);
+    // The one gate for every automatic start (guide clip, recorded line, speech): a user gesture first, for every age group (pilot 8.1).
+    // Replay, Play and Resume are gestures themselves. A Host with no gesture waits; the standalone Start button passes initialGesture.
+    if (!muted && !step.node.media.video && (narration ?? defaultOn) && step.node.lines.length && hasGesture && narrationStartedFor.current !== key) playLines(0);
   // Only start narration when a new step arrives; replay and toggle use explicit handlers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step?.node.id, step?.version, hasGesture]);

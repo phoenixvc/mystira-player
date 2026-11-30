@@ -1,6 +1,6 @@
-import { createElement } from 'react';
+import { createElement, createRef } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
-import { Player } from '../player/Player';
+import { Player, type NarrationEventDetail, type PlayerHandle } from '../player/Player';
 import { createBilingualPresentationLookup, type LanguagePairLookup } from '../player/bilingualPresentation';
 import type { Answer, Engine, StartSessionRequest, Step } from '../engine/types';
 import type { SecondLanguage } from '../player/LanguageExplorer';
@@ -37,6 +37,7 @@ export class MystiraPlayerElement extends HTMLElement {
   private isMuted = false;
   private presentationLookup?: LanguagePairLookup;
   private hadGesture = false;
+  private playerHandle = createRef<PlayerHandle>();
 
   constructor() {
     super();
@@ -99,6 +100,13 @@ export class MystiraPlayerElement extends HTMLElement {
     this.renderPlayer();
   }
 
+  /**
+   * For a Host to call when its own speech surface starts. Pauses recorded narration (position kept, Resume offered, no auto-resume)
+   * stops browser speech for the current line, and stops a playing task guide clip without starting the line that follows it. Never starts audio. Does nothing before mount, while idle or after unmount.
+   */
+  pauseNarration(): void {
+    this.playerHandle.current?.pauseNarration();
+  }
   private emit(name: string, detail: object): void {
     this.dispatchEvent(new CustomEvent(name, { detail, bubbles: true, composed: true }));
   }
@@ -112,6 +120,9 @@ export class MystiraPlayerElement extends HTMLElement {
     } else this.removeAttribute('data-complete');
   };
 
+  private onNarration = ({ sessionId, nodeId, state }: NarrationEventDetail): void => {
+    this.emit('mp-narration', { sessionId, nodeId, state });
+  };
   private onAnswer = (sessionId: string, nodeId: string, answerKind: Answer['kind']): void => {
     this.emit('mp-answer', { sessionId, nodeId, answerKind });
   };
@@ -137,6 +148,8 @@ export class MystiraPlayerElement extends HTMLElement {
       onStep: this.onStep,
       onAnswer: this.onAnswer,
       onError: (kind, retryable) => this.emit('mp-error', { kind, retryable }),
+      onNarration: this.onNarration,
+      ref: this.playerHandle,
     }));
   }
 }

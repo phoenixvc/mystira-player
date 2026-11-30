@@ -77,6 +77,11 @@ describe('hostNarrationState', () => {
     expect(host(paused, { type: 'stop' })).toBe('stopped');
   });
 
+  it('reports stopped when a blocked clip is stopped, so a ducked Host restores its music', () => {
+    const blocked = transition(playing, { type: 'rejected', name: 'NotAllowedError' });
+    expect(host(blocked, { type: 'stop' })).toBe('stopped');
+  });
+
   it('reports failed when the element errors', () => {
     expect(host(playing, { type: 'error' })).toBe('failed');
   });
