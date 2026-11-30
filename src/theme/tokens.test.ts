@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { manorTheme } from './tokens';
+import { manorTheme, themeStyle } from './tokens';
 
 function luminance(hex: string): number {
   const channels = [1, 3, 5].map((index) => {
@@ -21,5 +21,12 @@ describe('Manor theme', () => {
       expect(contrast(manorTheme.muted, surface)).toBeGreaterThanOrEqual(4.5);
       expect(contrast(manorTheme.accent, surface)).toBeGreaterThanOrEqual(3);
     }
+  });
+
+  it('emits a read-along highlight pair that meets AA contrast', () => {
+    const style = themeStyle(manorTheme) as Record<string, string>;
+    expect(style['--mp-read-text']).toBeDefined();
+    expect(style['--mp-read-bg']).toBeDefined();
+    expect(contrast(style['--mp-read-text']!, style['--mp-read-bg']!)).toBeGreaterThanOrEqual(4.5);
   });
 });

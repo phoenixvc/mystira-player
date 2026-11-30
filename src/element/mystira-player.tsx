@@ -8,10 +8,10 @@ import playerCss from '../player/Player.module.css?inline';
 import languageExplorerCss from '../player/LanguageExplorer.module.css?inline';
 
 const elementCss = `
-:host { display:block; min-height:0; font-family:Inter,ui-rounded,system-ui,sans-serif; color:var(--mp-text); --mp-bg:#1a0d2e; --mp-surface:#2a1a4a; --mp-text:#f5e6d3; --mp-muted:#d1c0df; --mp-accent:#ffc17a; --mp-overlay:#1a0d2e; --mp-radius:1rem; --mp-glow:0 0 20px rgba(232,149,74,.3); }
-:host([theme="mystira-light"]) { --mp-bg:#f5f3ed; --mp-surface:#fff; --mp-text:#202838; --mp-muted:#4c5668; --mp-accent:#55358f; --mp-overlay:#fff; --mp-glow:0 2px 14px #20283822; }
-:host([theme="mystira-dark"]) { --mp-bg:#151927; --mp-surface:#272e42; --mp-text:#f6f6fa; --mp-muted:#c4ccdc; --mp-accent:#c8a8ff; --mp-overlay:#202637; --mp-glow:0 2px 18px #0008; }
-:host([theme="mystira-bright"]) { --mp-bg:#fff7d9; --mp-surface:#fff; --mp-text:#262044; --mp-muted:#51486f; --mp-accent:#7032a0; --mp-overlay:#fff; --mp-glow:0 2px 14px #7032a033; }
+:host { display:block; min-height:0; font-family:Inter,ui-rounded,system-ui,sans-serif; color:var(--mp-text); --mp-bg:#1a0d2e; --mp-surface:#2a1a4a; --mp-text:#f5e6d3; --mp-muted:#d1c0df; --mp-accent:#ffc17a; --mp-read-text:#1a0d2e; --mp-read-bg:#ffc17a; --mp-overlay:#1a0d2e; --mp-radius:1rem; --mp-glow:0 0 20px rgba(232,149,74,.3); }
+:host([theme="mystira-light"]) { --mp-bg:#f5f3ed; --mp-surface:#fff; --mp-text:#202838; --mp-muted:#4c5668; --mp-accent:#55358f; --mp-read-text:#fff; --mp-read-bg:#55358f; --mp-overlay:#fff; --mp-glow:0 2px 14px #20283822; }
+:host([theme="mystira-dark"]) { --mp-bg:#151927; --mp-surface:#272e42; --mp-text:#f6f6fa; --mp-muted:#c4ccdc; --mp-accent:#c8a8ff; --mp-read-text:#151927; --mp-read-bg:#c8a8ff; --mp-overlay:#202637; --mp-glow:0 2px 18px #0008; }
+:host([theme="mystira-bright"]) { --mp-bg:#fff7d9; --mp-surface:#fff; --mp-text:#262044; --mp-muted:#51486f; --mp-accent:#7032a0; --mp-read-text:#fff; --mp-read-bg:#7032a0; --mp-overlay:#fff; --mp-glow:0 2px 14px #7032a033; }
 *,*::before,*::after { box-sizing:border-box; }
 [part="player"] { min-height:100%; height:100%; }
 [part="end-cta"] { display:none; }

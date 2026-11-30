@@ -20,29 +20,29 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - Add a property-testing library as a dev dependency for these tests (needs approval, as `package.json` is protected)
     - **Validates: Requirements 1.1, 1.2, 1.3, 1.4, 1.5, 1.6, 1.7**
 
-- [ ] 2. Drive the highlight from the audio clock
-  - [ ] 2.1 Read `currentTime` on animation frames
+- [x] 2. Drive the highlight from the audio clock
+  - [x] 2.1 Read `currentTime` on animation frames
     - Update the clock in `Player.tsx` or the new controller from `requestAnimationFrame` while the clip plays, with `timeupdate` as fallback
     - Keep the `timingFitsClip` check and re-validation at render
     - _Requirements: 2.2, 2.3, 3.1, 3.2, 3.3, 3.4_
 
-  - [ ] 2.2 Style the highlight and line announcement
+  - [x] 2.2 Style the highlight and line announcement
     - Use theme tokens through the shadow root, an AA contrast pair, and no animation under `prefers-reduced-motion`
     - Keep the full text visible and announce the line once on line change, with no per-word live region
     - _Requirements: 3.5, 3.6, 3.7, 3.8_
 
-  - [ ]* 2.3 Write tests for the clock and highlight
+  - [x]* 2.3 Write tests for the clock and highlight
     - **Property 4: Active word is a function of currentTime**
     - **Validates: Requirements 3.1, 3.3**
 
-- [ ] 3. Add seekable words
-  - [ ] 3.1 Make timed words activatable with keyboard support
+- [x] 3. Add seekable words
+  - [x] 3.1 Make timed words activatable with keyboard support
     - Extend `ReadalongText` with `onSeek`, roving tab index (one tab stop per line), Left and Right between timed words, Enter and Space to seek
     - Leave words without valid timing as plain text; disable seek while muted or when the clip is unavailable
     - Seek sets `currentTime`, plays if paused, and submits no Answer
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7_
 
-  - [ ]* 3.2 Write tests for seek
+  - [x]* 3.2 Write tests for seek
     - **Property 5: Seek never produces an Answer**
     - **Validates: Requirements 4.1, 4.3**
 
