@@ -9,5 +9,5 @@ export function useNarration(options?: NarrationPlayerOptions) {
   const [player] = useState(() => new NarrationPlayer(options));
   const narration = useSyncExternalStore(player.subscribe, player.getSnapshot, player.getSnapshot);
   useEffect(() => () => player.stop(), [player]);
-  return { narration, playLine: player.playLine, pause: player.pause, resume: player.resume, retry: player.retry, seek: player.seek, stop: player.stop };
+  return { narration, playLine: player.playLine, pause: player.pause, pauseNarration: player.pauseNarration, resume: player.resume, retry: player.retry, seek: player.seek, stop: player.stop };
 }

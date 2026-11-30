@@ -35,8 +35,91 @@ The Player shows a **Second language** selector whenever the host supplies `pres
 
 German is an optional, additive `de: { text, clipUrl? }` entry inside version 1; it does not change the version. Invalid German is dropped on its own and never removes the English/Afrikaans pair, and a German clip must differ from both other clips. Without `clipUrl` the player speaks the text with the browser's `de-DE` speech voice; whether that voice exists, and how it sounds, depends on the device. If the device lists no German voice (checked again when the browser reports its voices), the German replay is disabled and the panel says so. German comparison shows no English–Afrikaans phrase links and no Afrikaans word tools. The bundled Mummy's Party German for the first piece is unreviewed demo text and needs a German speaker's review before it is used as teaching content.
 
-The element emits bubbling, composed `mp-ready`, `mp-node-enter`, `mp-answer`, `mp-complete` and `mp-error` events. `mp-answer` contains the answer **kind** only, never values or participant identity. Treat `mp-complete` as a notification and read authoritative completion and awards from the host session; repeated completion after Back is possible. The current element supports host-owned music (`music="host"`) and English UI chrome (`locale="en"`). Self-owned music, locale packs, typed unsupported-node details and the Blazor bridge remain in later integration work.
+The element emits bubbling, composed `mp-ready`, `mp-node-enter`, `mp-answer`, `mp-complete` and `mp-error` events. `mp-answer` contains the answer **kind** only, never values or participant identity. Treat `mp-complete` as a notification and read authoritative completion and awards from the host session; repeated completion after Back is possible. The current element supports host-owned music (`music="host"`) and English UI chrome (`locale="en"`). Self-owned music, locale packs, typed unsupported-node details and the Blazor bridge remain in later integration work. The element also emits `mp-narration`, described under [Read to Me narration](#read-to-me-narration).
 
 The four built-in themes are `manor`, `mystira-light`, `mystira-dark` and `mystira-bright`. The host can override `--mp-bg`, `--mp-surface`, `--mp-text`, `--mp-muted`, `--mp-accent`, `--mp-overlay`, `--mp-radius` and `--mp-glow` on the element. Size the element in host CSS. The player does not change the host URL or install global event listeners.
 
 For the legacy Blazor story bridge and host-owned roll protocol, see [Blazor interop](./blazor-interop.md). Roll is an opt-in host capability; the bundled local demo does not author or resolve rolls.
+
+## Read to Me narration
+
+These rules cover recorded narration for the embedded Read to Me pilot. The product rules (approval, catalogue, voice rights, age eligibility, telemetry) belong to the Host and the workspace specs, not to the player. The player-side requirements are in `.kiro/specs/read-to-me-pilot/requirements.md`.
+
+### Gesture rule
+
+Narration starts only after a user gesture, for every age group. This gate covers every automatic start: the task guide clip, a recorded line and browser speech for a line with no clip. Replay, Play and Resume are gestures themselves.
+
+- `start(request)` and `resume(sessionId)` read `navigator.userActivation.hasBeenActive` when they are called. If the page has already had a gesture, narration may begin when the first step arrives.
+- A pointer or key press inside the player also counts, and starts the first line if it was waiting.
+- If the browser has no `navigator.userActivation`, the element treats the page as not yet activated. Call `start` from a click or key handler, or let the child press something inside the player.
+- The React `Player` export takes an `initialGesture` prop with the same meaning. It defaults to `false`. The standalone app passes it after its Start button.
+
+### Media URL rule
+
+The player plays only the audio URLs in the Step: a line's `audioUrl` and the task guide's `audioUrl`. It makes no other narration request, and it does not prefetch the next line or scene. The Host supplies authorized, stable URLs. A URL that expires mid-session fails the clip and leaves the line silent (see below).
+
+### `pauseNarration()`
+
+Call `pauseNarration()` on the element when the Host's own speech surface starts, so the two voices do not overlap. Call it before the Host's speech begins.
+
+- A recorded clip that is playing pauses as if the child had pressed Pause. The position is kept, the Resume control is offered, and nothing resumes it automatically.
+- Browser speech for the current line cannot be paused and resumed, so it is stopped.
+- It never starts audio. It does nothing before mount, while idle, when the clip is already paused, or after the element is removed.
+
+```html
+<script type="module">
+  hostSpeech.addEventListener('start', () => player.pauseNarration());
+</script>
+```
+
+React hosts get the same method through `ref` on the `Player` export. The ref is a `PlayerHandle`, `{ pauseNarration: () => void }`. It is safe to call at any time.
+
+### `mp-narration`
+
+The element dispatches `mp-narration` on every host-facing narration change. The event bubbles and is composed. Its detail is exactly `{ sessionId, nodeId, state }`. It carries no text, URL or timing value, and no language or answer.
+
+| `state` | When it fires |
+| --- | --- |
+| `started` | A recorded line was asked to play (including the next line), the child pressed Play on a blocked clip, or a word was activated on a clip that had ended. |
+| `paused` | The child pressed Pause, the tab became hidden, the browser or something outside the player paused the clip, or the Host called `pauseNarration()`. |
+| `resumed` | The child pressed Resume, or activated a word on a paused clip. |
+| `ended` | The recorded clip reached its natural end. |
+| `stopped` | A playing or paused clip was ended by the player: a step change, an answer, mute, or removal of the element. |
+| `failed` | The clip failed to load or `play()` was rejected for a reason other than blocked autoplay. |
+
+What is not reported:
+
+- Browser speech. Starting, ending or failing speech emits nothing, and neither does stopping it.
+- A clip blocked by the browser (`NotAllowedError`). No `failed` is sent; the player shows its Play control instead.
+- The player's own pause, stop or replacement of a clip. Its `AbortError` is never reported as `failed`.
+- A change while no clip is loaded, such as `stop` when idle.
+
+The detail names the step the line was started for. A `stopped` event that is caused by a step change names the step that was narrated, not the new one.
+
+React hosts use the `onNarration` prop, which receives the same `{ sessionId, nodeId, state }` object (`NarrationEventDetail`). The `NarrationState` type is exported from `src/element/index.ts`.
+
+### What Hosts can rely on
+
+- If the browser blocks autoplay, the player shows its own Play control and keeps the text and the Next or choice action visible. It tries again only when the child activates Play.
+- A clip that fails is silent (Silent Mode). The text and Next stay visible, the player makes no retry, and it sends `failed`. By default there is no automatic speech fallback for a failed clip. Whether browser speech is offered in an embedded Read to Me Host is open (requirement 7.6) and needs a Host and Guardian decision. A line that has no clip at all is spoken by browser speech, which `mp-narration` does not report.
+- A hidden tab, or a pause the player did not ask for, behaves as Pause. Resume is offered and nothing resumes the clip when the tab becomes visible again.
+- The player submits `continue` for auto-advance only when a recorded clip ends on the last line of a scene that has `autoAdvance` and a `continue` interaction, and narration is on. Speech finishing never advances a scene.
+
+### Host-owned music
+
+With `music="host"` the Host owns its music, and the player makes no sound of its own for it. Duck the music on `started` and `resumed`. Restore it on `paused`, `ended`, `stopped` and `failed`.
+
+The element observes the `music` attribute, but it does not read the value. `music="self"` is not implemented, and the element plays no music. A scene's music profile is only reported in `mp-node-enter`.
+
+Speech is not reported, so music is not ducked for it. A Host that allows speech should duck on its own signal.
+
+## Acceptance levels
+
+Read to Me work is described at one of four levels. A claim at one level is not a claim at the next.
+
+- **(a) Spec merged.** The pilot spec is merged (PR #44).
+- **(b) Player implementation complete.** The tasks in the spec's `tasks.md` are done and their tests pass. This is not host integration and it is not pilot acceptance.
+- **(c) Host integration.** Baton 9cca1e9d maps approved audio and timing into Steps, stops sending those scenes to the classic Blazor renderer, and wires `pauseNarration()` and `mp-narration`.
+- **(d) Signed-in pilot acceptance.** The product acceptance checks pass on an approved uploaded bundle in the target environment, on desktop and mobile. This is owned outside this repository.
+
+Passing tests do not show that the audio sounds right. A person confirms audible quality on real devices.

@@ -30,7 +30,7 @@ describe('Player', () => {
     });
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(voiced), resumeSession: vi.fn(), respond: vi.fn() };
     const request = { activityId: 'story', players: [] };
-    const view = render(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" secondLanguage="en" />);
+    const view = render(<Player engine={engine} startRequest={request} languagePair={() => pair} locale="af" secondLanguage="en" initialGesture />);
     await screen.findByRole('button', { name: 'Vergelyk Engels en Afrikaans' });
     act(() => { sounds[0]!.onplay?.(); sounds[0]!.currentTime = 0.2; sounds[0]!.ontimeupdate?.(); });
     expect(view.container.querySelector('[class*="readingWord"]')?.textContent).toBe('second');
@@ -475,7 +475,7 @@ describe('Player', () => {
       { speakerId: 'narrator', text: 'Second.', audioUrl: '/second.mp3' },
     ] } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(narrated), resumeSession: vi.fn(), respond: vi.fn() };
-    render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} />);
+    render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture />);
     await screen.findByRole('heading', { name: 'At the gate' });
     await waitFor(() => expect(played).toHaveLength(1));
     act(() => played[0]!.onended?.());

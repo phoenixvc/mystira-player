@@ -132,6 +132,14 @@ export class NarrationPlayer {
     }
   };
 
+  /**
+   * The Host's pause (its own speech surface started). A playing clip is paused as by Pause: position kept, Resume offered.
+   * Browser speech cannot be paused and resumed, so it is stopped. Never starts audio; does nothing when idle.
+   */
+  pauseNarration = (): void => {
+    if (this.state.status === 'speaking') this.stop();
+    else this.pause();
+  };
   /** The Play control on a blocked clip. Tries the held clip again; nothing else retries playback. */
   retry = (): void => {
     if (this.dispatch({ type: 'retry' })) this.startPlayback(this.token);

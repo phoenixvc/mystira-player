@@ -43,7 +43,7 @@ const timed: Step = {
 
 async function renderPlaying() {
   const engine: Engine = { startSession: vi.fn().mockResolvedValue(timed), resumeSession: vi.fn(), respond: vi.fn() };
-  const view = render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} />);
+  const view = render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture />);
   await screen.findByText('At the gate');
   await waitFor(() => expect(FakeAudio.all.length).toBeGreaterThan(0));
   const sound = FakeAudio.all[0]!;
@@ -164,7 +164,7 @@ describe('seek', () => {
   const wordButtons = () => screen.queryAllByRole('button').filter((button) => ['First', 'second', 'third'].includes(button.textContent ?? ''));
   async function renderStep(step: Step, props: { muted?: boolean } = {}) {
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(step), resumeSession: vi.fn(), respond: vi.fn() };
-    const view = render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} {...props} />);
+    const view = render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture {...props} />);
     await screen.findByText('At the gate');
     return { engine, view };
   }
