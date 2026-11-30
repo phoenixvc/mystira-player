@@ -100,8 +100,8 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - **Property 8: Mount cycles leave no playing audio**
     - **Validates: Requirements 6.5, 8.11**
 
-- [ ] 8. Acceptance tests
-  - [ ] 8.1 Write the focused acceptance tests
+- [x] 8. Acceptance tests
+  - [x] 8.1 Write the focused acceptance tests
     - Compiler unit tests: source preference, conflict, mismatch, unresolved placeholder, lines-scene not mapped
     - Component tests with a mocked `HTMLAudioElement`: clock follows `currentTime` and does not move when only time passes; seek sets `currentTime` with no `respond` call; pause and resume use the same element with no new `Audio`; visibility change and external pause; `pauseNarration`; each Competing_Surface stops narration
     - Auto-advance positive test: the last recorded clip of an `autoAdvance` + `continue` scene reaching `ended` submits `continue` exactly once
