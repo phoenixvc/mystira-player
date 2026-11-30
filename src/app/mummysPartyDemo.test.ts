@@ -56,7 +56,9 @@ describe("Mummy's Party draft", () => {
     const backDoor = story.scenes.find((scene) => scene.id === 'spot_backdoor')!;
     const umbrella = backDoor.objects!.find((object) => object.id === 'brolly')!.geometry!.bounds!;
     const sofa = backDoor.objects!.find((object) => object.id === 'sofa')!.geometry!.bounds!;
-    expect(sofa[0]! + sofa[2]!).toBeLessThanOrEqual(umbrella[0]!);
+    // The sofa now stands in front of the back door, so only the top of the umbrella stand shows above it. The two targets must not overlap.
+    const overlaps = (a: number[], b: number[]) => a[0]! < b[0]! + b[2]! && b[0]! < a[0]! + a[2]! && a[1]! < b[1]! + b[3]! && b[1]! < a[1]! + a[3]!;
+    expect(overlaps(sofa, umbrella)).toBe(false);
   });
   it('has real art, cast poses, and staged pieces for every authored scene', () => {
     const missing: string[] = [];
@@ -116,9 +118,10 @@ describe("Mummy's Party draft", () => {
     const party = stageMummysParty(spot);
     const garden = stageMummysParty(closing);
     expect(party.layers?.some((layer) => layer.id === 'ghost-glow' && layer.imageUrl.endsWith('ghost-pointing-glow.svg'))).toBe(true);
-    expect(party.layers?.some((layer) => layer.id === 'sofa' && layer.left >= 70)).toBe(true);
-    expect(party.layers?.find((layer) => layer.id === 'pumpkin-lantern')?.left).toBe(35);
-    expect(spot.objects?.find((object) => object.id === 'lantern')?.geometry?.bounds?.[0]).toBe(0.35);
+    // Hazard state: the mummy has moved the sofa in front of the back door, clear of the painted armchair.
+    expect(party.layers?.find((layer) => layer.id === 'sofa')?.left).toBe(78.9);
+    expect(party.layers?.find((layer) => layer.id === 'pumpkin-lantern')?.left).toBe(35.4);
+    expect(spot.objects?.find((object) => object.id === 'lantern')?.geometry?.bounds?.[0]).toBe(0.353);
     expect(garden.layers?.find((layer) => layer.id === 'fire-engine')?.left).toBe(5);
     expect(party.imageForCast?.('/mummys-party/characters/ghost.png', 'worried')).toBe('/mummys-party/poses/ghost/ghost-worried.png');
     expect(party.layers?.find((layer) => layer.id === 'ghost-glow')?.left).toBe(8.5);
@@ -128,7 +131,9 @@ describe("Mummy's Party draft", () => {
     expect(shop.layers?.some((layer) => layer.id === 'smoke-alarm')).toBe(false);
     expect(shop.layers?.find((layer) => layer.id === 'fire-poster')?.left).toBe(6);
     expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'q1_find')!).layers?.find((layer) => layer.id === 'fire-poster')?.width).toBe(26);
-    expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'max_s1_02_after')!).layers?.find((layer) => layer.id === 'paper-bats')?.left).toBe(31);
+    expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'max_s1_02_after')!).layers?.find((layer) => layer.id === 'paper-bats')?.left).toBe(14);
+    // Safe state: the sofa is back in front of the fireplace.
+    expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'zoe_s1_02')!).layers?.find((layer) => layer.id === 'sofa')).toMatchObject({ left: 50.2, bottom: 21.7 });
   });
 
   it('completes the separate assessment with all three first answers correct', async () => {

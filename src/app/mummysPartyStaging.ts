@@ -1,16 +1,17 @@
-import type { SceneYaml } from '../schema/story-yaml';
 import type { SceneStaging } from '../engine/local/compiler';
 import type { StageLayer } from '../schema/node-base';
 
 const mediaRoot = `${import.meta.env.BASE_URL}mummys-party/`;
 
-const positions: Record<string, Pick<StageLayer, 'left' | 'bottom' | 'width' | 'height'>> = {
-  'pumpkin-lantern': { left: 35, bottom: 29, width: 7 },
-  'candle-battery': { left: 36, bottom: 35, width: 3 },
-  'paper-bats': { left: 16, bottom: 55, width: 10 },
-  sofa: { left: 70, bottom: 12, width: 24 },
-  'plugs-six': { left: 12, bottom: 24, width: 7 },
-  'plugs-two': { left: 12, bottom: 24, width: 7 },
+/** Piece placements, as percentages of the 1376x768 party-room background, measured against party-room-full.jpg. */
+export const piecePositions: Record<string, Pick<StageLayer, 'left' | 'bottom' | 'width' | 'height'>> = {
+  'pumpkin-lantern': { left: 35.4, bottom: 28.3, width: 4.7 },
+  'candle-battery': { left: 36.6, bottom: 29.6, width: 1.9 },
+  'paper-bats': { left: 14.5, bottom: 56, width: 7.5 },
+  // Hazard state: the mummy has moved the sofa in front of the back door.
+  sofa: { left: 78.9, bottom: 11.6, width: 21.3 },
+  'plugs-six': { left: 10.8, bottom: 24, width: 7 },
+  'plugs-two': { left: 12.1, bottom: 23.4, width: 5.47 },
   'smoke-alarm': { left: 65, bottom: 82, width: 5 },
   'meet-here-sign': { left: 80, bottom: 52, width: 10 },
   'arrow-left': { left: 28, bottom: 2, width: 11 },
@@ -30,20 +31,30 @@ function pathForPiece(name: string): string {
   return `pieces/${name}.png`;
 }
 
+/** The scene fields staging reads, so the media preview can stage its draft scenes the same way. */
+export type StagedScene = {
+  id: string;
+  media: { image?: string | null; video?: string | null };
+  metadata?: unknown;
+  cast?: { character_id: string; slot?: string | null; pose?: string | null }[] | null;
+};
+
 /** Temporary staging for this supplied demo. The authored story still needs structured piece placements. */
-export function stageMummysParty(scene: SceneYaml): SceneStaging {
+export function stageMummysParty(scene: StagedScene): SceneStaging {
   if (scene.media.video) return { layers: [], imageForCast };
   const instruction = scene.metadata && typeof scene.metadata === 'object' && 'creative_instruction' in scene.metadata
     ? String(scene.metadata.creative_instruction ?? '') : '';
   const pieces = instruction.split('Pieces:')[1] ?? '';
   const paintedAlarm = /(?:party-room|pootions-shop)\.jpg$/.test(scene.media.image ?? '');
-  const layers: StageLayer[] = Object.keys(positions).filter((name) => new RegExp(`\\b${name}\\b`).test(pieces))
+  const layers: StageLayer[] = Object.keys(piecePositions).filter((name) => new RegExp(`\\b${name}\\b`).test(pieces))
     .filter((name) => !(paintedAlarm && name === 'smoke-alarm'))
     .filter((name) => !(scene.id === 'max_s1_03' && name === 'sofa'))
     .map((name) => {
-      const position = { ...positions[name]! };
-      if (name === 'sofa' && /sofa (?:pushed away|clear of)/.test(pieces)) position.left = 54;
-      if (name === 'paper-bats' && /paper-bats (?:moved (?:from the lamp )?to|on) the wall/.test(pieces)) { position.left = 31; position.bottom = 68; }
+      const position = { ...piecePositions[name]! };
+      // Safe state: the sofa is back in front of the fireplace, where party-room-full.jpg shows it.
+      if (name === 'sofa' && /sofa (?:pushed away|clear of)/.test(pieces)) { position.left = 50.2; position.bottom = 21.7; }
+      // On the wall above the lamp, clear of the mummy case, the window lights and the string lights.
+      if (name === 'paper-bats' && /paper-bats (?:moved (?:from the lamp )?to|on) the wall/.test(pieces)) { position.left = 14; position.bottom = 70; position.width = 9; }
       if (name === 'fire-poster' && /shown large, close up/.test(pieces)) { position.left = 37; position.bottom = 10; position.width = 26; }
       return { id: name, imageUrl: `${mediaRoot}${pathForPiece(name)}`, alt: '', ...position, ...(name.startsWith('smoke-') ? { overlay: true } : {}) };
     });
