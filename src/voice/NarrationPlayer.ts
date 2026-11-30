@@ -116,7 +116,9 @@ export class NarrationPlayer {
     });
     this.dispatch({ type: 'play', key: line.key });
     this.listenForHidden();
-    this.startPlayback(token);
+    // Already hidden (the tab went away while the line was being prepared): load but do not play; Resume is offered (requirement 6.3).
+    if (this.document?.visibilityState === 'hidden') this.pause();
+    else this.startPlayback(token);
   };
 
   /** Pauses the recorded clip and keeps its position. The highlight clears because the clock stops. */
@@ -173,11 +175,11 @@ export class NarrationPlayer {
     return this.token;
   }
 
-  /** The element fired `pause`. Only one the Player did not ask for, before the natural end, is an interruption. */
+  /** The element fired `pause`. Only one the Player did not ask for, before the natural end, and with the element still paused, is an interruption (a seek may have restarted it before this event ran). */
   private onMediaPause(ended: boolean): void {
     this.stopClock();
     if (this.ownPauses > 0) this.ownPauses -= 1;
-    else if (!ended && this.state.status === 'playing') {
+    else if (!ended && this.state.status === 'playing' && this.recorded.paused) {
       // The browser rejects a pending play() with AbortError after a pause; that rejection belongs to this pause.
       this.attempt += 1;
       this.dispatch({ type: 'mediaPaused' });

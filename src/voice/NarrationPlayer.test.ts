@@ -410,3 +410,38 @@ describe('visibility', () => {
     expect(listeners.size).toBe(0);
   });
 });
+describe('review findings', () => {
+  it('does not play a clip that starts while the tab is hidden, and Resume plays the same element', async () => {
+    const states: string[] = [];
+    const ended = vi.fn();
+    const source = { visibilityState: 'hidden', addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as VisibilitySource;
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source, onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a', { onEnded: ended }));
+    await flush();
+    const audio = current();
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(ended).not.toHaveBeenCalled();
+    player.resume();
+    await flush();
+    expect(FakeAudio.all).toHaveLength(1);
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().status).toBe('playing');
+    expect(states).toEqual(['started', 'paused', 'resumed']);
+  });
+  it('ignores a queued pause event after a seek restarted the clip', async () => {
+    const states: string[] = [];
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a'));
+    await flush();
+    const audio = current();
+    audio.onplay?.();
+    audio.paused = true; // external pause: the flag is set before its event is delivered
+    player.seek(1000); // restarts the same clip
+    await flush();
+    expect(audio.paused).toBe(false);
+    audio.onpause?.(); // the queued pause event arrives late
+    expect(player.getSnapshot().status).toBe('playing');
+    expect(states).not.toContain('paused');
+  });
+});
