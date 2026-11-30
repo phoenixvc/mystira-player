@@ -138,9 +138,9 @@ describe('speech fallback', () => {
     expect(player.getSnapshot().status).toBe('blocked');
   });
 
-  it('speaks a clip that fails once', () => {
+  it('speaks a clip that fails once when the fallback is switched on', () => {
     const speech = new FakeSpeech();
-    const player = new NarrationPlayer({ speech });
+    const player = new NarrationPlayer({ speech, speechFallback: true });
     player.playLine(line('a'));
     current().onerror?.();
     current().onerror?.();

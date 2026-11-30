@@ -26,7 +26,10 @@ export type NarrationLine = SpeechClip & {
 };
 
 export type NarrationPlayerOptions = {
-  /** Speak the line when its recorded clip cannot play or is blocked. Defaults to true; the embedded-Host decision is open (requirement 7.6). */
+  /**
+   * Speak the line when its recorded clip fails. Defaults to false: a failed or blocked clip leaves the line in Silent_Mode.
+   * The single seam for the open embedded-Host speech decision (requirement 7.6). Lines with no clip are always spoken.
+   */
   speechFallback?: boolean;
   /** Host-facing state changes, for the `mp-narration` event (task 7.1). */
   onNarrationState?: (state: NarrationState) => void;
@@ -56,7 +59,7 @@ const sameSnapshot = (a: NarrationSnapshot, b: NarrationSnapshot) => a.key === b
 
 /**
  * Says one line at a time: the recorded clip when there is one, otherwise browser speech, and speech in place of a clip
- * that cannot play (`speechFallback`). Owns the clip clock and duration. An external store for `useSyncExternalStore`.
+ * that failed only when `speechFallback` is set. Owns the clip clock and duration. An external store for `useSyncExternalStore`.
  */
 export class NarrationPlayer {
   private state: NarrationMachineState = idleState;
@@ -86,7 +89,7 @@ export class NarrationPlayer {
     this.document = options.document ?? (typeof document === 'undefined' ? undefined : document);
     this.recorded = options.recorded ?? new RecordedVoice();
     this.speech = options.speech ?? new SpeechVoice();
-    this.speechFallback = options.speechFallback ?? true;
+    this.speechFallback = options.speechFallback ?? false;
     this.onNarrationState = options.onNarrationState;
   }
 
@@ -232,7 +235,7 @@ export class NarrationPlayer {
     const hostState = hostNarrationState(previous, event, next);
     if (hostState) this.onNarrationState?.(hostState);
     this.publish();
-    // Fallback: a clip that failed is spoken instead, once per line. A blocked clip is not: it offers Play (requirement 8.4).
+    // Optional fallback (off by default): a failed clip is spoken instead, once per line. A blocked clip never is: it offers Play (requirement 8.4).
     if (next.status === 'failed' && next.source === 'recorded' && this.speechFallback && !this.fallbackStarted) this.speak();
     return true;
   }

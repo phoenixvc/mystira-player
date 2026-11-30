@@ -67,7 +67,7 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - **Validates: Requirements 5.2, 5.3**
 
 - [x] 5. Gate auto-advance on recorded clips
-  - [x] 5.1 Change the auto-advance trigger in `playLines`
+  - [-] 5.1 Change the auto-advance trigger in `playLines`
     - Submit `continue` for `autoAdvance` only when a recorded clip reaches `ended` on the last line
     - Speech `onend` no longer reaches the auto-advance branch; with no audio, failed audio or mute, show text and Next or choice and wait with no timer
     - Update player-core requirement 21 in `.kiro/specs/player-core/requirements.md` in the same PR so the two specs agree (auto-advance only after a recorded clip reaches `ended`), and note the change in `docs/kiro-writeup.md`

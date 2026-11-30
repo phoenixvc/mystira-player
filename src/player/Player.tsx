@@ -118,6 +118,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const inFlight = useRef<AbortController | undefined>(undefined);
   const busyRef = useRef(false);
   const autoAdvanced = useRef<string | undefined>(undefined);
+  // Narration on or off as the child sees it now, read when a clip ends: Replay works with narration off but never advances.
+  const narrationOn = useRef(true);
+  narrationOn.current = narration ?? (step?.ageGroupId === '1-2' || step?.ageGroupId === '3-5' || step?.ageGroupId === '6-9');
   const narrationStartedFor = useRef<string | undefined>(undefined);
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const rollContinue = useRef<HTMLButtonElement>(null);
@@ -264,8 +267,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const advanceLine = (index: number, source: 'recorded' | 'speech') => {
       if (token !== generation.current) return;
       if (index + 1 < lines.length) { setLineIndex(index + 1); play(index + 1); }
-      // The only auto-advance decision: a recorded clip ended on the last line. Speech completion never submits an Answer.
-      else if (source === 'recorded' && step.node.type === 'scene' && step.node.autoAdvance && step.node.interaction.type === 'continue' && autoAdvanced.current !== `${step.node.id}:${step.version}`) {
+      // The only auto-advance decision: a recorded clip ended on the last line while narration is on. Speech completion never submits an Answer.
+      else if (source === 'recorded' && narrationOn.current && step.node.type === 'scene' && step.node.autoAdvance && step.node.interaction.type === 'continue' && autoAdvanced.current !== `${step.node.id}:${step.version}`) {
         autoAdvanced.current = `${step.node.id}:${step.version}`;
         void answer({ kind: 'continue' });
       }
@@ -275,7 +278,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       if (!line || token !== generation.current) return;
       setLineIndex(index);
       const speaker = step.node.speakers.find((item) => item.id === line.speakerId);
-      // NarrationPlayer plays the clip, or speaks the line when there is none or the clip cannot play.
+      // NarrationPlayer plays the clip, or speaks the line when it has none. A failed or blocked clip stays silent.
       playLine({
         key: `${step.sessionId}:${step.version}:${step.node.id}:${index}`,
         text: line.text, audioUrl: line.audioUrl, locale, voice: speaker?.voice,
