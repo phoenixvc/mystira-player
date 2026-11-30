@@ -10,6 +10,9 @@ export type PlayerTheme = {
   overlay: string;
   radius: string;
   glow: string;
+  /** Optional read-along highlight colours; must meet 4.5:1 against each other. */
+  readText?: string;
+  readBackground?: string;
 };
 
 export const manorTheme: PlayerTheme = {
@@ -21,6 +24,8 @@ export const manorTheme: PlayerTheme = {
   overlay: '#1a0d2e',
   radius: '1rem',
   glow: '0 0 20px rgba(232, 149, 74, 0.3)',
+  readText: '#1a0d2e',
+  readBackground: '#ffc17a',
 };
 
 export function themeStyle(theme: PlayerTheme): CSSProperties {
@@ -33,5 +38,7 @@ export function themeStyle(theme: PlayerTheme): CSSProperties {
     '--mp-overlay': theme.overlay,
     '--mp-radius': theme.radius,
     '--mp-glow': theme.glow,
+    ...(theme.readText ? { '--mp-read-text': theme.readText } : {}),
+    ...(theme.readBackground ? { '--mp-read-bg': theme.readBackground } : {}),
   } as CSSProperties;
 }
