@@ -4,8 +4,8 @@ export type VoiceEvents = {
   onPlaying?: () => void;
   /** The position moved (the media `timeupdate` event). */
   onTime?: () => void;
-  /** The output paused (the media `pause` event), whether or not it was requested. */
-  onPause?: () => void;
+  /** The output paused (the media `pause` event), whether or not it was requested. `ended` is the element's own `ended` flag at that moment: browsers fire `pause` at the natural end. */
+  onPause?: (ended: boolean) => void;
   /** The clip or utterance reached its natural end. */
   onEnded?: () => void;
   /** The clip or utterance cannot play. */

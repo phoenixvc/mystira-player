@@ -24,7 +24,7 @@ Mental model enforced by this spec:
 - **LocalEngine**: the engine in this repository that compiles story YAML into nodes and reads the `demo` block.
 - **Scene Renderer**: the components that render a scene's media, characters, dialogue, overlays and task.
 - **Next Button**: the `continue` interaction control.
-- **Auto-advance**: a content setting that, when enabled on a `continue` scene node, advances the player to the next node automatically after the dialogue audio finishes, without requiring a tap on the Next Button.
+- **Auto-advance**: a content setting that, when enabled on a `continue` scene node, advances the player to the next node automatically after a recorded dialogue clip reaches its end on the last line, without requiring a tap on the Next Button.
 - **Back control**: the navigation control the Scene Renderer shows when `canGoBack` is true.
 - **Notes Panel**: the panel that shows a node's rationale to the grown-up.
 - **Audio Lifecycle**: the controller that cancels and stops audio, speech and video.
@@ -246,8 +246,8 @@ Mental model enforced by this spec:
 #### Acceptance Criteria
 
 1. THE Story YAML Schema SHALL define an auto-advance field that enables or disables automatic advancement of `continue` scene nodes.
-2. WHEN auto-advance is enabled on a scene node with a `continue` interaction, and the dialogue audio finishes, THE Scene Renderer SHALL advance to the next node automatically without requiring a tap on the Next Button.
+2. WHEN auto-advance is enabled on a scene node with a `continue` interaction, and a recorded clip reaches its `ended` event on the last line of the scene, THE Scene Renderer SHALL advance to the next node automatically without requiring a tap on the Next Button. Browser speech finishing, a missing clip, a failed or blocked clip, mute and narration off SHALL NOT advance the node.
 3. WHEN auto-advance is enabled on a node with a non-`continue` interaction, THE Scene Renderer SHALL stop auto-advancing and SHALL wait for the child's interaction.
 4. WHEN auto-advance is disabled or not set, THE Scene Renderer SHALL wait for the child to tap the Next Button after dialogue completes.
 5. THE Scene Renderer SHALL always show a visible Next Button even when auto-advance is enabled, so that the child is never stuck if audio fails or wants to skip ahead.
-6. WHEN no recorded audio and no speech synthesis is available, THE Scene Renderer SHALL wait for an explicit tap on the Next Button before advancing, because reading speed varies between children and no timers are used.
+6. WHEN no recorded clip has reached `ended` on the last line, including when there is no recorded audio or speech synthesis is the only narration, THE Scene Renderer SHALL wait for an explicit tap on the Next Button before advancing, because reading speed varies between children and no timers are used.

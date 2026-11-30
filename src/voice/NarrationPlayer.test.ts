@@ -1,6 +1,6 @@
 import fc from 'fast-check';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { NarrationPlayer, type NarrationLine } from './NarrationPlayer';
+import { NarrationPlayer, type NarrationLine, type VisibilitySource } from './NarrationPlayer';
 import type { SpeechClip } from './SpeechVoice';
 import type { Voice, VoiceEvents } from './Voice';
 
@@ -128,22 +128,19 @@ describe('speech fallback', () => {
     constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))); }
   });
 
-  it('speaks a blocked clip once', async () => {
+  it('does not speak a blocked clip: it offers Play instead (requirement 8.4)', async () => {
     blockedAudio();
     const speech = new FakeSpeech();
     const player = new NarrationPlayer({ speech });
     player.playLine(line('a'));
     await flush();
-    expect(speech.loads).toHaveLength(1);
-    expect(speech.play).toHaveBeenCalledTimes(1);
-    speech.loads[0]!.events.onEnded?.();
-    expect(speech.loads).toHaveLength(1);
+    expect(speech.loads).toHaveLength(0);
     expect(player.getSnapshot().status).toBe('blocked');
   });
 
-  it('speaks a clip that fails once', () => {
+  it('speaks a clip that fails once when the fallback is switched on', () => {
     const speech = new FakeSpeech();
-    const player = new NarrationPlayer({ speech });
+    const player = new NarrationPlayer({ speech, speechFallback: true });
     player.playLine(line('a'));
     current().onerror?.();
     current().onerror?.();
@@ -271,22 +268,180 @@ describe('review fixes', () => {
     await flush();
     expect(player.getSnapshot().status).toBe('failed');
   });
-  it('stops speech and ignores its end when a word seeks the held clip', async () => {
+  it('plays the held clip when a word seeks a blocked clip, with no speech', async () => {
     vi.stubGlobal('Audio', class extends FakeAudio {
       constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))); }
     });
+    const speech = new FakeSpeech();
+    const player = new NarrationPlayer({ speech });
+    player.playLine(line('a'));
+    await flush();
+    expect(player.getSnapshot().status).toBe('blocked');
+    current().play = vi.fn(() => { current().paused = false; return Promise.resolve(); });
+    player.seek(500);
+    expect(player.getSnapshot().status).toBe('playing');
+    expect(speech.loads).toHaveLength(0);
+  });
+});
+
+describe('auto-advance gate: what NarrationPlayer reports', () => {
+  const rejectingAudio = (reason: unknown) => vi.stubGlobal('Audio', class extends FakeAudio {
+    constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(reason)); }
+  });
+
+  // Property 6 (machine level): only a clip that actually ends reports a recorded end. Requirements 7.2, 7.3, 7.4.
+  it.each([
+    ['a blocked clip', () => rejectingAudio(new DOMException('no', 'NotAllowedError'))],
+    ['a clip rejected with another DOMException', () => rejectingAudio(new DOMException('x', 'NotSupportedError'))],
+    ['a clip rejected with a plain Error', () => rejectingAudio(new Error('x'))],
+  ])('never reports a recorded end for %s', async (_name, arrange) => {
+    arrange();
     const speech = new FakeSpeech();
     const onEnded = vi.fn();
     const player = new NarrationPlayer({ speech });
     player.playLine(line('a', { onEnded }));
     await flush();
-    expect(player.getSnapshot().status).toBe('speaking');
-    current().play = vi.fn(() => { current().paused = false; return Promise.resolve(); });
-    player.seek(500);
-    expect(speech.stop).toHaveBeenCalledTimes(1);
-    expect(player.getSnapshot().status).toBe('playing');
-    speech.loads[0]!.events.onEnded?.();
     expect(onEnded).not.toHaveBeenCalled();
+    expect(speech.loads).toHaveLength(0);
+  });
+
+  it('never reports a recorded end for a clip that errors, and does not speak it', () => {
+    const speech = new FakeSpeech();
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech });
+    player.playLine(line('a', { onEnded }));
+    current().onerror?.();
+    expect(player.getSnapshot().status).toBe('failed');
+    expect(onEnded).not.toHaveBeenCalled();
+    expect(speech.loads).toHaveLength(0);
+  });
+
+  it('reports a spoken line as a speech end, never a recorded one', () => {
+    const speech = new FakeSpeech();
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech });
+    player.playLine(line('a', { audioUrl: undefined, onEnded }));
+    speech.loads[0]!.events.onEnded?.();
+    expect(onEnded).toHaveBeenCalledTimes(1);
+    expect(onEnded).toHaveBeenCalledWith('speech');
+  });
+});
+
+describe('interruptions', () => {
+  it('goes to paused and reports paused when the element pauses without being asked', () => {
+    const states: string[] = [];
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a'));
+    const audio = current();
+    audio.onplay?.();
+    audio.paused = true;
+    audio.onpause?.();
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'paused']);
+  });
+
+  it('goes to ended, not paused, and reports no paused state when the element pauses at the natural end', () => {
+    const states: string[] = [];
+    const onEnded = vi.fn();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a', { onEnded }));
+    const audio = current() as FakeAudio & { ended: boolean };
+    audio.onplay?.();
+    audio.ended = true;
+    audio.paused = true;
+    audio.onpause?.();
     expect(player.getSnapshot().status).toBe('playing');
+    audio.onended?.();
+    expect(player.getSnapshot().status).toBe('ended');
+    expect(states).toEqual(['started', 'ended']);
+    expect(onEnded).toHaveBeenCalledWith('recorded');
+  });
+});
+
+describe('visibility', () => {
+  function fakeDocument() {
+    const listeners = new Set<() => void>();
+    const doc = {
+      visibilityState: 'visible' as DocumentVisibilityState,
+      addEventListener: vi.fn((_type: string, listener: () => void) => { listeners.add(listener); }),
+      removeEventListener: vi.fn((_type: string, listener: () => void) => { listeners.delete(listener); }),
+    };
+    const show = (state: DocumentVisibilityState) => { doc.visibilityState = state; [...listeners].forEach((listener) => listener()); };
+    return { doc, listeners, show, source: doc as unknown as VisibilitySource };
+  }
+
+  it('pauses a playing clip when the tab becomes hidden', () => {
+    const states: string[] = [];
+    const { show, source } = fakeDocument();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source, onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a'));
+    const audio = current();
+    audio.onplay?.();
+    show('hidden');
+    audio.onpause?.();
+    expect(audio.pause).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'paused']);
+  });
+
+  it('does not resume when the tab becomes visible again', () => {
+    const { show, source } = fakeDocument();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source });
+    player.playLine(line('a'));
+    const audio = current();
+    audio.onplay?.();
+    show('hidden');
+    audio.onpause?.();
+    show('visible');
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(audio.play).toHaveBeenCalledTimes(1);
+  });
+
+  it('listens once per player and removes the same listener on stop', () => {
+    const { doc, listeners, source } = fakeDocument();
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source });
+    player.playLine(line('a'));
+    player.playLine(line('b'));
+    expect(listeners.size).toBe(1);
+    const added = doc.addEventListener.mock.calls.at(-1)![1];
+    player.stop();
+    expect(doc.addEventListener).toHaveBeenCalledWith('visibilitychange', added);
+    expect(doc.removeEventListener).toHaveBeenLastCalledWith('visibilitychange', added);
+    expect(listeners.size).toBe(0);
+  });
+});
+describe('review findings', () => {
+  it('does not play a clip that starts while the tab is hidden, and Resume plays the same element', async () => {
+    const states: string[] = [];
+    const ended = vi.fn();
+    const source = { visibilityState: 'hidden', addEventListener: vi.fn(), removeEventListener: vi.fn() } as unknown as VisibilitySource;
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), document: source, onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a', { onEnded: ended }));
+    await flush();
+    const audio = current();
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(ended).not.toHaveBeenCalled();
+    player.resume();
+    await flush();
+    expect(FakeAudio.all).toHaveLength(1);
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().status).toBe('playing');
+    expect(states).toEqual(['started', 'paused', 'resumed']);
+  });
+  it('ignores a queued pause event after a seek restarted the clip', async () => {
+    const states: string[] = [];
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });
+    player.playLine(line('a'));
+    await flush();
+    const audio = current();
+    audio.onplay?.();
+    audio.paused = true; // external pause: the flag is set before its event is delivered
+    player.seek(1000); // restarts the same clip
+    await flush();
+    expect(audio.paused).toBe(false);
+    audio.onpause?.(); // the queued pause event arrives late
+    expect(player.getSnapshot().status).toBe('playing');
+    expect(states).not.toContain('paused');
   });
 });

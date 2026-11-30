@@ -126,9 +126,9 @@ Nothing in this spec is implemented, verified or accepted by being written.
 
 1. WHEN a clip has missing or invalid timing, THE Player SHALL play the clip with readable text, no highlight and no seek.
 2. WHILE the Player is in Silent_Mode, THE Player SHALL show the text and a visible Next or choice action and SHALL wait without a timer.
-3. WHEN a recorded clip reaches its `ended` event on the last line of a scene that has `autoAdvance` and a `continue` interaction, THE Player SHALL submit `continue` once.
+3. WHEN a recorded clip reaches its `ended` event on the last line of a scene that has `autoAdvance` and a `continue` interaction, and narration is on, THE Player SHALL submit `continue` once.
 4. WHEN browser speech finishes, THE Player SHALL not submit an Answer and SHALL not call `advanceLine` for auto-advance purposes.
-5. THE Player SHALL refine player-core requirement 21 so that auto-advance depends on a recorded clip reaching `ended` and on nothing else.
+5. THE Player SHALL refine player-core requirement 21 so that auto-advance depends only on a recorded clip reaching `ended` on the last line while narration is on; with narration off, navigation stays manual even when a line is replayed.
 6. THE Player SHALL leave open whether browser speech fallback is offered in an embedded Read to Me Host; that decision belongs to the Host and Guardian review and this spec makes no choice.
 
 ### Requirement 8: Host media lifecycle

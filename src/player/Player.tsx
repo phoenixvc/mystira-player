@@ -118,6 +118,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const inFlight = useRef<AbortController | undefined>(undefined);
   const busyRef = useRef(false);
   const autoAdvanced = useRef<string | undefined>(undefined);
+  // Narration on or off as the child sees it now, read when a clip ends: Replay works with narration off but never advances.
+  const narrationOn = useRef(true);
+  narrationOn.current = narration ?? (step?.ageGroupId === '1-2' || step?.ageGroupId === '3-5' || step?.ageGroupId === '6-9');
   const narrationStartedFor = useRef<string | undefined>(undefined);
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const rollContinue = useRef<HTMLButtonElement>(null);
@@ -261,10 +264,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     stopMedia();
     const token = generation.current;
     const lines = step.node.lines;
-    const advanceLine = (index: number) => {
+    const advanceLine = (index: number, source: 'recorded' | 'speech') => {
       if (token !== generation.current) return;
       if (index + 1 < lines.length) { setLineIndex(index + 1); play(index + 1); }
-      else if (step.node.type === 'scene' && step.node.autoAdvance && step.node.interaction.type === 'continue' && autoAdvanced.current !== `${step.node.id}:${step.version}`) {
+      // The only auto-advance decision: a recorded clip ended on the last line while narration is on. Speech completion never submits an Answer.
+      else if (source === 'recorded' && narrationOn.current && step.node.type === 'scene' && step.node.autoAdvance && step.node.interaction.type === 'continue' && autoAdvanced.current !== `${step.node.id}:${step.version}`) {
         autoAdvanced.current = `${step.node.id}:${step.version}`;
         void answer({ kind: 'continue' });
       }
@@ -274,11 +278,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       if (!line || token !== generation.current) return;
       setLineIndex(index);
       const speaker = step.node.speakers.find((item) => item.id === line.speakerId);
-      // NarrationPlayer plays the clip, or speaks the line when there is none or the clip cannot play.
+      // NarrationPlayer plays the clip, or speaks the line when it has none. A failed or blocked clip stays silent.
       playLine({
         key: `${step.sessionId}:${step.version}:${step.node.id}:${index}`,
         text: line.text, audioUrl: line.audioUrl, locale, voice: speaker?.voice,
-        onEnded: () => advanceLine(index),
+        onEnded: (source) => advanceLine(index, source),
       });
     };
     if (from === 0 && step.node.task?.audioUrl) {
@@ -519,7 +523,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}>{afrikaans ? 'Terug' : 'Back'}</button>
       {!node.media.video && <button type="button" aria-pressed={narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')} onClick={() => { const next = !(narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')); setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}>{afrikaans ? narration ? 'Vertelling aan' : 'Vertelling af' : narration ? 'Narration on' : 'Narration off'}</button>}
       {!node.media.video && <button type="button" disabled={!!held} onClick={() => playLines(lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
-      {!node.media.video && !muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={narrator.resume} />}
+      {!node.media.video && !muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={narrator.resume} onPlay={narrator.retry} />}
       {node.type === 'result' ? startRequest && <button className={styles.next} type="button" disabled={busy} onClick={() => void playAgain()}>Play again</button>
         : held ? <button className={styles.next} type="button" disabled={busy || !heldReady} onClick={() => void answer(held.answer, wrongTries)}>{afrikaans ? 'Volgende' : 'Next'}</button>
         : node.type === 'check' ? <button className={styles.next} type="button" disabled={busy || !selected} onClick={() => { if (selected) void answer(selected); }}>That's my answer</button>

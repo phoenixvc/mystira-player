@@ -29,10 +29,12 @@ export type NarrationEvent =
   /** A word was activated. `mediaPaused` is the element's own `paused` flag at that moment. */
   | { type: 'seek'; mediaPaused: boolean }
   /**
-   * The element fired `pause`. Today this changes no state (the clock stops in `NarrationPlayer`).
-   * Seam for task 4.2: an unrequested pause on an element that has not ended becomes `paused`; so does `visibilitychange` to hidden.
+   * The element fired a `pause` that the Player did not request and that did not come at the natural end
+   * (`NarrationPlayer` filters both). A playing clip becomes `paused`; Resume is offered and nothing resumes it.
    */
   | { type: 'mediaPaused' }
+  /** The Play control was activated on a `blocked` clip: try the held clip again. */
+  | { type: 'retry' }
   | { type: 'ended' }
   | { type: 'error' }
   /**
@@ -68,7 +70,9 @@ export function transition(state: NarrationMachineState, event: NarrationEvent):
       if (state.status === 'playing') return event.mediaPaused ? recorded('playing', state.key) : state;
       return clipHeld(state) && state.status !== 'idle' ? recorded('playing', state.key) : state;
     case 'mediaPaused':
-      return state;
+      return state.status === 'playing' ? recorded('paused', state.key) : state;
+    case 'retry':
+      return state.status === 'blocked' ? recorded('playing', state.key) : state;
     case 'ended':
       return state.status === 'playing' || state.status === 'paused' ? recorded('ended', state.key) : state;
     case 'error':
@@ -101,12 +105,14 @@ export function hostNarrationState(previous: NarrationMachineState, event: Narra
   if (next === previous) return undefined;
   switch (event.type) {
     case 'play':
+    case 'retry':
       return 'started';
     case 'resume':
       return 'resumed';
     case 'seek':
       return previous.status === 'paused' ? 'resumed' : 'started';
     case 'pause':
+    case 'mediaPaused':
       return 'paused';
     case 'ended':
       return 'ended';
@@ -115,7 +121,6 @@ export function hostNarrationState(previous: NarrationMachineState, event: Narra
       return next.status === 'blocked' ? undefined : 'failed';
     case 'stop':
       return previous.status === 'playing' || previous.status === 'paused' ? 'stopped' : undefined;
-    case 'mediaPaused':
     case 'speechStarted':
     case 'speechEnded':
     case 'speechFailed':

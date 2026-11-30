@@ -19,7 +19,7 @@ function doesNotApply(state: NarrationMachineState, event: NarrationEvent): bool
   switch (event.type) {
     case 'pause': return state.status !== 'playing';
     case 'resume': return state.status !== 'paused';
-    case 'mediaPaused': return true;
+    case 'mediaPaused': return state.status !== 'playing';
     case 'ended': return state.status !== 'playing' && state.status !== 'paused';
     case 'stop': return state.status === 'idle';
     case 'speechEnded':
@@ -107,5 +107,31 @@ describe('rejected play', () => {
     const { next, host } = outcome(name);
     expect(next.status).toBe('failed');
     expect(host).toBe('failed');
+  });
+});
+
+describe('events that must not end or revive a clip', () => {
+  const playing = transition(idleState, { type: 'play', key: 'a' });
+  const blocked = transition(playing, { type: 'rejected', name: 'NotAllowedError' });
+  const failed = transition(playing, { type: 'rejected', name: undefined });
+
+  it.each([['blocked', blocked], ['failed', failed]])('ignores a clip end while %s', (_name, state) => {
+    expect(transition(state, { type: 'ended' })).toBe(state);
+  });
+
+  it('returns a blocked clip to blocked, not ended, when the speech standing in for it ends', () => {
+    const speaking = transition(blocked, { type: 'speechStarted', key: 'a' });
+    expect(transition(speaking, { type: 'speechEnded' })).toMatchObject({ status: 'blocked', source: 'recorded' });
+  });
+
+  it('turns an external pause into paused and reports paused', () => {
+    const next = transition(playing, { type: 'mediaPaused' });
+    expect(next.status).toBe('paused');
+    expect(hostNarrationState(playing, { type: 'mediaPaused' }, next)).toBe('paused');
+  });
+
+  it('ignores an external pause once the clip has ended', () => {
+    const ended = transition(playing, { type: 'ended' });
+    expect(transition(ended, { type: 'mediaPaused' })).toBe(ended);
   });
 });

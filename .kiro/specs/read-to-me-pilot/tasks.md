@@ -46,14 +46,14 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - **Property 5: Seek never produces an Answer**
     - **Validates: Requirements 4.1, 4.3**
 
-- [ ] 4. Add the NarrationController
+- [x] 4. Add the NarrationController
   - [x] 4.1 Build the controller with pause, resume and stop
     - Own one audio element per line; `resume` never creates a new `Audio`
     - Add a visible Pause or Resume control in `Player.tsx`; Pause clears the highlight and keeps position
     - Replace the inline recorded-clip handling in `playLines` with the controller
     - _Requirements: 5.1, 5.2, 5.3, 5.4_
 
-  - [ ] 4.2 Handle interruptions and failure
+  - [x] 4.2 Handle interruptions and failure
     - Stop on Competing_Surface, node change, mute and unmount
     - Treat an unrequested `pause` event and `visibilitychange` to hidden as Pause with Resume offered and no auto-resume
     - A `pause` event after the element has ended is not an external pause
@@ -66,14 +66,14 @@ Player-side work for the Read to Me pilot, in order: compile and validate timing
     - **Property 7: Pause then resume reuses the audio element**
     - **Validates: Requirements 5.2, 5.3**
 
-- [ ] 5. Gate auto-advance on recorded clips
-  - [ ] 5.1 Change the auto-advance trigger in `playLines`
+- [x] 5. Gate auto-advance on recorded clips
+  - [x] 5.1 Change the auto-advance trigger in `playLines`
     - Submit `continue` for `autoAdvance` only when a recorded clip reaches `ended` on the last line
     - Speech `onend` no longer reaches the auto-advance branch; with no audio, failed audio or mute, show text and Next or choice and wait with no timer
     - Update player-core requirement 21 in `.kiro/specs/player-core/requirements.md` in the same PR so the two specs agree (auto-advance only after a recorded clip reaches `ended`), and note the change in `docs/kiro-writeup.md`
     - _Requirements: 7.1, 7.2, 7.3, 7.4, 7.5, 7.6_
 
-  - [ ]* 5.2 Write tests for the auto-advance gate
+  - [x]* 5.2 Write tests for the auto-advance gate
     - **Property 6: Speech completion never submits an Answer**
     - **Validates: Requirements 7.2, 7.3, 7.4**
 
