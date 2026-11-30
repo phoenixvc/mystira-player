@@ -181,7 +181,14 @@ test('Read to Me: the highlight follows the clip, Pause and Resume keep it, the 
   expect(seen[1]!.time).toBeGreaterThan(seen[0]!.time);
   for (const item of seen) {
     const timing = TIMINGS.find((candidate) => candidate.word === item.word)!;
-    expect(item.time * 1000).toBeGreaterThanOrEqual(timing.startMs - 100);
+    // Early bound: never before the word's start. Late bound: the word must show before its own end plus a sampling
+    // allowance. The player reads the clip on its own rAF clock and the watcher samples on the next frame, so a word
+    // can show up to about two frames (~33 ms at 60 Hz) after its start, plus the 150 ms colour transition does not
+    // delay the class. 250 ms covers a slow CI frame or two and still fails a highlight a word late (words are
+    // 1500 ms long with 200 ms gaps, so one word late is at least 1700 ms after the start).
+    const clipMs = item.time * 1000;
+    expect(clipMs).toBeGreaterThanOrEqual(timing.startMs - 100);
+    expect(clipMs).toBeLessThanOrEqual(timing.endMs + 250);
   }
   const first = await clipState(page);
   expect(first.count).toBe(1);
