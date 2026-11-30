@@ -111,6 +111,9 @@ function hostPage(step: unknown): string {
 </html>`;
 }
 
+/** How long after a word's start its highlight may first show, in ms. */
+const LATE_TOLERANCE_MS = 250;
+
 type Seen = { word: string; time: number };
 
 /**
@@ -181,14 +184,12 @@ test('Read to Me: the highlight follows the clip, Pause and Resume keep it, the 
   expect(seen[1]!.time).toBeGreaterThan(seen[0]!.time);
   for (const item of seen) {
     const timing = TIMINGS.find((candidate) => candidate.word === item.word)!;
-    // Early bound: never before the word's start. Late bound: the word must show before its own end plus a sampling
-    // allowance. The player reads the clip on its own rAF clock and the watcher samples on the next frame, so a word
-    // can show up to about two frames (~33 ms at 60 Hz) after its start, plus the 150 ms colour transition does not
-    // delay the class. 250 ms covers a slow CI frame or two and still fails a highlight a word late (words are
-    // 1500 ms long with 200 ms gaps, so one word late is at least 1700 ms after the start).
+    // Early bound: never before the word's start. Late bound: measured from when the word should start. The 250 ms
+    // tolerance covers sampling lag (the player's rAF clock, the React commit and the watcher's next frame) plus margin
+    // for a slow CI frame. It is smaller than the 1700 ms gap between word starts, so a highlight one word late fails.
     const clipMs = item.time * 1000;
     expect(clipMs).toBeGreaterThanOrEqual(timing.startMs - 100);
-    expect(clipMs).toBeLessThanOrEqual(timing.endMs + 250);
+    expect(clipMs).toBeLessThanOrEqual(timing.startMs + LATE_TOLERANCE_MS);
   }
   const first = await clipState(page);
   expect(first.count).toBe(1);
