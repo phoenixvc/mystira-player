@@ -10,7 +10,7 @@ import { InspectView } from './InspectView';
 import { comparedLanguages, LanguageExplorer, type LanguagePair, type SecondLanguage } from './LanguageExplorer';
 import { ReadalongText, wordsFromLineTimings } from './ReadalongText';
 import { WordTools } from './WordTools';
-import { startAudioClock } from './audioClock';
+import { NarrationController } from './narrationController';
 
 type Props = {
   engine: Engine;
@@ -68,6 +68,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [seekableKey, setSeekableKey] = useState<string>();
   // Duration of that loaded clip once known. Unlike the highlight clock it survives pause and end, so timing is still checked against the clip.
   const [clipDuration, setClipDuration] = useState<{ key: string; durationMs: number }>();
+  // The recorded clip's Pause or Resume control: 'playing' offers Pause, 'paused' offers Resume, undefined shows neither.
+  const [clipControl, setClipControl] = useState<'playing' | 'paused'>();
   const [second, setSecond] = useState<SecondLanguage>(() => secondLanguage ?? storedSecondLanguage() ?? 'none');
   const hostSecond = useRef(secondLanguage);
   useEffect(() => {
@@ -94,6 +96,16 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [imageFailed, setImageFailed] = useState(false);
   const [keyImageFailed, setKeyImageFailed] = useState(false);
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
+  // Recorded narration clips. Other sounds (instruction guide, held reveal line) still use `audio`.
+  const [narrator] = useState(() => new NarrationController({
+    onClock: (clock) => {
+      if (clock?.durationMs !== undefined) setClipDuration((previous) => previous?.key === clock.key && previous.durationMs === clock.durationMs ? previous : { key: clock.key, durationMs: clock.durationMs! });
+      setNarrationClock((previous) => previous && clock && previous.key === clock.key && previous.elapsedMs === clock.elapsedMs && previous.durationMs === clock.durationMs ? previous : clock);
+    },
+  }));
+  useEffect(() => narrator.onState((state) => {
+    setClipControl(state === 'started' || state === 'resumed' ? 'playing' : state === 'paused' ? 'paused' : undefined);
+  }), [narrator]);
   const comparisonStop = useRef<(() => void) | undefined>(undefined);
   const registerComparisonStop = useCallback((stop: (() => void) | undefined) => { comparisonStop.current = stop; }, []);
   const wordToolsStop = useRef<(() => void) | undefined>(undefined);
@@ -122,12 +134,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const rollContinue = useRef<HTMLButtonElement>(null);
 
-  const clockStop = useRef<(() => void) | undefined>(undefined);
   const stopMedia = useCallback((pauseVideo = true) => {
     generation.current += 1;
-    clockStop.current?.();
-    clockStop.current = undefined;
-    setNarrationClock(undefined);
+    // Releases the recorded clip and clears its clock (and so the highlight).
+    narrator.stop();
     setSeekableKey(undefined);
     setClipDuration(undefined);
     audio.current?.pause();
@@ -137,7 +147,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (pauseVideo) (video.current ?? lastVideo.current)?.pause();
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
-  }, []);
+  }, [narrator]);
 
   const beginRequest = useCallback(() => {
     inFlight.current?.abort();
@@ -292,25 +302,21 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
         speechSynthesis.speak(utterance);
       };
       if (line.audioUrl) {
-        const sound = new Audio(line.audioUrl);
         const lineKey = `${step.sessionId}:${step.version}:${step.node.id}:${index}`;
-        audio.current = sound;
         setSeekableKey(lineKey);
-        const tick = () => {
-          if (token !== generation.current) return;
-          const elapsedMs = sound.currentTime * 1000;
-          const durationMs = Number.isFinite(sound.duration) && sound.duration > 0 ? sound.duration * 1000 : undefined;
-          if (durationMs !== undefined) setClipDuration((previous) => previous?.key === lineKey && previous.durationMs === durationMs ? previous : { key: lineKey, durationMs });
-          setNarrationClock((previous) => previous && previous.key === lineKey && previous.elapsedMs === elapsedMs && previous.durationMs === durationMs ? previous : { key: lineKey, elapsedMs, durationMs });
-        };
-        let stopFrames: (() => void) | undefined;
-        const endClock = () => { stopFrames?.(); if (clockStop.current === stopFrames) clockStop.current = undefined; stopFrames = undefined; };
-        sound.onplay = () => { endClock(); tick(); stopFrames = startAudioClock(tick); clockStop.current = stopFrames; };
-        sound.ontimeupdate = tick;
-        sound.onpause = () => { endClock(); if (token === generation.current) setNarrationClock(undefined); };
-        sound.onended = () => { endClock(); if (token === generation.current) { setNarrationClock(undefined); advanceLine(index); } };
-        sound.onerror = () => { endClock(); if (token === generation.current) { setNarrationClock(undefined); setSeekableKey(undefined); speech(); } };
-        void sound.play().catch((reason: unknown) => { if (token === generation.current && !(reason instanceof DOMException && reason.name === 'NotAllowedError')) setSeekableKey(undefined); speech(); });
+        narrator.play({
+          key: lineKey,
+          url: line.audioUrl,
+          onEnded: () => advanceLine(index),
+          onUnplayable: (reason) => {
+            if (token !== generation.current) return;
+            // Nothing is playing, so there is nothing to pause.
+            setClipControl(undefined);
+            // A blocked start (autoplay policy) keeps the clip loaded, so tap-to-seek can still start it.
+            if (reason !== 'blocked') setSeekableKey(undefined);
+            speech();
+          },
+        });
       } else speech();
     };
     if (from === 0 && step.node.task?.audioUrl) {
@@ -326,7 +332,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       guide.onerror = startLines;
       void guide.play().catch(startLines);
     } else play(from);
-  }, [answer, step, stopMedia, muted, locale]);
+  }, [answer, step, stopMedia, muted, locale, narrator]);
 
   const playInstruction = useCallback(() => {
     if (!step?.node.task?.audioUrl || muted) return;
@@ -480,12 +486,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     : undefined)
     // Ordinary dialogue: Step word timings apply only to recorded audio, where the clock comes from the clip.
     ?? (currentLine?.audioUrl ? wordsFromLineTimings(currentLine.text, currentLine.wordTimings) : undefined);
-  const seekToWord = !muted && (narration ?? true) && seekableKey === narrationKey ? (startMs: number) => {
-    const sound = audio.current;
-    if (!sound) return;
-    sound.currentTime = startMs / 1000;
-    if (sound.paused) void sound.play().catch(() => {});
-  } : undefined;
+  const seekToWord = !muted && (narration ?? true) && seekableKey === narrationKey ? (startMs: number) => narrator.seek(startMs) : undefined;
   const shownSecond = second === locale ? 'none' : second;
   const comparedTo = comparison && shownSecond !== 'none' && comparedLanguages(comparison, locale, shownSecond) ? shownSecond : undefined;
   // Afrikaans sound/spelling follows the Afrikaans text: inside the panel when it is open, below the dialogue when
@@ -559,6 +560,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}>{afrikaans ? 'Terug' : 'Back'}</button>
       {!node.media.video && <button type="button" aria-pressed={narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')} onClick={() => { const next = !(narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')); setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}>{afrikaans ? narration ? 'Vertelling aan' : 'Vertelling af' : narration ? 'Narration on' : 'Narration off'}</button>}
       {!node.media.video && <button type="button" disabled={!!held} onClick={() => playLines(lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
+      {/* One button whose label changes, so keyboard focus stays on it between Pause and Resume. */}
+      {!node.media.video && !muted && clipControl && <button type="button" onClick={() => { if (clipControl === 'playing') narrator.pause(); else narrator.resume(); }}>{clipControl === 'playing' ? afrikaans ? 'Pouseer' : 'Pause' : afrikaans ? 'Gaan voort' : 'Resume'}</button>}
       {node.type === 'result' ? startRequest && <button className={styles.next} type="button" disabled={busy} onClick={() => void playAgain()}>Play again</button>
         : held ? <button className={styles.next} type="button" disabled={busy || !heldReady} onClick={() => void answer(held.answer, wrongTries)}>{afrikaans ? 'Volgende' : 'Next'}</button>
         : node.type === 'check' ? <button className={styles.next} type="button" disabled={busy || !selected} onClick={() => { if (selected) void answer(selected); }}>That's my answer</button>

@@ -179,7 +179,7 @@ describe('seek', () => {
       FakeAudio.all = [];
       const { engine, view } = await renderStep(timed);
       await waitFor(() => expect(FakeAudio.all.length).toBeGreaterThan(0));
-      const snapshot = () => [screen.getByText('At the gate').textContent, view.container.querySelector('p:not([aria-live])')?.textContent, screen.queryAllByRole('button').filter((button) => !wordButtons().includes(button)).map((button) => button.textContent)];
+      const snapshot = () => { const words = wordButtons(); return [screen.getByText('At the gate').textContent, view.container.querySelector('p:not([aria-live])')?.textContent, screen.queryAllByRole('button').filter((button) => !words.includes(button)).map((button) => button.textContent)]; };
       const before = snapshot();
       for (const step of actions) {
         const target = wordButtons()[step.word]!;
