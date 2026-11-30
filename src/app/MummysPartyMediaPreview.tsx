@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { parse } from 'yaml';
 import fireDoorYaml from '../../content/manor/fire-door.story.yaml?raw';
 import styles from './MummysPartyMediaPreview.module.css';
+import { stageMummysParty } from './mummysPartyStaging';
 
 const root = `${import.meta.env.BASE_URL}mummys-party/`;
 const asset = (path: string) => `${root}${path}`;
@@ -14,26 +15,10 @@ type DraftStory = { characters: { id: string; image: string | null }[]; scenes: 
 const draft = parse(fireDoorYaml) as DraftStory;
 const toPreviewPath = (path: string) => path.replace(/^assets\//, '').replace(/^([^/]+\.mp4)$/, 'videos/$1');
 
-const piecePositions: Record<string, { left: number; bottom: number; width: number }> = {
-  'pumpkin-lantern': { left: 35, bottom: 29, width: 7 }, 'candle-battery': { left: 36, bottom: 35, width: 3 },
-  'paper-bats': { left: 16, bottom: 55, width: 10 }, sofa: { left: 70, bottom: 12, width: 24 },
-  'plugs-six': { left: 12, bottom: 24, width: 7 }, 'plugs-two': { left: 12, bottom: 24, width: 7 },
-  'smoke-alarm': { left: 63, bottom: 82, width: 7 }, 'meet-here-sign': { left: 60, bottom: 39, width: 13 },
-  'arrow-left': { left: 28, bottom: 2, width: 11 }, 'arrow-right': { left: 65, bottom: 2, width: 11 },
-  'fire-engine': { left: 5, bottom: 3, width: 34 }, 'fire-poster': { left: 6, bottom: 32, width: 12 },
-  'potion-boilover': { left: 45, bottom: 10, width: 15 }, 'bag-of-sweets': { left: 45, bottom: 2, width: 11 },
-  'blackened-pan': { left: 42, bottom: 8, width: 12 }, 'smoke-door': { left: 0, bottom: 0, width: 100 },
-  'smoke-ceiling': { left: 0, bottom: 0, width: 100 },
-};
-
 const draftScenes: Scene[] = draft.scenes.map((scene) => {
-  const instruction = scene.metadata?.creative_instruction ?? '';
-  const pieces = instruction.split('Pieces:')[1] ?? '';
-  const usedPieces = Object.keys(piecePositions).filter((name) => new RegExp(`\\b${name}\\b`).test(pieces))
-    .filter((name) => !(name === 'smoke-alarm' && /(?:party-room|pootions-shop)\.jpg$/.test(scene.media.image ?? '')));
-  const pathForPiece = (name: string) => name.startsWith('smoke-') ? `effects/${name}.png` :
-    name.startsWith('arrow-') || name === 'meet-here-sign' ? `svg/${name}.svg` : `pieces/${name}.png`;
-  const smokeNames = usedPieces.filter((name) => name.startsWith('smoke-'));
+  // Same placements and state rules as the lesson, so the preview shows what the child sees.
+  const staged = (stageMummysParty(scene).layers ?? []).filter((layer) => layer.id !== 'ghost-glow');
+  const relative = (url: string) => url.startsWith(root) ? url.slice(root.length) : url;
   return {
     id: scene.id,
     title: scene.title,
@@ -48,8 +33,8 @@ const draftScenes: Scene[] = draft.scenes.map((scene) => {
       const left = member.slot === 'left' ? 8.5 : member.slot === 'right' ? 64.5 : 36.5;
       return [{ path, alt: character.id, left, bottom: 1, width: 27 }];
     }),
-    props: usedPieces.filter((name) => !name.startsWith('smoke-') && !(scene.id === 'max_s1_03' && name === 'sofa')).map((name) => ({ path: pathForPiece(name), alt: name.replaceAll('-', ' '), ...piecePositions[name]!, ...(name === 'fire-poster' && /shown large, close up/.test(pieces) ? { left: 37, bottom: 10, width: 26 } : {}) })),
-    smoke: smokeNames.map(pathForPiece),
+    props: staged.filter((layer) => !layer.overlay).map((layer) => ({ path: relative(layer.imageUrl), alt: layer.id.replaceAll('-', ' '), left: layer.left, bottom: layer.bottom, width: layer.width })),
+    smoke: staged.filter((layer) => layer.overlay).map((layer) => relative(layer.imageUrl)),
   };
 });
 
