@@ -118,7 +118,7 @@ export class NarrationPlayer {
     this.listenForHidden();
     // Already hidden (the tab went away while the line was being prepared): load but do not play; Resume is offered (requirement 6.3).
     if (this.document?.visibilityState === 'hidden') this.pause();
-    else this.startPlayback(token);
+    else if (this.mayStart(token)) this.startPlayback(token);
   };
 
   /** Pauses the recorded clip and keeps its position. The highlight clears because the clock stops. */
@@ -142,12 +142,12 @@ export class NarrationPlayer {
   };
   /** The Play control on a blocked clip. Tries the held clip again; nothing else retries playback. */
   retry = (): void => {
-    if (this.dispatch({ type: 'retry' })) this.startPlayback(this.token);
+    if (this.dispatch({ type: 'retry' }) && this.mayStart(this.token)) this.startPlayback(this.token);
   };
 
   /** Continues the same clip from the kept position. Never loads a new one. */
   resume = (): void => {
-    if (this.dispatch({ type: 'resume' })) this.startPlayback(this.token);
+    if (this.dispatch({ type: 'resume' }) && this.mayStart(this.token)) this.startPlayback(this.token);
   };
 
   /** Moves the held clip to `startMs`; plays it when it was paused, finished or blocked. Never changes the line. */
@@ -159,7 +159,7 @@ export class NarrationPlayer {
       this.speech.stop();
     }
     this.recorded.seek(startMs);
-    if (this.dispatch({ type: 'seek', mediaPaused: this.recorded.paused })) this.startPlayback(this.token);
+    if (this.dispatch({ type: 'seek', mediaPaused: this.recorded.paused }) && this.mayStart(this.token)) this.startPlayback(this.token);
   };
 
   /** Ends all narration, releases the clip and cancels browser speech. */
@@ -211,6 +211,14 @@ export class NarrationPlayer {
   private onVisibility = (): void => {
     if (this.visibilityOn?.visibilityState === 'hidden') this.pause();
   };
+
+  /**
+   * Whether a play request may still start audio. dispatch tells the Host before playback starts, and a Host that answers
+   * synchronously can pause or stop. The clip then stays loaded and paused, and Resume plays it.
+   */
+  private mayStart(token: number): boolean {
+    return token === this.token && this.state.status === 'playing';
+  }
 
   private startPlayback(token: number): void {
     this.attempt += 1;

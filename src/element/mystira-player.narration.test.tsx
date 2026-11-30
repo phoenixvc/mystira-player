@@ -120,6 +120,23 @@ describe('mystira-player narration host API', () => {
     }
   });
 
+  it('keeps the clip paused and offers Resume when a listener calls pauseNarration() synchronously on started', async () => {
+    const element = makeElement();
+    const states: string[] = [];
+    element.addEventListener('mp-narration', (event) => {
+      states.push((event as CustomEvent).detail.state);
+      if ((event as CustomEvent).detail.state === 'started') element.pauseNarration();
+    });
+    document.body.append(element);
+    element.start(startRequest);
+    await settle();
+    expect(FakeAudio.all).toHaveLength(1);
+    expect(FakeAudio.all[0]!.play).not.toHaveBeenCalled();
+    expect(FakeAudio.all[0]!.playing).toBe(false);
+    expect(states).toEqual(['started', 'paused']);
+    expect(buttonNamed(element, 'Resume')).toBeDefined();
+  });
+
   it('pauseNarration is safe before the element is mounted', () => {
     const element = makeElement();
     const events: Event[] = [];

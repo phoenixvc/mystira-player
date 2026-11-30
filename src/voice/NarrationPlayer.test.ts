@@ -100,6 +100,76 @@ describe('host state', () => {
   });
 });
 
+describe('a Host pause issued synchronously from the callback', () => {
+  /** A Host that pauses the moment it hears `on`, before the player has started the audio. */
+  function pausingHost(on: string) {
+    const states: string[] = [];
+    const ref: { player?: NarrationPlayer } = {};
+    ref.player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => { states.push(state); if (state === on) ref.player!.pauseNarration(); } });
+    return { player: ref.player, states };
+  }
+
+  it('never starts the clip when the Host pauses on started, and Resume then plays the same element', async () => {
+    const { player, states } = pausingHost('started');
+    player.playLine(line('a'));
+    await flush();
+    const audio = current();
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(audio.paused).toBe(true);
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'paused']);
+    player.resume();
+    await flush();
+    expect(FakeAudio.all).toHaveLength(1);
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(player.getSnapshot().status).toBe('playing');
+  });
+
+  it('never starts the clip when the Host pauses on resumed', async () => {
+    const { player, states } = pausingHost('resumed');
+    player.playLine(line('a'));
+    await flush();
+    const audio = current();
+    player.pause();
+    audio.play.mockClear();
+    player.resume();
+    await flush();
+    expect(audio.play).not.toHaveBeenCalled();
+    expect(audio.paused).toBe(true);
+    expect(player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'paused', 'resumed', 'paused']);
+  });
+
+  it('never starts a blocked clip on retry when the Host pauses on started, and Resume then plays it', async () => {
+    const states: string[] = [];
+    let pauseOnStarted = false;
+    const ref: { player?: NarrationPlayer } = {};
+    ref.player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => { states.push(state); if (state === 'started' && pauseOnStarted) ref.player!.pauseNarration(); } });
+    let attempts = 0;
+    vi.stubGlobal('Audio', class extends FakeAudio {
+      constructor(src: string) {
+        super(src);
+        this.play = vi.fn(() => { attempts += 1; if (attempts === 1) return Promise.reject(new DOMException('no', 'NotAllowedError')); this.paused = false; return Promise.resolve(); });
+      }
+    });
+    ref.player.playLine(line('a'));
+    await flush();
+    expect(ref.player.getSnapshot().status).toBe('blocked');
+    pauseOnStarted = true;
+    ref.player.retry();
+    await flush();
+    const audio = current();
+    expect(audio.play).toHaveBeenCalledTimes(1);
+    expect(audio.paused).toBe(true);
+    expect(ref.player.getSnapshot().status).toBe('paused');
+    expect(states).toEqual(['started', 'started', 'paused']);
+    ref.player.resume();
+    await flush();
+    expect(FakeAudio.all).toHaveLength(1);
+    expect(audio.play).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('rejected play', () => {
   async function playRejected(reason: unknown) {
     const states: string[] = [];
