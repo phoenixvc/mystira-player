@@ -65,6 +65,7 @@ Call `pauseNarration()` on the element when the Host's own speech surface starts
 - A recorded clip that is playing pauses as if the child had pressed Pause. The position is kept, the Resume control is offered, and nothing resumes it automatically.
 - Browser speech for the current line cannot be paused and resumed, so it is stopped.
 - A task guide clip that is playing (the instruction audio before the first line, or one replayed with the instruction button) is stopped too, and the line that would have followed it does not start. The guide plays outside the narration layer, so it cannot be resumed and sends no `mp-narration` event. The child restarts narration with **Replay line**, which plays the guide again and then the line.
+- Audio the Player plays outside the narration layer is stopped too, and cannot be resumed: a comparison replay, a word tool (sound-spelling) clip, and the narration of a correct-answer reveal. None of these sends an `mp-narration` event. A reveal stays on screen and its **Next** control becomes available without waiting for the audio, so the child continues when ready; the Player never continues by itself.
 - It never starts audio. It does nothing before mount, while idle, when the clip is already paused, or after the element is removed.
 
 ```html

@@ -123,7 +123,6 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (audio.current === guide.clip) audio.current = undefined;
   }, []);
   const pauseNarration = narrator.pauseNarration;
-  useImperativeHandle(ref, () => ({ pauseNarration: () => { pauseGuide(); pauseNarration(); } }), [pauseGuide, pauseNarration]);
   const { playLine, stop: stopNarration } = narrator;
   const comparisonStop = useRef<(() => void) | undefined>(undefined);
   const registerComparisonStop = useCallback((stop: (() => void) | undefined) => { comparisonStop.current = stop; }, []);
@@ -168,6 +167,22 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (pauseVideo) (video.current ?? lastVideo.current)?.pause();
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
   }, [stopNarration]);
+
+  // Host interruption of Player-owned audio outside the narration layer: comparison replay, word tools and a held reveal.
+  // These are stopped, not resumable. A held reveal stays on screen and its Next becomes available, as with narration off.
+  const heldRef = useRef(false);
+  heldRef.current = !!held;
+  const interruptOtherAudio = useCallback(() => {
+    comparisonStop.current?.();
+    wordToolsStop.current?.();
+    if (!heldRef.current) return;
+    generation.current += 1;
+    audio.current?.pause();
+    audio.current = undefined;
+    if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
+    setHeldReady(true);
+  }, []);
+  useImperativeHandle(ref, () => ({ pauseNarration: () => { pauseGuide(); interruptOtherAudio(); pauseNarration(); } }), [pauseGuide, interruptOtherAudio, pauseNarration]);
 
   const beginRequest = useCallback(() => {
     inFlight.current?.abort();
