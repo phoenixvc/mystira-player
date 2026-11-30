@@ -1,7 +1,7 @@
 # Requirements Document
 ## Introduction
 This supporting spec defines how the Mystira Player treats every audio source in a scene: video sound, recorded line and task clips, scene narration, permitted browser speech, background music, scene sound effects and interaction tones. It is a DRAFT for review by Jurie. Nothing in it is implemented, verified or accepted by being written, and no task in `tasks.md` starts until Jurie approves it. It changes no source, test, schema, content or config file.
-It extends the narration rules of `.kiro/specs/read-to-me-pilot` (its requirements 5 to 8) and does not replace them. Conflicts are listed in the design under "Relationship to other specs".
+It extends the narration rules of `.kiro/specs/read-to-me-pilot` (its requirements 5 to 8) and does not replace them. Where the two touch, the pilot is authoritative and nothing here proposes changing it; the design explains each point under "Relationship to other specs".
 Product rules stay in `mystira-workspace` and are referenced, not copied: authoring and approval, voice rights, age eligibility, and adaptive audio generation (workspace ADR 0041, `docs/architecture/adr/0041-adaptive-audio-track-generation.md`). The Player consumes approved audio and renders it. It holds no personalisation, scoring or generation logic and uses no Mystira internal axis codes.
 ### Sources and status labels
 - Player `dev` at 356d6b295fc53f5db1a0dca85b707b11eadead11 (this worktree).
@@ -17,8 +17,10 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 - **Foreground_Source**: One of five Player-owned sources of speech: Video_Sound, a recorded line clip, a task clip, a Scene_Clip, or permitted browser speech.
 - **Video_Sound**: The audio track of a scene video, played by the video element.
 - **Scene_Clip**: The audio at `media.audio` that narrates a scene with no authored `lines` (read-to-me-pilot glossary).
-- **Video_Audio_Class**: A statement about a video's audio track: `silent`, or `baked` with a non-empty set drawn from `speech`, `music`, `effects`, plus a speech language when `speech` is in the set.
+- **Video_Audio_Class**: A statement about a video's audio track, carried by the proposed optional `media.video_audio` object (PROPOSAL, Open decision O1 in `design.md`): `track_mode: silent`, or `track_mode: baked_audio` with a non-empty `contains` set drawn from `speech`, `music`, `effects`, plus a `speech_language` BCP 47 tag when `speech` is in the set. The `track_mode` values are spelled as in workspace ADR 0039 and ADR 0040.
 - **Unclassified_Video**: A video with no valid Video_Audio_Class. Every video in current content is one.
+- **Silent_Mode**: As defined in read-to-me-pilot: any condition where no recorded clip plays for the current line.
+- **Loop_Stop**: The proposed optional scene field `stop_sound_effects` (PROPOSAL, Open decision O5 in `design.md`), with the value `all` or a non-empty list of track ids, that ends running looping Scene_Effects on scene entry.
 - **Foreground_Arbiter**: The Player unit that grants at most one Foreground_Source the right to play at a time.
 - **Music_Layer**: Background music chosen from a scene's `music` intent. Under `music="host"` the Host owns it.
 - **Scene_Effect**: An authored entry of a scene's `sound_effects` list: a track, an energy value and a loopable flag.
@@ -37,16 +39,17 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 4. THE Player SHALL generate each Interaction_Tone with Web Audio and SHALL not take any Interaction_Tone from a Scene_Effect or an audio file.
 5. WHERE the Element is embedded, THE Player SHALL not request, preload or play any Scene_Effect.
 6. THE Player SHALL make no network request for audio or video other than for URLs the Host or LocalEngine supplied in a Step.
-### Requirement 2: Video audio classification and the unclassified default (Recommendation; the YAML field is a PROPOSAL)
+### Requirement 2: Video audio classification and the unclassified default (Recommendation; the `media.video_audio` field is a PROPOSAL routed to the Story_Team for the schema and the Host for the import path, Open decision O1)
 **User Story:** As a Story_Team author, I want to say what a video's sound contains, so that the Player neither speaks over it nor mutes speech the child needs.
 #### Acceptance Criteria
-1. THE Player SHALL treat a video with no valid Video_Audio_Class as an Unclassified_Video.
+1. THE Player SHALL treat a video whose `media.video_audio` is absent or `null`, or which has no valid Video_Audio_Class, as an Unclassified_Video.
 2. WHILE an Unclassified_Video plays with sound, THE Player SHALL treat its Video_Sound as possible speech and SHALL start no other Foreground_Source.
-3. WHILE a video classified `baked` with `speech` in its set plays with sound, THE Player SHALL start no other Foreground_Source.
-4. WHERE a video is classified `silent`, THE Player SHALL permit separate narration under requirement 4.
-5. THE Player SHALL treat a malformed Video_Audio_Class as absent and SHALL not stop the scene.
+3. WHILE a video classified `track_mode: baked_audio` with `speech` in `contains` plays with sound, THE Player SHALL start no other Foreground_Source.
+4. WHERE a video is classified `track_mode: silent`, THE Player SHALL permit separate narration under requirement 4.
+5. IF a Video_Audio_Class breaks any rule of the PROPOSAL O1 shape in `design.md` (an unknown key, a missing `track_mode`, a `contains` that is missing, empty or repeated under `baked_audio` or present under `silent`, or a `speech_language` that is missing when `contains` has `speech`, present when it does not, or not shaped as a BCP 47 tag), THEN THE Player SHALL treat the whole Video_Audio_Class as absent and SHALL keep the scene playable.
 6. THE Compiler SHALL read a Video_Audio_Class only from a field present in the synced `schema/story-schema-2.1.json` and SHALL add no YAML field of its own.
 7. WHERE a Host adapter supplies a Video_Audio_Class on a Step, THE Player SHALL apply the same rules as acceptance criteria 1 to 5.
+8. THE Player SHALL accept only `silent` and `baked_audio` as `track_mode` values, as workspace ADR 0039 and ADR 0040 spell them, and SHALL treat any other value as malformed under acceptance criterion 5.
 ### Requirement 3: Foreground priority and no duplicate speech (Recommendation)
 **User Story:** As a child, I want one voice at a time, so that I can understand what is said.
 #### Acceptance Criteria
@@ -55,13 +58,13 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 3. WHILE a Foreground_Source plays, THE Foreground_Arbiter SHALL refuse to start a lower-ranked source.
 4. THE Player SHALL voice one displayed line with at most one Foreground_Source.
 5. IF the recorded clip for a line fails, THEN THE Player SHALL start browser speech for that line only WHERE browser speech is permitted and the Foreground_Arbiter grants it.
-6. WHILE an Unclassified_Video, or a video classified `baked` with `speech` in its set, is shown, THE Player SHALL start no separate line narration and no browser speech for that scene; a video classified `silent` follows requirement 4.
+6. WHILE an Unclassified_Video, or a video classified `track_mode: baked_audio` with `speech` in `contains`, is shown, THE Player SHALL start no separate line narration and no browser speech for that scene; a video classified `track_mode: silent` follows requirement 4.
 7. WHEN the Host calls `pauseForegroundAudio()`, THE Player SHALL pause every Foreground_Source and SHALL not resume any automatically.
 8. THE Player SHALL leave the decision whether browser speech is offered in an embedded Host to read-to-me-pilot requirement 7.6 and SHALL make none here.
 ### Requirement 4: Silent video with separate narration (Recommendation)
 **User Story:** As a Story_Team author, I want a silent video to play while the scene is read aloud, so that the picture and the voice belong together.
 #### Acceptance Criteria
-1. WHERE a video is classified `silent` and the scene has a Scene_Clip or recorded line clips, THE Player SHALL play the video muted and the narration after one user gesture.
+1. WHERE a video is classified `track_mode: silent` and the scene has a Scene_Clip or recorded line clips, THE Player SHALL play the video muted and the narration after one user gesture.
 2. WHEN narration is paused or resumed, THE Player SHALL pause or resume the muted video with it.
 3. WHEN a Scene_Clip is replayed, THE Player SHALL restart the muted video from its start.
 4. THE Player SHALL not claim frame-accurate synchronisation between a video and narration.
@@ -81,16 +84,19 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 7. WHERE `music="host"` is set, THE Host SHALL track narration and video as separate active sources and SHALL restore music only when neither is active.
 8. WHEN the Host starts its own speech surface, THE Host SHALL call `pauseForegroundAudio()` before its speech begins.
 9. WHERE the Duck_Target, the 300 ms and the 1000 ms values are open decisions (Host and Story_Team), THE project SHALL treat 0.2, 300 ms and 1000 ms as recommendations to be confirmed by audible review of approved assets.
-### Requirement 6: Scene effects, one-shots and loops (Open decision)
+### Requirement 6: Scene effects, one-shots and loops (Recommendation; carry-forward preserves current Mystira App behaviour; the Loop_Stop field is a PROPOSAL routed to the Story_Team for the schema and the Host for behaviour, Open decision O5)
 **User Story:** As a Story_Team author, I want to know exactly when an effect stops, so that an alarm does not carry into a quiet scene.
 #### Acceptance Criteria
 1. WHEN a Scene_Boundary occurs, THE Player SHALL stop every audio source it owns.
 2. WHERE a Scene_Effect is one-shot, THE Host SHALL stop it, with a fade of at most 1.5 s, at the next Scene_Boundary.
-3. WHERE a Scene_Effect is looping, THE Host SHALL stop it on exit, on unmount, on session end and on Master_Mute.
-4. WHERE the loop rule at a Scene_Boundary is an open decision (Story_Team and Host), THE Host SHALL follow the decision recorded in the Story contract, and until then SHALL follow the existing Mystira App behaviour.
-5. WHILE a Foreground_Source plays, THE Host SHALL keep any Scene_Effect at or below 0.5 of its normal gain, as a recommendation to be confirmed by audible review.
-6. WHERE a recorded clip is authored as a line to stand for an alarm, THE Player SHALL play it as any other line clip.
-7. WHERE the means to mark a line as a sound cue that must never be read by browser speech is an open decision (Story_Team and Player), THE Player SHALL make no judgement from the line text.
+3. WHERE a Scene_Effect is looping, THE Host SHALL stop it on exit, on unmount, on session end, on story end and on Master_Mute, whatever the story authors.
+4. WHEN a scene that omits `sound_effects`, or gives an empty `sound_effects` list, is entered, THE Host SHALL leave every running looping Scene_Effect playing.
+5. WHERE the Story contract defines Loop_Stop, WHEN a scene with a valid Loop_Stop is entered, THE Host SHALL fade out each running looping Scene_Effect that Loop_Stop names, or every running looping Scene_Effect for `all`, over at most 1.5 s.
+6. WHERE the Story contract defines Loop_Stop, WHEN a scene both lists a track as looping in `sound_effects` and names that track in Loop_Stop, THE Host SHALL keep that loop playing.
+7. WHILE a Foreground_Source plays, THE Host SHALL keep any Scene_Effect at or below 0.5 of its normal gain, as a recommendation to be confirmed by audible review.
+8. WHERE a recorded clip is authored as a line to stand for an alarm, THE Player SHALL play it as any other line clip.
+9. WHERE the means to mark a line as a sound cue that must never be read by browser speech is an open decision (Story_Team and Player), THE Player SHALL make no judgement from the line text.
+10. IF a scene's Loop_Stop is neither `all` nor a non-empty list of non-empty track ids, THEN THE Host SHALL ignore the whole Loop_Stop, leave running loops as they are and keep the scene playable.
 ### Requirement 7: Pause, resume, replay, scene change, language change, exit, mute and volume (Recommendation)
 **User Story:** As a child or helping adult, I want audio to stop and start when I expect it to, so that I am never surprised by sound.
 #### Acceptance Criteria
@@ -104,16 +110,17 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 8. WHILE Master_Mute is on, THE Player SHALL start no Foreground_Source and no Interaction_Tone.
 9. WHEN Master_Mute is turned off, THE Player SHALL start no audio automatically.
 10. WHERE a Player volume control is an open decision (Host), THE Element SHALL expose no volume property and the Host SHALL set volume on its own layers.
-### Requirement 8: Autoplay, failed assets and retry (Recommendation)
+### Requirement 8: Autoplay, failed assets and retry (Recommendation; follows read-to-me-pilot requirements 8.1, 8.3 and 8.4, which are authoritative)
 **User Story:** As a child, I want the story to stay readable when sound will not play, so that I am never stuck.
 #### Acceptance Criteria
-1. WHEN a scene begins and no user gesture has occurred, THE Player SHALL start no Foreground_Source for any age group.
-2. IF the browser blocks a start with `NotAllowedError`, THEN THE Player SHALL not report `failed`, SHALL keep the text and Next or choice visible, and SHALL show a Play control that starts the source when activated.
-3. IF a video fails to load or play, THEN THE Player SHALL show a readable notice and the scene text and SHALL keep the interaction and the skip action usable.
-4. IF a clip or video fails, THEN THE Player SHALL offer a Retry control that requests the same URL once per activation and SHALL make no automatic retry.
-5. IF a Foreground_Source fails, THEN THE Player SHALL report `failed` for that source and SHALL not start a source of higher rank in its place.
-6. THE Player SHALL show every spoken or sounded line as text so that audio is never the only source of information.
-7. WHERE the user-activated Retry control in criterion 4 is an open decision (Player), because read-to-me-pilot requirement 8.3 states no retry attempt, THE Player SHALL make no automatic retry in either case.
+1. THE Player SHALL meet read-to-me-pilot requirement 8.1 (recorded narration only after a user gesture) for every age group, and SHALL apply the same rule to Video_Sound and to any Element-owned Scene_Effect.
+2. IF the browser blocks the start of any Foreground_Source with `NotAllowedError`, THEN THE Player SHALL follow read-to-me-pilot requirement 8.4: not report `failed`, keep the text and the Next or choice action visible, show a Play control, and try playback again only when a user activates that control.
+3. IF a clip fails or is unauthorized, THEN THE Player SHALL follow read-to-me-pilot requirement 8.3: report `failed`, fall to Silent_Mode for that line and make no retry attempt.
+4. IF a video fails to load or play, THEN THE Player SHALL report `failed` for its Video_Sound, make no retry attempt, show a readable notice and the scene text, and keep the Next or choice action and the skip action usable.
+5. THE Player SHALL make no automatic retry of any Foreground_Source.
+6. IF a Foreground_Source fails, THEN THE Player SHALL not start a source of higher rank in its place.
+7. THE Player SHALL show every spoken or sounded line as text so that audio is never the only source of information.
+8. WHERE the owner of read-to-me-pilot has amended its requirement 8.3 to allow a user-activated Retry for a failed asset (Open decision O10), THE Player SHALL offer a Retry control for a failed clip or video that requests the same URL once per activation.
 ### Requirement 9: Mobile loading and cleanup (Recommendation; size limits are an open decision)
 **User Story:** As a family on a phone, I want the story to load without waiting on large files, so that sound and picture start when I tap.
 #### Acceptance Criteria
@@ -152,5 +159,5 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 4. WHEN a clip plays, THE Player SHALL show its text in the language of the clip and SHALL show a highlight only for timing that passes read-to-me-pilot requirement 2.
 5. WHEN Pause, Resume and Replay are activated in turn, THE Player SHALL use one media element per line and SHALL leave the position as requirement 7 states.
 6. WHEN the browser blocks a start, THE Player SHALL meet requirement 8.2.
-7. WHEN a clip or video fails, THE Player SHALL meet requirements 8.3 to 8.5.
+7. WHEN a clip or video fails, THE Player SHALL meet requirements 8.3 to 8.6, SHALL make no retry attempt and, while read-to-me-pilot requirement 8.3 is unamended, SHALL show no Retry control.
 8. WHILE Master_Mute is on, THE Player SHALL meet requirement 7.8, and WHEN a Scene_Boundary occurs, THE Player SHALL have no source from the old scene playing within 100 ms, a tolerance proposed as a recommendation.
