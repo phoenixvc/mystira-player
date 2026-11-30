@@ -89,6 +89,18 @@ describe('host state', () => {
     expect(states).toEqual(['started', 'paused', 'resumed', 'ended']);
   });
 
+  it('reports stopped when a blocked clip is stopped, so the Host sees started then stopped', async () => {
+    const states: string[] = [];
+    const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });
+    vi.stubGlobal('Audio', class extends FakeAudio { constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))); } });
+    player.playLine(line('a'));
+    await flush();
+    expect(player.getSnapshot().status).toBe('blocked');
+    expect(states).toEqual(['started']);
+    player.stop();
+    expect(states).toEqual(['started', 'stopped']);
+  });
+
   it('reports stopped when a playing clip is stopped, and nothing when stopped from idle', () => {
     const states: string[] = [];
     const player = new NarrationPlayer({ speech: new FakeSpeech(), onNarrationState: (state) => states.push(state) });

@@ -100,6 +100,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [imageFailed, setImageFailed] = useState(false);
   const [keyImageFailed, setKeyImageFailed] = useState(false);
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
+  const guideClip = useRef<{ clip: HTMLAudioElement; settle: () => void } | undefined>(undefined);
   // Line narration: recorded clip, else speech. Competing surfaces (instruction guide, held reveal line) use `audio`.
   const narratedStep = useRef<Step | undefined>(undefined);
   const onNarrationRef = useRef(onNarration);
@@ -109,7 +110,20 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const narrated = narratedStep.current;
     if (narrated) onNarrationRef.current?.({ sessionId: narrated.sessionId, nodeId: narrated.node.id, state });
   } });
-  useImperativeHandle(ref, () => ({ pauseNarration: narrator.pauseNarration }), [narrator.pauseNarration]);
+  // The task guide clip plays through udio, outside the narration layer, so it is not resumable. pauseNarration stops it and
+  // cancels the line it would have started; the child restarts with Replay line or Play.
+  const pauseGuide = useCallback(() => {
+    const guide = guideClip.current;
+    if (!guide) return;
+    guideClip.current = undefined;
+    guide.settle();
+    guide.clip.onended = null;
+    guide.clip.onerror = null;
+    guide.clip.pause();
+    if (audio.current === guide.clip) audio.current = undefined;
+  }, []);
+  const pauseNarration = narrator.pauseNarration;
+  useImperativeHandle(ref, () => ({ pauseNarration: () => { pauseGuide(); pauseNarration(); } }), [pauseGuide, pauseNarration]);
   const { playLine, stop: stopNarration } = narrator;
   const comparisonStop = useRef<(() => void) | undefined>(undefined);
   const registerComparisonStop = useCallback((stop: (() => void) | undefined) => { comparisonStop.current = stop; }, []);
@@ -148,6 +162,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     stopNarration();
     audio.current?.pause();
     audio.current = undefined;
+    guideClip.current = undefined;
     comparisonStop.current?.();
     wordToolsStop.current?.();
     if (pauseVideo) (video.current ?? lastVideo.current)?.pause();
@@ -307,9 +322,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       const guide = new Audio(step.node.task.audioUrl);
       audio.current = guide;
       let guideSettled = false;
+      guideClip.current = { clip: guide, settle: () => { guideSettled = true; } };
       const startLines = () => {
         if (guideSettled) return;
         guideSettled = true;
+        guideClip.current = undefined;
         play(0);
       };
       guide.onended = startLines;
@@ -323,6 +340,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     stopMedia();
     const guide = new Audio(step.node.task.audioUrl);
     audio.current = guide;
+    guideClip.current = { clip: guide, settle: () => {} };
     void guide.play().catch(() => {});
   }, [step, muted, stopMedia]);
 

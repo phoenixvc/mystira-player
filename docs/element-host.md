@@ -51,7 +51,7 @@ Narration starts only after a user gesture, for every age group. This gate cover
 
 - `start(request)` and `resume(sessionId)` read `navigator.userActivation.hasBeenActive` when they are called. If the page has already had a gesture, narration may begin when the first step arrives.
 - A pointer or key press inside the player also counts, and starts the first line if it was waiting.
-- If the browser has no `navigator.userActivation`, the element treats the page as not yet activated. Call `start` from a click or key handler, or let the child press something inside the player.
+- If the browser has no `navigator.userActivation`, `start` and `resume` always record that there was no earlier gesture, even when the Host calls them from its own click handler, because the element cannot see the Host's click. The first step then waits, and narration begins when the child presses a pointer or key inside the player (or Replay, Play or Resume). The element has no way for a Host to pass a gesture in.
 - The React `Player` export takes an `initialGesture` prop with the same meaning. It defaults to `false`. The standalone app passes it after its Start button.
 
 ### Media URL rule
@@ -64,6 +64,7 @@ Call `pauseNarration()` on the element when the Host's own speech surface starts
 
 - A recorded clip that is playing pauses as if the child had pressed Pause. The position is kept, the Resume control is offered, and nothing resumes it automatically.
 - Browser speech for the current line cannot be paused and resumed, so it is stopped.
+- A task guide clip that is playing (the instruction audio before the first line, or one replayed with the instruction button) is stopped too, and the line that would have followed it does not start. The guide plays outside the narration layer, so it cannot be resumed and sends no `mp-narration` event. The child restarts narration with **Replay line**, which plays the guide again and then the line.
 - It never starts audio. It does nothing before mount, while idle, when the clip is already paused, or after the element is removed.
 
 ```html
@@ -80,17 +81,17 @@ The element dispatches `mp-narration` on every host-facing narration change. The
 
 | `state` | When it fires |
 | --- | --- |
-| `started` | A recorded line was asked to play (including the next line), the child pressed Play on a blocked clip, or a word was activated on a clip that had ended. |
+| `started` | A recorded line was asked to play (including the next line), the child pressed Play on a blocked clip, or a word was activated on a clip that had ended. It is sent when the request is made, before the browser has allowed it. If the browser blocks the clip, no event follows until the child presses Play (`started` again) or the clip is stopped (`stopped`). |
 | `paused` | The child pressed Pause, the tab became hidden, the browser or something outside the player paused the clip, or the Host called `pauseNarration()`. |
 | `resumed` | The child pressed Resume, or activated a word on a paused clip. |
 | `ended` | The recorded clip reached its natural end. |
-| `stopped` | A playing or paused clip was ended by the player: a step change, an answer, mute, or removal of the element. |
+| `stopped` | A playing, paused or blocked clip was ended by the player: a step change, an answer, mute, or removal of the element. |
 | `failed` | The clip failed to load or `play()` was rejected for a reason other than blocked autoplay. |
 
 What is not reported:
 
 - Browser speech. Starting, ending or failing speech emits nothing, and neither does stopping it.
-- A clip blocked by the browser (`NotAllowedError`). No `failed` is sent; the player shows its Play control instead.
+- The block itself. A clip blocked by the browser (`NotAllowedError`) sends no `failed` and no `paused`; the player shows its Play control instead. The `started` sent earlier stands until Play or `stopped`.
 - The player's own pause, stop or replacement of a clip. Its `AbortError` is never reported as `failed`.
 - A change while no clip is loaded, such as `stop` when idle.
 
@@ -107,7 +108,7 @@ React hosts use the `onNarration` prop, which receives the same `{ sessionId, no
 
 ### Host-owned music
 
-With `music="host"` the Host owns its music, and the player makes no sound of its own for it. Duck the music on `started` and `resumed`. Restore it on `paused`, `ended`, `stopped` and `failed`.
+With `music="host"` the Host owns its music, and the player makes no sound of its own for it. Duck the music on `started` and `resumed`. Restore it on `paused`, `ended`, `stopped` and `failed`. Because `started` comes before the browser allows playback, a blocked clip leaves the music ducked until the child presses Play or the player stops the clip, which now sends `stopped`.
 
 The element observes the `music` attribute, but it does not read the value. `music="self"` is not implemented, and the element plays no music. A scene's music profile is only reported in `mp-node-enter`.
 

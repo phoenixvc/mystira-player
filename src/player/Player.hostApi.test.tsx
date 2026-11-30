@@ -52,6 +52,25 @@ describe('Player host API (React export)', () => {
     expect(screen.getByRole('button', { name: 'Resume' })).toBeDefined();
   });
 
+  it('pauseNarration stops a playing task guide clip and starts no line clip; Replay line still works', async () => {
+    const guided: Step = { ...step, node: { type: 'scene', id: 'door', title: 'The door', media: {}, characters: [], speakers: [], lines: [{ speakerId: 'ghost', text: 'Fire, fire!', audioUrl: '/clips/en.mp3' }], overlays: [], interaction: { type: 'continue' }, task: { text: 'Listen.', audioUrl: '/clips/guide.mp3' } } };
+    engine = { startSession: vi.fn().mockResolvedValue(guided), resumeSession: vi.fn(), respond: vi.fn() };
+    const ref = createRef<PlayerHandle>();
+    render(<Player ref={ref} engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture />);
+    await waitFor(() => expect(FakeAudio.all).toHaveLength(1));
+    const guide = FakeAudio.all[0]!;
+    expect(guide.src).toBe('/clips/guide.mp3');
+    act(() => { ref.current!.pauseNarration(); });
+    expect(guide.paused).toBe(true);
+    // The browser would fire ended or reject the aborted play; neither may start the first line.
+    act(() => { guide.onended?.(); guide.onerror?.(); });
+    await act(async () => { await Promise.resolve(); });
+    expect(FakeAudio.all).toHaveLength(1);
+    act(() => { screen.getByRole('button', { name: 'Replay line' }).click(); });
+    await waitFor(() => expect(FakeAudio.all).toHaveLength(2));
+    expect(FakeAudio.all[1]!.src).toBe('/clips/guide.mp3');
+  });
+
   it('onNarration receives the same state-only detail shape as the element event', async () => {
     const onNarration = vi.fn<(detail: NarrationEventDetail) => void>();
     const ref = createRef<PlayerHandle>();

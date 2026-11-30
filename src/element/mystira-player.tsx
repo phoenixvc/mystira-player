@@ -102,7 +102,7 @@ export class MystiraPlayerElement extends HTMLElement {
 
   /**
    * For a Host to call when its own speech surface starts. Pauses recorded narration (position kept, Resume offered, no auto-resume)
-   * and stops browser speech for the current line. Never starts audio. Does nothing before mount, while idle or after unmount.
+   * stops browser speech for the current line, and stops a playing task guide clip without starting the line that follows it. Never starts audio. Does nothing before mount, while idle or after unmount.
    */
   pauseNarration(): void {
     this.playerHandle.current?.pauseNarration();

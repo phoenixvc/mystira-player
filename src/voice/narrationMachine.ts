@@ -120,7 +120,8 @@ export function hostNarrationState(previous: NarrationMachineState, event: Narra
     case 'rejected':
       return next.status === 'blocked' ? undefined : 'failed';
     case 'stop':
-      return previous.status === 'playing' || previous.status === 'paused' ? 'stopped' : undefined;
+      // locked too: the Host heard started for it and no event followed, so it would stay ducked.
+      return previous.status === 'playing' || previous.status === 'paused' || previous.status === 'blocked' || (previous.status === 'speaking' && previous.clipHeld) ? 'stopped' : undefined;
     case 'speechStarted':
     case 'speechEnded':
     case 'speechFailed':
