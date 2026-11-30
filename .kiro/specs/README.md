@@ -16,6 +16,7 @@ Pattern, keypad and count are the approved post-core product target under [PRD 0
 - [Legacy story compatibility](legacy-story-compatibility/requirements.md) covers compatibility with existing Mystira story content.
 - [Third-party scenarios](third-party-scenarios/requirements.md) covers portability and host integration.
 - [Read to Me pilot](read-to-me-pilot/requirements.md) covers the Player side of the embedded Read to Me pilot: timing compilation, the audio-clock highlight, tap-to-seek, pause and interruptions, silent Next and the host narration interface. Product and approval rules stay in `mystira-workspace`.
+- [Player audio](player-audio/requirements.md) (draft, awaiting review) covers every audio layer in a scene: video sound, recorded lines, scene narration, browser speech, music, scene effects and interaction tones, with host ownership and a Story authoring change request.
 
 ## Cross-spec rules
 

@@ -1,0 +1,156 @@
+# Requirements Document
+## Introduction
+This supporting spec defines how the Mystira Player treats every audio source in a scene: video sound, recorded line and task clips, scene narration, permitted browser speech, background music, scene sound effects and interaction tones. It is a DRAFT for review by Jurie. Nothing in it is implemented, verified or accepted by being written, and no task in `tasks.md` starts until Jurie approves it. It changes no source, test, schema, content or config file.
+It extends the narration rules of `.kiro/specs/read-to-me-pilot` (its requirements 5 to 8) and does not replace them. Conflicts are listed in the design under "Relationship to other specs".
+Product rules stay in `mystira-workspace` and are referenced, not copied: authoring and approval, voice rights, age eligibility, and adaptive audio generation (workspace ADR 0041, `docs/architecture/adr/0041-adaptive-audio-track-generation.md`). The Player consumes approved audio and renders it. It holds no personalisation, scoring or generation logic and uses no Mystira internal axis codes.
+### Sources and status labels
+- Player `dev` at 356d6b295fc53f5db1a0dca85b707b11eadead11 (this worktree).
+- Player PR #47 at 82721a5bfcaa471f918fa78eec078e7e36e97681 (branch `feat/read-to-me-narration-controller`): open, not merged. It adds `src/voice/` and `src/player/useNarration.ts`. Nothing here describes it as merged.
+- `mystira-workspace` `origin/dev` at b8dae836852aeb55ba2f4cad7944cd3f8eb43a79, read only.
+- Each requirement title carries a label. **Recommendation** means the draft proposes the behaviour. **Open decision** means a named owner must decide before implementation, and the criteria use WHERE clauses until then. **PROPOSAL** marks anything that needs a change to the Mystira Story schema. No label means "current fact"; none of the requirements below is one. Verified current behaviour is listed separately in `design.md`.
+## Glossary
+- **Player**: The Mystira Player renderer, as the `<mystira-player>` custom element, the React export and the standalone app.
+- **Element**: The `<mystira-player>` custom element.
+- **Host**: The application that embeds the Element and supplies the Engine, media URLs, music and its own speech surfaces.
+- **Story_Team**: The Mystira Story authors and tooling owners who produce story YAML and media. Requests reach them through Jurie.
+- **Guardian_Admin**: The Mystira Guardian review and Admin approval roles in `mystira-workspace`.
+- **Foreground_Source**: One of five Player-owned sources of speech: Video_Sound, a recorded line clip, a task clip, a Scene_Clip, or permitted browser speech.
+- **Video_Sound**: The audio track of a scene video, played by the video element.
+- **Scene_Clip**: The audio at `media.audio` that narrates a scene with no authored `lines` (read-to-me-pilot glossary).
+- **Video_Audio_Class**: A statement about a video's audio track: `silent`, or `baked` with a non-empty set drawn from `speech`, `music`, `effects`, plus a speech language when `speech` is in the set.
+- **Unclassified_Video**: A video with no valid Video_Audio_Class. Every video in current content is one.
+- **Foreground_Arbiter**: The Player unit that grants at most one Foreground_Source the right to play at a time.
+- **Music_Layer**: Background music chosen from a scene's `music` intent. Under `music="host"` the Host owns it.
+- **Scene_Effect**: An authored entry of a scene's `sound_effects` list: a track, an energy value and a loopable flag.
+- **Interaction_Tone**: A generated Web Audio tone for a tap, a correct choice or a wrong choice.
+- **Duck_Target**: The effective gain of the Music_Layer, as a fraction of its gain before ducking, while a Foreground_Source plays.
+- **Master_Mute**: The Element's `muted` property.
+- **Scene_Boundary**: The moment the Player enters a different node, reported to the Host by `mp-node-enter`.
+- **Foreground_State**: One of `started`, `paused`, `resumed`, `ended`, `stopped`, `failed`, as in read-to-me-pilot `Narration_State`.
+## Requirements
+### Requirement 1: Audio layers and ownership (Recommendation)
+**User Story:** As a Host developer, I want each audio layer to have exactly one owner, so that two music systems or two voices never play at once.
+#### Acceptance Criteria
+1. THE Player SHALL own the Foreground_Sources of the current scene and no other audio layer.
+2. WHERE `music="host"` is set, THE Player SHALL create no audio source for the Music_Layer.
+3. IF `music="self"` is set and no self-music contract has been approved and built, THEN THE Element SHALL create no audio source for the Music_Layer.
+4. THE Player SHALL generate each Interaction_Tone with Web Audio and SHALL not take any Interaction_Tone from a Scene_Effect or an audio file.
+5. WHERE the Element is embedded, THE Player SHALL not request, preload or play any Scene_Effect.
+6. THE Player SHALL make no network request for audio or video other than for URLs the Host or LocalEngine supplied in a Step.
+### Requirement 2: Video audio classification and the unclassified default (Recommendation; the YAML field is a PROPOSAL)
+**User Story:** As a Story_Team author, I want to say what a video's sound contains, so that the Player neither speaks over it nor mutes speech the child needs.
+#### Acceptance Criteria
+1. THE Player SHALL treat a video with no valid Video_Audio_Class as an Unclassified_Video.
+2. WHILE an Unclassified_Video plays with sound, THE Player SHALL treat its Video_Sound as possible speech and SHALL start no other Foreground_Source.
+3. WHILE a video classified `baked` with `speech` in its set plays with sound, THE Player SHALL start no other Foreground_Source.
+4. WHERE a video is classified `silent`, THE Player SHALL permit separate narration under requirement 4.
+5. THE Player SHALL treat a malformed Video_Audio_Class as absent and SHALL not stop the scene.
+6. THE Compiler SHALL read a Video_Audio_Class only from a field present in the synced `schema/story-schema-2.1.json` and SHALL add no YAML field of its own.
+7. WHERE a Host adapter supplies a Video_Audio_Class on a Step, THE Player SHALL apply the same rules as acceptance criteria 1 to 5.
+### Requirement 3: Foreground priority and no duplicate speech (Recommendation)
+**User Story:** As a child, I want one voice at a time, so that I can understand what is said.
+#### Acceptance Criteria
+1. THE Foreground_Arbiter SHALL rank Foreground_Sources from highest to lowest: Video_Sound, a recorded line clip or task clip, a Scene_Clip, permitted browser speech.
+2. WHEN a Foreground_Source starts, THE Foreground_Arbiter SHALL stop every lower-ranked source and SHALL not resume it automatically.
+3. WHILE a Foreground_Source plays, THE Foreground_Arbiter SHALL refuse to start a lower-ranked source.
+4. THE Player SHALL voice one displayed line with at most one Foreground_Source.
+5. IF the recorded clip for a line fails, THEN THE Player SHALL start browser speech for that line only WHERE browser speech is permitted and the Foreground_Arbiter grants it.
+6. WHILE an Unclassified_Video, or a video classified `baked` with `speech` in its set, is shown, THE Player SHALL start no separate line narration and no browser speech for that scene; a video classified `silent` follows requirement 4.
+7. WHEN the Host calls `pauseForegroundAudio()`, THE Player SHALL pause every Foreground_Source and SHALL not resume any automatically.
+8. THE Player SHALL leave the decision whether browser speech is offered in an embedded Host to read-to-me-pilot requirement 7.6 and SHALL make none here.
+### Requirement 4: Silent video with separate narration (Recommendation)
+**User Story:** As a Story_Team author, I want a silent video to play while the scene is read aloud, so that the picture and the voice belong together.
+#### Acceptance Criteria
+1. WHERE a video is classified `silent` and the scene has a Scene_Clip or recorded line clips, THE Player SHALL play the video muted and the narration after one user gesture.
+2. WHEN narration is paused or resumed, THE Player SHALL pause or resume the muted video with it.
+3. WHEN a Scene_Clip is replayed, THE Player SHALL restart the muted video from its start.
+4. THE Player SHALL not claim frame-accurate synchronisation between a video and narration.
+5. WHEN the video reaches its end, THE Player SHALL leave narration playing, and WHEN narration reaches its end, THE Player SHALL leave the video as it is.
+6. IF the video fails and narration is available, THEN THE Player SHALL keep narration playing and SHALL show the text.
+7. WHERE a video is an Unclassified_Video, THE Player SHALL not play separate narration over it.
+8. WHERE scene lines may narrate after an Unclassified_Video ends is an open decision (Player and Story_Team), THE Player SHALL keep the current behaviour of no line narration in a scene that has a video.
+### Requirement 5: Host coordination, ducking and events (Recommendation; new names are a PROPOSAL)
+**User Story:** As a Host developer, I want clear signals when the Player speaks, so that my music ducks and my own voice waits.
+#### Acceptance Criteria
+1. WHEN narration changes state, THE Element SHALL dispatch the `mp-narration` event defined in read-to-me-pilot requirement 8.6 and SHALL not change that contract.
+2. WHEN Video_Sound or an Element-owned Scene_Effect changes state, THE Element SHALL dispatch a bubbling, composed `mp-foreground-audio` event whose detail is `{ sessionId, nodeId, source, state }`, with `source` as `video` or `effect` and `state` as a Foreground_State.
+3. THE Element SHALL carry no text, URL, timing value, language or Video_Audio_Class in an `mp-foreground-audio` detail.
+4. THE Element SHALL provide a `pauseForegroundAudio()` method that pauses narration, Video_Sound and any Element-owned Scene_Effect, and SHALL leave `pauseNarration()` pausing narration only.
+5. WHERE `music="host"` is set, THE Host SHALL keep the Music_Layer at or below a Duck_Target of 0.2 from 300 ms after a Foreground_Source reports `started` or `resumed` until that source reports `paused`, `ended`, `stopped` or `failed` and no other Foreground_Source is active.
+6. WHERE `music="host"` is set, THE Host SHALL restore the Music_Layer to at least 0.9 of its pre-duck gain within 1000 ms after the last active Foreground_Source ends.
+7. WHERE `music="host"` is set, THE Host SHALL track narration and video as separate active sources and SHALL restore music only when neither is active.
+8. WHEN the Host starts its own speech surface, THE Host SHALL call `pauseForegroundAudio()` before its speech begins.
+9. WHERE the Duck_Target, the 300 ms and the 1000 ms values are open decisions (Host and Story_Team), THE project SHALL treat 0.2, 300 ms and 1000 ms as recommendations to be confirmed by audible review of approved assets.
+### Requirement 6: Scene effects, one-shots and loops (Open decision)
+**User Story:** As a Story_Team author, I want to know exactly when an effect stops, so that an alarm does not carry into a quiet scene.
+#### Acceptance Criteria
+1. WHEN a Scene_Boundary occurs, THE Player SHALL stop every audio source it owns.
+2. WHERE a Scene_Effect is one-shot, THE Host SHALL stop it, with a fade of at most 1.5 s, at the next Scene_Boundary.
+3. WHERE a Scene_Effect is looping, THE Host SHALL stop it on exit, on unmount, on session end and on Master_Mute.
+4. WHERE the loop rule at a Scene_Boundary is an open decision (Story_Team and Host), THE Host SHALL follow the decision recorded in the Story contract, and until then SHALL follow the existing Mystira App behaviour.
+5. WHILE a Foreground_Source plays, THE Host SHALL keep any Scene_Effect at or below 0.5 of its normal gain, as a recommendation to be confirmed by audible review.
+6. WHERE a recorded clip is authored as a line to stand for an alarm, THE Player SHALL play it as any other line clip.
+7. WHERE the means to mark a line as a sound cue that must never be read by browser speech is an open decision (Story_Team and Player), THE Player SHALL make no judgement from the line text.
+### Requirement 7: Pause, resume, replay, scene change, language change, exit, mute and volume (Recommendation)
+**User Story:** As a child or helping adult, I want audio to stop and start when I expect it to, so that I am never surprised by sound.
+#### Acceptance Criteria
+1. WHEN Pause is activated, THE Player SHALL keep the position of the active Foreground_Source and SHALL not start another.
+2. WHEN Resume is activated, THE Player SHALL continue the same media element from the kept position.
+3. WHEN Replay is activated, THE Player SHALL stop the active Foreground_Source and play the same line from its start with one media element.
+4. WHEN a Scene_Boundary occurs, THE Player SHALL stop all Foreground_Sources, release their media elements and start nothing from the old scene.
+5. WHEN the UI language or the second language changes, THE Player SHALL stop narration, SHALL not restart it automatically and SHALL not restart or change the audio of a playing video.
+6. WHEN the Element is removed or the standalone app exits a session, THE Player SHALL stop all audio, speech and video, release their sources and abort their requests.
+7. WHEN Master_Mute is turned on, THE Player SHALL stop narration and speech, pause the video and report `stopped` or `paused` to the Host.
+8. WHILE Master_Mute is on, THE Player SHALL start no Foreground_Source and no Interaction_Tone.
+9. WHEN Master_Mute is turned off, THE Player SHALL start no audio automatically.
+10. WHERE a Player volume control is an open decision (Host), THE Element SHALL expose no volume property and the Host SHALL set volume on its own layers.
+### Requirement 8: Autoplay, failed assets and retry (Recommendation)
+**User Story:** As a child, I want the story to stay readable when sound will not play, so that I am never stuck.
+#### Acceptance Criteria
+1. WHEN a scene begins and no user gesture has occurred, THE Player SHALL start no Foreground_Source for any age group.
+2. IF the browser blocks a start with `NotAllowedError`, THEN THE Player SHALL not report `failed`, SHALL keep the text and Next or choice visible, and SHALL show a Play control that starts the source when activated.
+3. IF a video fails to load or play, THEN THE Player SHALL show a readable notice and the scene text and SHALL keep the interaction and the skip action usable.
+4. IF a clip or video fails, THEN THE Player SHALL offer a Retry control that requests the same URL once per activation and SHALL make no automatic retry.
+5. IF a Foreground_Source fails, THEN THE Player SHALL report `failed` for that source and SHALL not start a source of higher rank in its place.
+6. THE Player SHALL show every spoken or sounded line as text so that audio is never the only source of information.
+7. WHERE the user-activated Retry control in criterion 4 is an open decision (Player), because read-to-me-pilot requirement 8.3 states no retry attempt, THE Player SHALL make no automatic retry in either case.
+### Requirement 9: Mobile loading and cleanup (Recommendation; size limits are an open decision)
+**User Story:** As a family on a phone, I want the story to load without waiting on large files, so that sound and picture start when I tap.
+#### Acceptance Criteria
+1. THE Player SHALL hold at most one narration clip loading at a time.
+2. WHEN the Player stops a clip, THE Player SHALL release its source so that the download stops.
+3. WHEN a video element is removed, THE Player SHALL release its source so that the download stops.
+4. WHILE a video has not been requested to play, THE Player SHALL request no more than its metadata and poster.
+5. WHERE a per-file size limit for scene video is an open decision (Story_Team and Guardian_Admin), THE project SHALL record the limit in the Story contract and the Player SHALL enforce none.
+6. THE Player SHALL create at most one Web Audio context for Interaction_Tones and SHALL resume it only from a user gesture.
+7. THE element bundle SHALL stay under 140 kB gzipped, excluding media, after this work.
+### Requirement 10: Bilingual video (Recommendation)
+**User Story:** As a learner who picks Afrikaans, I want to know that the opening video is spoken in English, so that I am not told the sound changed when it did not.
+#### Acceptance Criteria
+1. THE Player SHALL not imply that changing the UI language or the second language changes audio baked into a video.
+2. WHERE the language of a video's speech differs from the language of the displayed text, THE Player SHALL show a readable note naming the speech language, in the active UI language.
+3. WHILE a video with speech in another language than the displayed text plays, THE Player SHALL start no separate narration in the displayed language.
+4. WHILE a scene has a video, THE Player SHALL keep the Second language selector and Compare hidden, as the bilingual-learning spec requires.
+5. WHERE the Player has no field naming the content language, THE Player SHALL use the Host-supplied `locale` only for chrome and SHALL not infer the speech language of a video.
+6. WHERE a locale-specific video is supplied, THE Engine or Host SHALL choose the URL and THE Player SHALL play the URL it is given.
+7. WHERE how the Player learns the content language is an open decision (Player and Host), THE Player SHALL show the note only when a Step supplies both languages.
+### Requirement 11: Boundaries and relationship to other specs (Recommendation)
+**User Story:** As a maintainer of a public renderer, I want this spec to keep to Player rules, so that no product or personal data enters the repository.
+#### Acceptance Criteria
+1. THE Player SHALL hold no personalisation, scoring, story-generation or approval rule for audio.
+2. THE Player SHALL use only `profileId`, `playerId` and `sessionId` for identifiers and SHALL introduce no `childId`.
+3. THE Player SHALL send no text, URL, timing value, profile or answer value in any audio event.
+4. THE Player SHALL leave `schema/story-schema-2.1.json` unchanged until the Story_Team has changed the Mystira Story schema and the user asks for the mirror to be synced.
+5. THE Player SHALL not copy workspace product rules and SHALL link to them.
+6. THE project SHALL apply the acceptance levels of read-to-me-pilot requirement 9 to this spec.
+### Requirement 12: Acceptance cases (Recommendation)
+**User Story:** As a release owner, I want named, testable cases, so that "audio works" has a measurable meaning.
+#### Acceptance Criteria
+1. FOR ALL generated sequences of start, pause, resume, stop and failure requests across Foreground_Sources, THE Foreground_Arbiter SHALL have at most one source playing at any time.
+2. WHEN a scene is built from any combination of video class, line clips and Scene_Clip, THE Player SHALL plan at most one voice for each displayed line.
+3. WHILE a Foreground_Source plays under `music="host"` in the reference Host fixture, THE fixture's music gain SHALL be at or below the Duck_Target from 300 ms after `started`, and the audible intelligibility of the approved assets SHALL be confirmed by a person.
+4. WHEN a clip plays, THE Player SHALL show its text in the language of the clip and SHALL show a highlight only for timing that passes read-to-me-pilot requirement 2.
+5. WHEN Pause, Resume and Replay are activated in turn, THE Player SHALL use one media element per line and SHALL leave the position as requirement 7 states.
+6. WHEN the browser blocks a start, THE Player SHALL meet requirement 8.2.
+7. WHEN a clip or video fails, THE Player SHALL meet requirements 8.3 to 8.5.
+8. WHILE Master_Mute is on, THE Player SHALL meet requirement 7.8, and WHEN a Scene_Boundary occurs, THE Player SHALL have no source from the old scene playing within 100 ms, a tolerance proposed as a recommendation.
