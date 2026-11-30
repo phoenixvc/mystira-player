@@ -21,8 +21,8 @@ export type NarrationSnapshot = Readonly<{
 export type NarrationLine = SpeechClip & {
   key: string;
   audioUrl?: string;
-  /** The line's clip or speech reached its natural end. */
-  onEnded?: () => void;
+  /** The line's clip or speech reached its natural end. `source` says which, so only a recorded clip can drive auto-advance. */
+  onEnded?: (source: 'recorded' | 'speech') => void;
 };
 
 export type NarrationPlayerOptions = {
@@ -32,7 +32,12 @@ export type NarrationPlayerOptions = {
   onNarrationState?: (state: NarrationState) => void;
   recorded?: Voice<RecordedClip>;
   speech?: Voice<SpeechClip>;
+  /** Where `visibilitychange` is heard. Defaults to the global `document`; tests pass a stand-in. */
+  document?: VisibilitySource;
 };
+
+/** The part of `Document` that the visibility pause uses. */
+export type VisibilitySource = Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>;
 
 function snapshotOf(state: NarrationMachineState, elapsedMs: number | undefined, durationMs: number | undefined): NarrationSnapshot {
   const seekable = clipHeld(state);
@@ -63,6 +68,9 @@ export class NarrationPlayer {
   /** Increases with every play request, pause, stop and element replacement; a rejection from an older request is the Player's own doing and is ignored. */
   private attempt = 0;
   private fallbackStarted = false;
+  /** Pauses requested through `recorded.pause()` whose `pause` event has not arrived yet. Those events are the Player's own. */
+  private ownPauses = 0;
+  private visibilityOn: VisibilitySource | undefined;
   private elapsedMs: number | undefined;
   private durationMs: number | undefined;
   private stopFrames: (() => void) | undefined;
@@ -72,8 +80,10 @@ export class NarrationPlayer {
   private readonly speech: Voice<SpeechClip>;
   private readonly speechFallback: boolean;
   private readonly onNarrationState: ((state: NarrationState) => void) | undefined;
+  private readonly document: VisibilitySource | undefined;
 
   constructor(options: NarrationPlayerOptions = {}) {
+    this.document = options.document ?? (typeof document === 'undefined' ? undefined : document);
     this.recorded = options.recorded ?? new RecordedVoice();
     this.speech = options.speech ?? new SpeechVoice();
     this.speechFallback = options.speechFallback ?? true;
@@ -97,11 +107,12 @@ export class NarrationPlayer {
     this.recorded.load({ url: line.audioUrl }, {
       onPlaying: () => { if (live()) this.startClock(); },
       onTime: () => { if (live()) this.tick(); },
-      onPause: () => { if (!live()) return; this.stopClock(); this.dispatch({ type: 'mediaPaused' }); this.publish(); },
-      onEnded: () => { if (!live()) return; this.stopClock(); this.dispatch({ type: 'ended' }); this.publish(); line.onEnded?.(); },
+      onPause: (ended) => { if (live()) this.onMediaPause(ended); },
+      onEnded: () => { if (!live()) return; this.stopClock(); this.dispatch({ type: 'ended' }); this.publish(); line.onEnded?.('recorded'); },
       onError: () => { if (live()) this.dispatch({ type: 'error' }); },
     });
     this.dispatch({ type: 'play', key: line.key });
+    this.listenForHidden();
     this.startPlayback(token);
   };
 
@@ -110,8 +121,15 @@ export class NarrationPlayer {
     if (this.dispatch({ type: 'pause' })) {
       // Pausing aborts a play() still pending: that rejection is this request, not a failure.
       this.attempt += 1;
+      // An element that is already paused fires no event, so only a pause that will fire one is counted.
+      if (!this.recorded.paused) this.ownPauses += 1;
       this.recorded.pause();
     }
+  };
+
+  /** The Play control on a blocked clip. Tries the held clip again; nothing else retries playback. */
+  retry = (): void => {
+    if (this.dispatch({ type: 'retry' })) this.startPlayback(this.token);
   };
 
   /** Continues the same clip from the kept position. Never loads a new one. */
@@ -143,12 +161,43 @@ export class NarrationPlayer {
     this.token += 1;
     this.speechToken += 1;
     this.attempt += 1;
+    this.ownPauses = 0;
+    this.ignoreHidden();
     this.recorded.stop();
     this.line = undefined;
     this.stopClock();
     this.durationMs = undefined;
     return this.token;
   }
+
+  /** The element fired `pause`. Only one the Player did not ask for, before the natural end, is an interruption. */
+  private onMediaPause(ended: boolean): void {
+    this.stopClock();
+    if (this.ownPauses > 0) this.ownPauses -= 1;
+    else if (!ended && this.state.status === 'playing') {
+      // The browser rejects a pending play() with AbortError after a pause; that rejection belongs to this pause.
+      this.attempt += 1;
+      this.dispatch({ type: 'mediaPaused' });
+    }
+    this.publish();
+  }
+
+  /** One listener per player while a line is held. `release` removes it, so `stop` and unmount leave none behind. */
+  private listenForHidden(): void {
+    if (this.visibilityOn || !this.document) return;
+    this.visibilityOn = this.document;
+    this.document.addEventListener('visibilitychange', this.onVisibility);
+  }
+
+  private ignoreHidden(): void {
+    this.visibilityOn?.removeEventListener('visibilitychange', this.onVisibility);
+    this.visibilityOn = undefined;
+  }
+
+  /** Hidden pauses a playing clip like Pause does. Becoming visible again does nothing: the child resumes. */
+  private onVisibility = (): void => {
+    if (this.visibilityOn?.visibilityState === 'hidden') this.pause();
+  };
 
   private startPlayback(token: number): void {
     this.attempt += 1;
@@ -166,7 +215,7 @@ export class NarrationPlayer {
     const speechToken = this.speechToken;
     const live = () => speechToken === this.speechToken;
     this.speech.load(line, {
-      onEnded: () => { if (!live()) return; this.dispatch({ type: 'speechEnded' }); line.onEnded?.(); },
+      onEnded: () => { if (!live()) return; this.dispatch({ type: 'speechEnded' }); line.onEnded?.('speech'); },
       onError: () => { if (live()) this.dispatch({ type: 'speechFailed' }); },
     });
     this.dispatch({ type: 'speechStarted', key: line.key });
@@ -183,9 +232,8 @@ export class NarrationPlayer {
     const hostState = hostNarrationState(previous, event, next);
     if (hostState) this.onNarrationState?.(hostState);
     this.publish();
-    // Fallback: a clip that cannot play, or that the browser blocked, is spoken instead, once per line.
-    const unplayable = next.status === 'blocked' || (next.status === 'failed' && next.source === 'recorded');
-    if (unplayable && this.speechFallback && !this.fallbackStarted) this.speak();
+    // Fallback: a clip that failed is spoken instead, once per line. A blocked clip is not: it offers Play (requirement 8.4).
+    if (next.status === 'failed' && next.source === 'recorded' && this.speechFallback && !this.fallbackStarted) this.speak();
     return true;
   }
 

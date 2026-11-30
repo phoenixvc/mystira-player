@@ -11,7 +11,7 @@ export class RecordedVoice implements Voice<RecordedClip> {
     const element = new Audio(clip.url);
     element.onplay = () => events.onPlaying?.();
     element.ontimeupdate = () => events.onTime?.();
-    element.onpause = () => events.onPause?.();
+    element.onpause = () => events.onPause?.(Boolean(element.ended));
     element.onended = () => events.onEnded?.();
     element.onerror = () => events.onError?.();
     this.element = element;

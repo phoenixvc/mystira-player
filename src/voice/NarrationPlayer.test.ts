@@ -128,16 +128,13 @@ describe('speech fallback', () => {
     constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))); }
   });
 
-  it('speaks a blocked clip once', async () => {
+  it('does not speak a blocked clip: it offers Play instead (requirement 8.4)', async () => {
     blockedAudio();
     const speech = new FakeSpeech();
     const player = new NarrationPlayer({ speech });
     player.playLine(line('a'));
     await flush();
-    expect(speech.loads).toHaveLength(1);
-    expect(speech.play).toHaveBeenCalledTimes(1);
-    speech.loads[0]!.events.onEnded?.();
-    expect(speech.loads).toHaveLength(1);
+    expect(speech.loads).toHaveLength(0);
     expect(player.getSnapshot().status).toBe('blocked');
   });
 
@@ -271,22 +268,18 @@ describe('review fixes', () => {
     await flush();
     expect(player.getSnapshot().status).toBe('failed');
   });
-  it('stops speech and ignores its end when a word seeks the held clip', async () => {
+  it('plays the held clip when a word seeks a blocked clip, with no speech', async () => {
     vi.stubGlobal('Audio', class extends FakeAudio {
       constructor(src: string) { super(src); this.play = vi.fn(() => Promise.reject(new DOMException('no', 'NotAllowedError'))); }
     });
     const speech = new FakeSpeech();
-    const onEnded = vi.fn();
     const player = new NarrationPlayer({ speech });
-    player.playLine(line('a', { onEnded }));
+    player.playLine(line('a'));
     await flush();
-    expect(player.getSnapshot().status).toBe('speaking');
+    expect(player.getSnapshot().status).toBe('blocked');
     current().play = vi.fn(() => { current().paused = false; return Promise.resolve(); });
     player.seek(500);
-    expect(speech.stop).toHaveBeenCalledTimes(1);
     expect(player.getSnapshot().status).toBe('playing');
-    speech.loads[0]!.events.onEnded?.();
-    expect(onEnded).not.toHaveBeenCalled();
-    expect(player.getSnapshot().status).toBe('playing');
+    expect(speech.loads).toHaveLength(0);
   });
 });

@@ -19,7 +19,7 @@ function doesNotApply(state: NarrationMachineState, event: NarrationEvent): bool
   switch (event.type) {
     case 'pause': return state.status !== 'playing';
     case 'resume': return state.status !== 'paused';
-    case 'mediaPaused': return true;
+    case 'mediaPaused': return state.status !== 'playing';
     case 'ended': return state.status !== 'playing' && state.status !== 'paused';
     case 'stop': return state.status === 'idle';
     case 'speechEnded':
