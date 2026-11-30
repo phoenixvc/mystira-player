@@ -5,7 +5,7 @@ The design keeps three kinds of statement apart, and each has its own section be
 - **Verified current behaviour**: what the files named here do today, with a path and line or section, read at the SHAs below.
 - **Recommendations**: what this spec proposes. None of it is current fact.
 - **Open decisions**: questions with a named owner (Player, Host, Story team, Guardian/Admin). The requirements use WHERE clauses until each is decided.
-Sources read (all by direct reading unless marked): Player `dev` 356d6b295fc53f5db1a0dca85b707b11eadead11; Player PR #47 head 82721a5bfcaa471f918fa78eec078e7e36e97681 (open, not merged); `mystira-workspace` `origin/dev` b8dae836852aeb55ba2f4cad7944cd3f8eb43a79 (read with `git show` and `git grep`, nothing checked out). Not read in full, and so not relied on beyond the lines cited: `docs/prd.md` (searched for audio terms; the only relevant line is PR-10 at line 101), the workspace App API controllers and Cosmos persistence between the request DTO and `ScenarioContentResponse`, and `ScenarioApiClient.cs` beyond lines 228 to 250. The revision that added V34 to V39 also read `SceneAudioOrchestrator.cs` lines 55 to 300, the two ADRs' status and decision sections, `MediaReferencesParser.cs`, `SceneSoundEffectParser.cs`, and the mapper, contract and model lines cited there.
+Sources read (all by direct reading unless marked): Player `dev` 356d6b295fc53f5db1a0dca85b707b11eadead11; Player PR #47 head 82721a5bfcaa471f918fa78eec078e7e36e97681 (merged into `dev` as 8f796ff, identical tree); `mystira-workspace` `origin/dev` b8dae836852aeb55ba2f4cad7944cd3f8eb43a79 (read with `git show` and `git grep`, nothing checked out). Not read in full, and so not relied on beyond the lines cited: `docs/prd.md` (searched for audio terms; the only relevant line is PR-10 at line 101), the workspace App API controllers and Cosmos persistence between the request DTO and `ScenarioContentResponse`, and `ScenarioApiClient.cs` beyond lines 228 to 250. The revision that added V34 to V39 also read `SceneAudioOrchestrator.cs` lines 55 to 300, the two ADRs' status and decision sections, `MediaReferencesParser.cs`, `SceneSoundEffectParser.cs`, and the mapper, contract and model lines cited there.
 ## Verified current behaviour
 ### Player `dev` at 356d6b2
 | # | Fact | Source |
@@ -24,7 +24,7 @@ Sources read (all by direct reading unless marked): Player `dev` 356d6b295fc53f5
 | V12 | The host contract supports host-owned music only. Self-owned music is listed as later work. Video has no readalong layer. | `docs/element-host.md` (last paragraph of the opening section, and the events section); `docs/tech-spec.md` lines 449, 462, 477, 481 |
 | V13 | The tech spec says "a video error shows a notice plus the interaction" and that auto-advance may follow "playable dialogue audio" including speech. The code has no video notice (V4) and the pilot spec narrows auto-advance to recorded clips. | `docs/tech-spec.md` lines 418 and 421; `.kiro/specs/read-to-me-pilot/requirements.md` requirement 7.5 |
 | V14 | Content steering allows only fields in the schema, and the mirror is protected. The content format documents `music_palette` as "host only" and `music.profile` as a hint to the host. | `.kiro/steering/content.md` and `workflow.md` (rules supplied with this task); `docs/content-format.md` lines 54 and 58 |
-### Player PR #47 at 82721a5 (open, not merged)
+### Player PR #47 at 82721a5 (merged into `dev` as 8f796ff)
 | # | Fact | Source |
 |---|---|---|
 | V15 | `NarrationPlayer` plays one line at a time: a recorded clip, or browser speech when the clip cannot play or is blocked (`speechFallback`, default `true`). `RecordedVoice.stop()` pauses the element, clears its handlers, removes `src` and calls `load()`. `SpeechVoice.stop()` cancels the whole browser speech queue. | `src/voice/NarrationPlayer.ts`, `RecordedVoice.ts`, `SpeechVoice.ts` |
@@ -131,7 +131,7 @@ flowchart LR
   P --> PL[planSceneAudio<br/>pure]
   PL --> FA[ForegroundArbiter]
   FA --> V[Video sound]
-  FA --> N[NarrationPlayer<br/>PR #47, not merged]
+  FA --> N[NarrationPlayer<br/>src/voice, PR #47]
   P --> T[Interaction tones<br/>Web Audio]
   N -->|mp-narration| E[Element]
   V -->|mp-foreground-audio| E

@@ -5,7 +5,7 @@ It extends the narration rules of `.kiro/specs/read-to-me-pilot` (its requiremen
 Product rules stay in `mystira-workspace` and are referenced, not copied: authoring and approval, voice rights, age eligibility, and adaptive audio generation (workspace ADR 0041, `docs/architecture/adr/0041-adaptive-audio-track-generation.md`). The Player consumes approved audio and renders it. It holds no personalisation, scoring or generation logic and uses no Mystira internal axis codes.
 ### Sources and status labels
 - Player `dev` at 356d6b295fc53f5db1a0dca85b707b11eadead11 (this worktree).
-- Player PR #47 at 82721a5bfcaa471f918fa78eec078e7e36e97681 (branch `feat/read-to-me-narration-controller`): open, not merged. It adds `src/voice/` and `src/player/useNarration.ts`. Nothing here describes it as merged.
+- Player PR #47 at 82721a5bfcaa471f918fa78eec078e7e36e97681 (branch `feat/read-to-me-narration-controller`): merged into `dev` as 8f796ff87293038d7d20944ffa71d97296da7cb5 on 2026-11-30, with a tree identical to 82721a5. It adds `src/voice/` and `src/player/useNarration.ts`. The facts cited from 82721a5 therefore also hold for `dev` at 8f796ff.
 - `mystira-workspace` `origin/dev` at b8dae836852aeb55ba2f4cad7944cd3f8eb43a79, read only.
 - Each requirement title carries a label. **Recommendation** means the draft proposes the behaviour. **Open decision** means a named owner must decide before implementation, and the criteria use WHERE clauses until then. **PROPOSAL** marks anything that needs a change to the Mystira Story schema. No label means "current fact"; none of the requirements below is one. Verified current behaviour is listed separately in `design.md`.
 ## Glossary
