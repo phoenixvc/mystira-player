@@ -138,6 +138,19 @@ describe("Mummy's Party draft", () => {
     expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'zoe_s1_02')!).layers?.find((layer) => layer.id === 'sofa')).toMatchObject({ left: 50.2, bottom: 21.7, width: 21.3, imageUrl: expect.stringMatching(/pieces\/sofa\.png$/) });
   });
 
+  it.each(['spot_table', 'spot_corner', 'spot_corner_after', 'spot_backdoor', 'spot_backdoor_after'])('keeps the ghost clear of the sweets, the cookies and the tap targets in %s', (sceneId) => {
+    // The ghost's whole character box (27% x 65%, 1% from the bottom, at its slot), which is larger than the figure.
+    const scene = story.scenes.find((item) => item.id === sceneId)!;
+    const glow = stageMummysParty(scene).layers?.find((layer) => layer.id === 'ghost-glow');
+    expect(glow, 'ghost on stage').toBeDefined();
+    const ghost = [glow!.left / 100, 1 - (glow!.bottom + glow!.height!) / 100, glow!.width / 100, glow!.height! / 100];
+    const overlaps = (a: number[], b: number[]) => a[0]! < b[0]! + b[2]! && b[0]! < a[0]! + a[2]! && a[1]! < b[1]! + b[3]! && b[1]! < a[1]! + a[3]!;
+    const table = story.scenes.find((item) => item.id === 'spot_table')!.objects!;
+    const keepVisible = [...table.filter((object) => object.id === 'sweets' || object.id === 'cookies'), ...(scene.objects ?? [])];
+    expect(keepVisible.length).toBeGreaterThan(1);
+    for (const object of keepVisible) expect(overlaps(ghost, object.geometry!.bounds!), `${sceneId}: ghost over ${object.id}`).toBe(false);
+  });
+
   it('completes the separate assessment with all three first answers correct', async () => {
     const engine = new LocalEngine(story, ['choices', 'hotspots', 'sequence', 'inspect']);
     let step = await engine.startSession({ activityId: 'fire_door', players: [{ type: 'Profile', profileId: 'demo_zoe' }], startNodeId: 'assessment' });
