@@ -120,6 +120,8 @@
 .immersive .choices button:hover:not(:disabled)::after,.immersive .choices button:focus-visible::after { transform:translateX(4px); }
 .immersive .choices button[aria-pressed="true"] { border-color:var(--mp-accent); background:color-mix(in srgb,var(--mp-surface) 65%,var(--mp-accent)); box-shadow:inset 0 0 0 1px var(--mp-accent),0 8px 24px #0008; }
 .immersive .actions { justify-content:center; }
+/* The language bar sits outside .sceneFrame, so it takes the scene column's width explicitly to line up with the dialogue card. */
+.immersive .languageBar { width:calc(min(100%,1376px,121.8vh) * .96); }
 @media (max-width:700px) {
   .immersive { padding:.5rem; gap:.55rem; }
   .immersive .header { grid-template-columns:minmax(0,1fr) auto; padding:.55rem .7rem; }
@@ -133,7 +135,8 @@
   .immersive .speaker { flex-direction:row; justify-content:flex-start; gap:.6rem; padding:0 0 .5rem; border-right:0; border-bottom:1px solid color-mix(in srgb,var(--mp-accent) 30%,transparent); text-align:left; }
   .immersive .speaker img { width:2.5rem; height:2.5rem; }
   .immersive .lineControls { grid-column:1; }
-  .immersive .task,.immersive .choices,.immersive .sequence,.immersive .inspect,.immersive .banner,.immersive .feedback,.immersive .actions,.immersive .notes,.immersive .languageBar { width:100%; }
+  .immersive .task,.immersive .choices,.immersive .sequence,.immersive .inspect,.immersive .banner,.immersive .feedback,.immersive .actions,.immersive .notes { width:100%; }
+  .immersive .languageBar { width:min(100%,121.8vh); }
 }
 @media (max-height:600px) and (min-width:701px) {
   .immersive .task:not(.stagePrompt) { margin-top:.55rem; }
