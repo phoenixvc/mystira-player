@@ -1,5 +1,7 @@
 import type { Region } from '../schema/node-base';
 
+const EDGE_TOLERANCE_PX = 0.01;
+
 /** A tap target placed on the stage, as fractions of the stage's width and height. */
 export type PlacedHotspot = { id: string; left: number; top: number; width: number; height: number };
 
@@ -27,8 +29,10 @@ export function layoutHotspots(spots: readonly { id: string; region: Region }[],
   for (let i = 0; i < boxes.length; i++) {
     for (let j = i + 1; j < boxes.length; j++) {
       const a = boxes[i]!, b = boxes[j]!;
-      // Touching edges are fine; any shared area is a collision.
-      if (a.left < b.left + b.width && b.left < a.left + a.width && a.top < b.top + b.height && b.top < a.top + a.height) return undefined;
+      // Touching edges are fine; any shared area is a collision. The tolerance absorbs floating-point error where
+      // authored boxes meet exactly (0.3 + 0.265 is 0.5650000000000001).
+      if (a.left < b.left + b.width - EDGE_TOLERANCE_PX && b.left < a.left + a.width - EDGE_TOLERANCE_PX
+        && a.top < b.top + b.height - EDGE_TOLERANCE_PX && b.top < a.top + a.height - EDGE_TOLERANCE_PX) return undefined;
     }
   }
   return boxes.map((box) => ({ id: box.id, left: box.left / W, top: box.top / H, width: box.width / W, height: box.height / H }));

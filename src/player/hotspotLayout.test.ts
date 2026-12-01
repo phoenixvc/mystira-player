@@ -46,6 +46,11 @@ describe('layoutHotspots', () => {
     expect(layoutHotspots([rect('a', 0, 0, 0.5, 0.5), rect('b', 0.5, 0, 0.5, 0.5)], { width: 200, height: 200 }, 48)).toHaveLength(2);
   });
 
+  it('treats authored boxes that meet exactly as touching, despite floating-point error', () => {
+    // 0.3 + 0.265 is 0.5650000000000001 in floating point.
+    expect(layoutHotspots([rect('coats', 0.83, 0.3, 0.09, 0.265), rect('brolly', 0.853, 0.565, 0.047, 0.085)], { width: 1315, height: 734 }, 48)).toHaveLength(2);
+  });
+
   it('gives up when grown targets would share any area', () => {
     expect(layoutHotspots([rect('a', 0.5, 0.5, 0.01, 0.01), rect('b', 0.52, 0.5, 0.01, 0.01)], { width: 1000, height: 500 }, 48)).toBeUndefined();
   });
