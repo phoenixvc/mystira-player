@@ -6,10 +6,12 @@ const mediaRoot = `${import.meta.env.BASE_URL}mummys-party/`;
 /** Piece placements, as percentages of the 1376x768 party-room background, measured against party-room-full.jpg. */
 export const piecePositions: Record<string, Pick<StageLayer, 'left' | 'bottom' | 'width' | 'height'>> = {
   'pumpkin-lantern': { left: 35.4, bottom: 28.3, width: 4.7 },
-  'candle-battery': { left: 36.6, bottom: 29.6, width: 1.9 },
+  // Standing on the tablecloth in front of the pumpkin.
+  'candle-battery': { left: 37.2, bottom: 26.2, width: 2.4 },
   'paper-bats': { left: 14.5, bottom: 56, width: 7.5 },
-  // Hazard state: the mummy has moved the sofa in front of the back door.
-  sofa: { left: 78.9, bottom: 11.6, width: 21.3 },
+  // Hazard state: the mummy has turned the sofa across the back door (pieces/sofa-turned.png, its near end at the door).
+  // Low enough that the painted umbrella stand still shows above its back.
+  sofa: { left: 82.3, bottom: 6, width: 17.7 },
   'plugs-six': { left: 10.8, bottom: 24, width: 7 },
   'plugs-two': { left: 12.1, bottom: 23.4, width: 5.47 },
   'smoke-alarm': { left: 65, bottom: 82, width: 5 },
@@ -51,12 +53,14 @@ export function stageMummysParty(scene: StagedScene): SceneStaging {
     .filter((name) => !(scene.id === 'max_s1_03' && name === 'sofa'))
     .map((name) => {
       const position = { ...piecePositions[name]! };
-      // Safe state: the sofa is back in front of the fireplace, where party-room-full.jpg shows it.
-      if (name === 'sofa' && /sofa (?:pushed away|clear of)/.test(pieces)) { position.left = 50.2; position.bottom = 21.7; }
+      let file = pathForPiece(name);
+      // Safe state: the sofa is back in front of the fireplace, facing the room, where party-room-full.jpg shows it.
+      if (name === 'sofa' && /sofa (?:pushed away|clear of)/.test(pieces)) { position.left = 50.2; position.bottom = 21.7; position.width = 21.3; }
+      else if (name === 'sofa') file = 'pieces/sofa-turned.png';
       // On the wall above the lamp, clear of the mummy case, the window lights and the string lights.
       if (name === 'paper-bats' && /paper-bats (?:moved (?:from the lamp )?to|on) the wall/.test(pieces)) { position.left = 14; position.bottom = 70; position.width = 9; }
       if (name === 'fire-poster' && /shown large, close up/.test(pieces)) { position.left = 37; position.bottom = 10; position.width = 26; }
-      return { id: name, imageUrl: `${mediaRoot}${pathForPiece(name)}`, alt: '', ...position, ...(name.startsWith('smoke-') ? { overlay: true } : {}) };
+      return { id: name, imageUrl: `${mediaRoot}${file}`, alt: '', ...position, ...(name.startsWith('smoke-') ? { overlay: true } : {}) };
     });
   for (const member of scene.cast ?? []) {
     if (member.character_id !== 'ghost') continue;

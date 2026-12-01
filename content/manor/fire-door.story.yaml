@@ -253,7 +253,7 @@ scenes:
   difficulty: null
   cast:
   - character_id: ghost
-    slot: left
+    slot: right
     pose: pointing
   media:
     image: assets/backgrounds/party-room.jpg
@@ -411,27 +411,27 @@ scenes:
       - 0.83
       - 0.3
       - 0.09
-      - 0.255
+      - 0.265
     reveal:
       text: Just creepy coats.
   - id: brolly
     label: The umbrella stand
     geometry:
       bounds:
-      - 0.855
-      - 0.56
-      - 0.05
-      - 0.075
+      - 0.853
+      - 0.565
+      - 0.047
+      - 0.085
     reveal:
       text: Just umbrellas for rainy days.
   - id: sofa
     label: The sofa
     geometry:
       bounds:
-      - 0.796
-      - 0.638
-      - 0.2
-      - 0.234
+      - 0.823
+      - 0.65
+      - 0.177
+      - 0.29
     reveal:
       text: The sofa is blocking the door!
   next_scene: null
