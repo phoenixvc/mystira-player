@@ -314,7 +314,7 @@ type Interaction =
 Rules:
 
 - `continue` and `back` are navigation, not interaction types, and do not count toward the cap.
-- **Hotspot** regions are invisible: finding them is the task. Each hit area is padded to the density minimum (48 px at `6-9`). A tap on no spot shows "Nothing here" and does not count as a wrong try. `reveal` is not allowed on check nodes.
+- **Hotspot** regions are invisible: finding them is the task. Each hit area is padded to the density minimum (48 px at `6-9`) around its authored centre, and moved only to stay inside the picture. When the padded areas cannot all fit without overlapping at the current picture size, or the screen is 700 px wide or less, the scene shows its targets as a visible "Choose an object" list instead; overlaps are never settled by stacking order or by shrinking a hit area. A tap on no spot shows "Nothing here" and does not count as a wrong try. `reveal` is not allowed on check nodes.
 - **Sequence** never auto-submits. The child places items, can Undo, and taps Done (or "That's my answer" on a check). The engine shuffles; the player never reorders.
 - **Inspect** content uses invented names, brands and domains only (`*.example`).
 - **Check nodes** never carry `local`, `task` or `reveal`; the schema rejects them.
