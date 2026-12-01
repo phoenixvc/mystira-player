@@ -297,7 +297,7 @@ scenes:
   difficulty: null
   cast:
   - character_id: ghost
-    slot: left
+    slot: right
     pose: pleased
   media:
     image: assets/backgrounds/party-room.jpg
@@ -533,7 +533,7 @@ scenes:
   difficulty: null
   cast:
   - character_id: ghost
-    slot: left
+    slot: center
     pose: pointing
   media:
     image: assets/backgrounds/party-room.jpg
@@ -572,7 +572,7 @@ scenes:
   difficulty: null
   cast:
   - character_id: ghost
-    slot: left
+    slot: right
     pose: pleased
   media:
     image: assets/backgrounds/party-room.jpg
