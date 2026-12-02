@@ -410,19 +410,19 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
    * a capability field without declaring it, is not rendered: the Player shows the unsupported state, submits nothing and
    * tells the Host, instead of letting the schema drop what it does not know.
    */
+  const showUnsupported = useCallback((sceneId: string | undefined) => {
+    stopMedia();
+    setStep(undefined);
+    setUnsupported({ sceneId });
+    onErrorRef.current?.('unsupported', false);
+  }, [stopMedia]);
   const acceptStep = useCallback((next: Step) => {
     const checked = checkStep(next);
-    if (!checked.ok) {
-      stopMedia();
-      setStep(undefined);
-      setUnsupported({ sceneId: checked.sceneId });
-      onErrorRef.current?.('unsupported', false);
-      return;
-    }
+    if (!checked.ok) { showUnsupported(checked.sceneId); return; }
     setUnsupported(undefined);
     setStep(checked.step);
     onStepRef.current?.(checked.step);
-  }, [stopMedia]);
+  }, [showUnsupported]);
 
   useEffect(() => {
     let active = true;
@@ -441,10 +441,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     pending.then((next) => {
       if (active) acceptStep(next);
     }).catch((cause: unknown) => {
+      if (active && cause instanceof EngineError && cause.kind === 'unsupported') { showUnsupported(undefined); return; }
       if (active) { setError(cause instanceof Error ? cause.message : 'Could not start the story.'); onErrorRef.current?.(cause instanceof EngineError ? cause.kind : 'server', cause instanceof EngineError && cause.kind === 'network'); }
     }).finally(() => { if (inFlight.current === controller) inFlight.current = undefined; if (active) { setBusy(false); busyRef.current = false; } });
     return () => { active = false; requestGeneration.current += 1; inFlight.current?.abort(); controller.abort(); stopMedia(); };
-  }, [engine, startRequest, resumeSessionId, stopMedia, beginRequest, acceptStep]);
+  }, [engine, startRequest, resumeSessionId, stopMedia, beginRequest, acceptStep, showUnsupported]);
 
   useEffect(() => {
     // The keyed stage has already mounted the incoming video; scene reset must not pause it.
@@ -496,11 +497,12 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       acceptStep(next);
     } catch (cause) {
       if (token !== requestGeneration.current) return;
-      if (cause instanceof EngineError && cause.kind === 'conflict' && cause.currentStep) {
+      if (cause instanceof EngineError && cause.kind === 'unsupported') showUnsupported(step.node.id);
+      else if (cause instanceof EngineError && cause.kind === 'conflict' && cause.currentStep) {
         acceptStep(cause.currentStep);
       } else { setError(cause instanceof Error ? cause.message : 'Could not change scenes.'); onErrorRef.current?.(cause instanceof EngineError ? cause.kind : 'server', cause instanceof EngineError && cause.kind === 'network'); }
     } finally { if (inFlight.current === controller) inFlight.current = undefined; if (token === requestGeneration.current) { busyRef.current = false; setBusy(false); } }
-  }, [engine, step, stopMedia, beginRequest, acceptStep]);
+  }, [engine, step, stopMedia, beginRequest, acceptStep, showUnsupported]);
 
   const playAgain = useCallback(async () => {
     if (busyRef.current || !startRequest) return;
@@ -557,7 +559,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
         onEnded: (source) => advanceLine(index, source),
       });
     };
-    if (from === 0 && step.node.task?.audioUrl) {
+    if (from === 0 && step.node.task?.audioUrl && !step.node.feedback) {
       const guide = new Audio(step.node.task.audioUrl);
       audio.current = guide;
       let guideSettled = false;
