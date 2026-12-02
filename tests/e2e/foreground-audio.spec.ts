@@ -1,3 +1,4 @@
+import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
 import { LocalEngine } from '../../src/engine/local/LocalEngine';
@@ -128,10 +129,13 @@ async function trackClips(page: Page) {
   await page.addInitScript(() => {
     const Original = window.Audio;
     const clips: HTMLAudioElement[] = [];
-    Object.assign(window, { clips });
+    // The URL each clip was made for: a stopped clip releases its src, so the element itself no longer says.
+    const urls: string[] = [];
+    Object.assign(window, { clips, urls });
     function Tracked(this: unknown, ...args: ConstructorParameters<typeof Audio>) {
       const clip = new Original(...args);
       clips.push(clip);
+      urls.push(args[0] ? new URL(args[0], location.href).pathname : '');
       return clip;
     }
     Tracked.prototype = Original.prototype;
@@ -141,7 +145,7 @@ async function trackClips(page: Page) {
 
 const player = (page: Page) => page.locator('mystira-player');
 /** Every clip the Player made: its file and whether it is playing. */
-const clips = (page: Page) => page.evaluate(() => (window as unknown as { clips: HTMLAudioElement[] }).clips.map((clip) => ({ src: new URL(clip.src || 'about:blank').pathname, playing: !clip.paused })));
+const clips = (page: Page) => page.evaluate(() => { const { clips, urls } = window as unknown as { clips: HTMLAudioElement[]; urls: string[] }; return clips.map((clip, index) => ({ src: urls[index] ?? '', playing: !clip.paused })); });
 const videoPlaying = (page: Page) => page.evaluate(() => {
   const video = document.querySelector('mystira-player')?.shadowRoot?.querySelector('video');
   return video ? !video.paused : undefined;
@@ -201,4 +205,44 @@ test('Foreground audio: one source at a time, video sound behind the gesture, la
   await expect(player(page).getByRole('heading', { name: 'The hall' })).toBeVisible();
   expect(await videoPlaying(page)).toBeUndefined();
   await expect.poll(async () => (await clips(page)).filter((clip) => clip.playing)).toEqual([{ src: LINE_URL, playing: true }]);
+});
+
+// Player audio spec, task 3.2 (browser): a video and a line clip that fail to load. Headless, not real-device acceptance.
+test('Failed media: the video notice and a silent line, with Skip and Next usable and no request repeated', async ({ page }) => {
+  const steps = await compiledSteps();
+  await trackClips(page);
+  const requests: string[] = [];
+  await page.route(`**${HOST_URL}`, (route) => route.fulfill({ contentType: 'text/html', body: hostPage(steps) }));
+  await page.route(`**${TASK_URL}`, (route) => route.fulfill({ contentType: 'audio/wav', body: silentWav(2) }));
+  for (const url of [VIDEO_URL, LINE_URL]) {
+    await page.route(`**${url}`, (route) => { requests.push(url); return route.fulfill({ status: 404, contentType: 'text/plain', body: 'missing' }); });
+  }
+  await page.goto(HOST_URL);
+  await page.waitForFunction(() => (window as unknown as { harnessReady?: boolean }).harnessReady === true);
+  await expect(player(page).getByRole('heading', { name: 'The film' })).toBeVisible();
+
+  // The video fails on its metadata request: a readable notice, the scene text, and Skip still there.
+  const notice = player(page).getByRole('status').filter({ hasText: 'The video could not play.' });
+  await expect(notice).toBeVisible();
+  await expect(player(page).locator('video')).toHaveCount(0);
+  await expect(player(page).getByText('The lantern flickers in the hall.', { exact: true })).toBeVisible();
+  const axe = await new AxeBuilder({ page }).include('mystira-player').analyze();
+  expect(axe.violations).toEqual([]);
+  const videoRequests = requests.filter((url) => url === VIDEO_URL).length;
+  await page.waitForTimeout(1000);
+  expect(requests.filter((url) => url === VIDEO_URL).length).toBe(videoRequests);
+
+  // Skip goes on. The next scene's clip fails: its line stays as text, with no Play and no second request.
+  await player(page).getByRole('button', { name: 'Skip video' }).click();
+  await expect(player(page).getByRole('heading', { name: 'The hall' })).toBeVisible();
+  await player(page).getByRole('heading', { name: 'The hall' }).click();
+  await expect.poll(() => requests.filter((url) => url === LINE_URL).length).toBeGreaterThan(0);
+  const lineRequests = requests.filter((url) => url === LINE_URL).length;
+  await page.waitForTimeout(1000);
+  expect(requests.filter((url) => url === LINE_URL).length).toBe(lineRequests);
+  await expect(player(page).getByText('The hall is quiet now.', { exact: true })).toBeVisible();
+  await expect(player(page).getByRole('button', { name: 'Play', exact: true })).toHaveCount(0);
+  // A clip that failed to load can keep paused false after play(), so audible means playing, not failed and with data.
+  const audible = await page.evaluate(() => (window as unknown as { clips: HTMLAudioElement[] }).clips.filter((clip) => !clip.paused && !clip.error && clip.readyState >= 2).length);
+  expect(audible).toBe(0);
 });

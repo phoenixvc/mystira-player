@@ -27,6 +27,8 @@ it('replays a paired static clip, reveals the authored phrase link, and stops au
     currentTime = 0;
     ontimeupdate?: () => void;
     pause = pause;
+    removeAttribute = vi.fn();
+    load = vi.fn();
     play = play;
   });
   const onExplore = vi.fn();
@@ -50,6 +52,8 @@ it('stops replay on language switch, mute and unmount', () => {
   const sounds: Array<{ src: string; pause: ReturnType<typeof vi.fn> }> = [];
   vi.stubGlobal('Audio', class {
     pause = vi.fn();
+    removeAttribute = vi.fn();
+    load = vi.fn();
     play = vi.fn().mockResolvedValue(undefined);
     constructor(public src: string) { sounds.push(this); }
   });
@@ -92,6 +96,8 @@ it('uses authored offsets when timing covers only a later word', () => {
     currentTime = 0;
     ontimeupdate?: () => void;
     pause = vi.fn();
+    removeAttribute = vi.fn();
+    load = vi.fn();
     play = vi.fn().mockResolvedValue(undefined);
   });
   const partial: LanguagePair = { ...pair, en: { text: 'First second third', audioUrl: '/clips/en.mp3', words: [
@@ -108,6 +114,8 @@ it('stops the old clip and resets comparison when the host replaces a valid pair
   const sounds: Array<{ src: string; pause: ReturnType<typeof vi.fn> }> = [];
   vi.stubGlobal('Audio', class {
     pause = vi.fn();
+    removeAttribute = vi.fn();
+    load = vi.fn();
     play = vi.fn().mockResolvedValue(undefined);
     constructor(public src: string) { sounds.push(this); }
   });
@@ -126,6 +134,8 @@ it('plays reviewed sound groups, blend and word in order and gates them by age a
     onended?: () => void;
     onerror?: () => void;
     pause = vi.fn();
+    removeAttribute = vi.fn();
+    load = vi.fn();
     play = vi.fn().mockResolvedValue(undefined);
     constructor(public src: string) { sounds.push(this); }
   });
