@@ -155,6 +155,31 @@ flowchart TD
 - "Unsupported" is a property of a Step, decided before rendering. Runtime asset failures are not unsupported content; they follow the fallbacks above and the Player audio spec, and the scene stays playable.
 - The Host is told through the existing `onError` path (`EngineError` kind `unsupported`) until Spec 6 settles a dedicated event (Open decision S4).
 
+## Feedback, assessment and score: review of workspace #5666 and #5667
+Reviewed 2026-12-02: Story draft #5666 at `adc8d7fe` (proposed `delivery_version: 1` authoring fields) and the Admin to Host draft #5667 at `ff2e2c4e` (feedback contract and synthetic Step fixture). The three Steps in `fire-door-admin-host-step.proposed.json` (`check-1:1`, `check-1:second-wrong-feedback`, `result:1`) each pass `createNodeValidator(['choices','hotspots','sequence','inspect'])` on `dev` at `2368f5d`. None of them contains `answerKey`, `branchTargets`, `scoreBuckets`, `correctId` or `delivery_directives`.
+
+How `dev` renders them today:
+| Step | Behaviour on `dev` | Change needed |
+|---|---|---|
+| `check` with `question`, `lines: []`, choices, `attempt: 1`, `scored: true` | Shows the question as the prompt, the choices, "That's my answer" and "Only the first try counts". Narrates nothing. A `question.audioUrl` would be ignored (no prompt replay for checks). | Play `question.audioUrl` (requirement 13.6). |
+| Second-wrong teaching as a `scene` with one line and `continue` | Shows the line in the speaker box under the speaker's name, narrates it after a gesture (clip, else speech), and Next submits `continue`. | None. Accepted as the shape. |
+| `result` with one line, `correctFirstTry: 2`, `total: 3` | Shows and narrates the line, and the panel "2 of 3 correct on the first try". Offers Play again in the standalone app; `continue` is not offered on a result. | None for the Step. The Host should not expect a `continue` answer from a result. |
+
+Field decisions (PROPOSAL Step additions, version-gated by Capability once S4 is settled):
+| Story #5666 field | Host decision (#5667) | Step field | Player |
+|---|---|---|---|
+| `task.speaker` | Resolve to a displayed speaker | `task.speakerId` | Voice and attribution of the task; prompt position unchanged |
+| `objects[].reveal.speaker`, reveal audio | Resolve speaker and clip | spot `reveal.speakerId`, `reveal.audioUrl` | Speak the reveal; today a reveal has no audio, so right-answer reveals are silent (desktop review, zoe_s2_04) |
+| `practice.hint`, `practice.on_wrong[]`, `practice.outcomes[id].on_wrong` (text or `lines`) | Host tracks tries and selects one item | `node.feedback: [{ speakerId, text, audioUrl? }]` on the same node, `version` bumped | Speaker box, in order, through the arbiter (13.3) |
+| `assessment.second_try_wrong` | Host returns the teaching Step | separate `scene` node, `lines`, `continue` | As today (13.5) |
+| missing short question | Story must add an approved field | `check.question` | Prompt and clip (13.6) |
+| `result_feedback.by_first_try_correct` | Host counts first-try correct and selects one bucket | `result.lines` (one line or sequence) | As today (13.7) |
+| `lines: []` versus absent `lines` | Explicit silence versus editorial review | `lines` always present | `[]` is silent (13.8) |
+| `sound_cues[]` | Host plays at scene entry | none | none (13.9) |
+| `delivery_version`, `metadata.delivery_directives` | Release provenance; reject leftovers | none | never seen |
+
+`LocalEngine` (the demo and fixture path) must give the same presentation from the same Story fields. That is Player work once #5666 is agreed, under Open decision S8: today `lines: []` and absent `lines` both become a Narrator line made from `description`, and a check question is taken from `description`.
+
 ## Alternatives considered
 | Question | Options | Choice and why |
 |---|---|---|
@@ -174,6 +199,10 @@ flowchart TD
 | S5 | Allowed media URL schemes and minimum URL lifetime. | App host and Admin media owners | `https:` or page-relative only; lifetime at least the Step |
 | S6 | How a takedown reaches a running session. | Admin and App owners | Next Engine response returns an error |
 | S7 | Whether `circle` regions are allowed in staged scenes (Stage Lab emits rectangles only). | Player owner | Allowed, as on `dev` |
+
+| S8 | How `LocalEngine` treats Story `lines`: explicit `[]` is silent; absent `lines` with `media.audio` keeps the Read to Me scene clip (its text is the recorded script); absent `lines` without `media.audio` gives no line. Whether Story rejects `lines: []` beside `media.audio`. | Story owner with Player owner | Current behaviour; no change |
+| S9 | Whether feedback with a speaker replaces the on-picture plate (#67) for picture taps, as Yolandi ruled for choice and order scenes. | Jurie with Yolandi | Plate for picture taps, speaker box for the rest |
+| S10 | Whether the standalone demo, which has no Host, should play scene-start effects such as the smoke alarm (Player audio O4). | Jurie | No effect in the standalone demo |
 
 ## Relationship to other specs
 - **Player audio** (`.kiro/specs/player-audio`): authoritative for every audio rule here. This spec only maps Stage Lab cue categories onto its sources.

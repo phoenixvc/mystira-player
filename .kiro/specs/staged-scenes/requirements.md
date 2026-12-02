@@ -135,3 +135,16 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 1. THE Player SHALL have component and Playwright tests, with axe, for: one Shot, several Shots, a failed Layer, a failed picture under Hotspots, unknown required Capability, a malformed Step, more than three characters, a Hotspot outside `[0, 1]`, and a rejected media URL.
 2. THE acceptance fixture SHALL be synthetic and invented, with no copied Player art in the Stage Lab or workspace sense and no real child data.
 3. THE project SHALL treat this spec, the Player tests and a headless check as evidence for the Player only. Published-to-Player playback SHALL need a signed-in Host session on a Release and a real-device observation.
+
+### Requirement 13: Feedback, assessment and score presentation (Recommendation; new Step fields are a PROPOSAL; reviews workspace drafts #5666 and #5667)
+**User Story:** As a child, I want to hear who is answering me and to learn the right answer before I move on, so that a wrong try still teaches me something.
+#### Acceptance Criteria
+1. THE Host SHALL keep every answer key, branch target, retry rule and score rule. In a Host-backed session, a Step SHALL carry no `interaction.local` block in any mode, and the Player SHALL submit every try to the Engine.
+2. WHERE a task, a check question, a hotspot reveal or a feedback item names a speaker (PROPOSAL `speakerId`), THE `speakerId` SHALL match an entry in `node.speakers`, and THE Player SHALL reject the Step under requirement 1.5 when it does not.
+3. WHEN the Host returns feedback for the try just submitted (PROPOSAL `node.feedback`: one or more `{ speakerId, text, audioUrl? }` lines in order), THE Player SHALL show it in the speaker box in place of the prompt and speak each line in order through the foreground arbiter: its clip when it has one, otherwise browser speech in that speaker's voice. It SHALL show the prompt again after the last line, and Replay SHALL replay the whole sequence.
+4. THE Player SHALL show and speak only the feedback the Host selected. It SHALL NOT pick a line from a list, count wrong tries to choose a line, or fall back to a generic line when the Host sent one.
+5. WHEN a second check try is wrong, THE Host SHALL return a separate `scene` node holding the approved teaching line in `lines` and a `continue` interaction, and SHALL NOT advance past it until the child presses Next. THE Player SHALL render it as any narrated scene. No check extension is added.
+6. THE check node SHALL carry the approved short question in `question` (with `audioUrl` when recorded). THE Player SHALL show it as the prompt and play its clip under the same gesture and foreground rules as a task clip. THE Player SHALL never show a scene description as a question.
+7. THE result node SHALL carry exactly one score-selected line or sequence in `lines`, and SHALL NOT carry the other variants or the bucket rule. `correctFirstTry` and `total` MAY stay as the child's own count.
+8. IN a Step, `lines` SHALL always be present. `lines: []` SHALL mean no dialogue box and no narration. THE Player SHALL NOT derive speech or a Narrator line from any other field.
+9. THE Step SHALL carry no scene-start sound cue. Scene effects, including a smoke alarm at scene start, SHALL be played by the Host (Player audio spec requirement 1.5).

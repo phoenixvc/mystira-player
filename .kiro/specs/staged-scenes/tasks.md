@@ -39,6 +39,19 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - **Property 4: Answers only on the last shot**
     - **Property 6: Tap targets sit only over their own picture**
     - **Validates: Requirements 4.2, 4.5, 4.6, 6.4, 8.6**
+- [ ] 3a. Feedback, assessment and score presentation
+  - [ ] 3a.1 Add `speakerId` to task, check question, hotspot reveal and feedback lines; add reveal `audioUrl`; add `node.feedback`
+    - Blocked until Story #5666 and Host #5667 agree the fields, and S4 names the Capability
+    - Speaker box, in-order speech through the arbiter, Replay of the whole sequence; no local selection of lines
+    - Play `question.audioUrl` for checks
+    - _Requirements: 13.2, 13.3, 13.4, 13.6_
+  - [ ] 3a.2 Give `LocalEngine` the same presentation from the agreed Story fields
+    - Blocked until S8 and #5666 are settled; keeps the demo and Host paths equal
+    - Second-wrong teaching scene, approved question field, one selected result line, `lines: []` silent
+    - _Requirements: 13.5, 13.6, 13.7, 13.8_
+  - [ ]* 3a.3 Write tests for feedback, assessment and score
+    - The #5667 fixture Steps as Player fixtures; a Step scan for private keys; speaker mismatch rejected; second wrong never advances without Next; `lines: []` silent
+    - **Validates: Requirements 13.1 to 13.9**
 - [ ] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 - [ ] 5. Acceptance
@@ -64,8 +77,8 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
   "waves": [
     { "id": 0, "tasks": ["1.1", "1.2"] },
     { "id": 1, "tasks": ["1.3", "2.1"] },
-    { "id": 2, "tasks": ["2.2", "3.1"] },
-    { "id": 3, "tasks": ["3.2"] },
+    { "id": 2, "tasks": ["2.2", "3.1", "3a.1", "3a.2"] },
+    { "id": 3, "tasks": ["3.2", "3a.3"] },
     { "id": 4, "tasks": ["4"] },
     { "id": 5, "tasks": ["5.1"] },
     { "id": 6, "tasks": ["5.2"] }
