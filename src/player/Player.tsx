@@ -859,7 +859,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}{heldBlocked && !muted && <button type="button" onClick={() => heldPlay.current?.()}>{afrikaans ? 'Speel' : 'Play'}</button>}</div>}
     </div>
     {languagePair && narrationAllowed && node.type !== 'check' && <div className={styles.languageBar}>
-      <label>{afrikaans ? 'Tweede taal' : 'Second language'} <select value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}>
+      <label>{afrikaans ? 'Tweede taal' : 'Second language'} <select name="second-language" value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}>
         <option value="none">{afrikaans ? 'Geen' : 'None'}</option>
         {(['en', 'af', 'de'] as const).filter((language) => language !== locale).map((language) => <option key={language} value={language}>{afrikaans ? { en: 'Engels', af: 'Afrikaans', de: 'Duits' }[language] : { en: 'English', af: 'Afrikaans', de: 'German' }[language]}</option>)}
       </select></label>
