@@ -164,21 +164,22 @@ export class ForegroundArbiter {
 
   /**
    * Applies one event. Ordering matters because listeners and source controls may call back into the arbiter
-   * synchronously: the new state and the new holder's control are in place before any callback runs, the controls the
-   * effects need are captured first, and the snapshot is always taken from the current state.
+   * synchronously: the new state and the new holder's control are in place before any callback runs, and the controls
+   * the effects need are captured first. Source effects run before listeners are told, so a listener that starts a
+   * replacement does so after the old source has stopped (they may share one underlying player). The snapshot is
+   * always taken from the current state, and only published when a nested call has not already published it.
    */
   private apply(event: ArbiterEvent, control?: SourceControl): TransitionResult {
-    const previous = this.state;
-    const result = transition(previous, event);
+    const result = transition(this.state, event);
     this.state = result.state;
     if (control && result.outcome?.granted) this.controls.set(result.outcome.grant, control);
     const calls = result.effects.map((effect) => ({ effect, control: this.controls.get(effect.grant) }));
     // Only the current holder keeps a control, so nothing can be paused or stopped through a stale grant.
     for (const grant of [...this.controls.keys()]) if (grant !== this.state.holder?.grant) this.controls.delete(grant);
-    if (result.state !== previous) this.publish();
     for (const { effect, control: target } of calls) {
       if (effect.type === 'pause') target?.pause(); else target?.stop();
     }
+    if (this.snapshot.holder !== this.state.holder || this.snapshot.muted !== this.state.muted) this.publish();
     return result;
   }
 

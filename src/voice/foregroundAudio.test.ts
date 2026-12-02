@@ -295,6 +295,53 @@ describe('ForegroundArbiter store', () => {
         }
       }), { numRuns: 300 });
     });
+
+    it('stops the old clip before a listener starts its replacement, so a shared player keeps playing the new one', () => {
+      const shared = { playing: false, pauseNarration() { this.playing = false; }, stop() { this.playing = false; } };
+      const arbiter = new ForegroundArbiter();
+      const first = arbiter.request('clip', narrationControl(shared));
+      if (first.granted && !first.paused) shared.playing = true;
+      let replaced = false;
+      arbiter.subscribe(() => {
+        if (replaced || arbiter.getSnapshot().holder) return;
+        replaced = true;
+        const next = arbiter.request('clip', narrationControl(shared));
+        if (next.granted && !next.paused) shared.playing = true;
+      });
+      arbiter.stopAll();
+      expect(arbiter.getSnapshot().holder).toEqual({ grant: 2, source: 'clip', status: 'playing' });
+      expect(shared.playing).toBe(true);
+    });
+
+    it('never pauses or stops a source after a later grant has been handed out to start, whatever the listener does', () => {
+      const action = fc.constantFrom('none', 'request-video', 'request-clip', 'request-speech');
+      const command = fc.constantFrom('request', 'stopAll', 'pauseAll', 'mute');
+      fc.assert(fc.property(fc.array(fc.tuple(command, fc.constantFrom<ForegroundSource>(...FOREGROUND_RANK), action), { minLength: 1, maxLength: 12 }), (script) => {
+        const arbiter = new ForegroundArbiter();
+        let latestStarted = 0;
+        const late: string[] = [];
+        let reaction = 'none';
+        const ask = (s: ForegroundSource): void => {
+          let grant = 0;
+          // grant stays 0 while its own request is still running: the source has not started, so a stop then is harmless.
+          const check = (what: string) => () => { if (grant !== 0 && latestStarted > grant) late.push(`${what} ${grant} after ${latestStarted} started`); };
+          const outcome = arbiter.request(s, { pause: check('pause'), stop: check('stop') });
+          if (outcome.granted) { grant = outcome.grant; if (!outcome.paused) latestStarted = Math.max(latestStarted, grant); }
+        };
+        arbiter.subscribe(() => {
+          if (reaction === 'none' || arbiter.getSnapshot().muted) return;
+          const r = reaction; reaction = 'none';
+          ask(r === 'request-video' ? 'video' : r === 'request-clip' ? 'clip' : 'speech');
+        });
+        for (const [c, s, r] of script) {
+          reaction = r;
+          if (c === 'request') ask(s); else if (c === 'stopAll') arbiter.stopAll(); else if (c === 'pauseAll') arbiter.pauseAll(); else arbiter.setMuted(true);
+          reaction = 'none';
+          if (arbiter.getSnapshot().muted) arbiter.setMuted(false);
+        }
+        expect(late).toEqual([]);
+      }), { numRuns: 300 });
+    });
   });
 
   it('drives a NarrationPlayer through narrationControl: pause is pauseNarration, stop is stop', () => {
