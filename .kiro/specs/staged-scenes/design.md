@@ -74,6 +74,8 @@ No upstream number is copied into a Step. The Host decides, from the Release it 
 | `stage.cast@1` | Up to three characters in distinct slots, pose resolved to art by the Host. | On `dev` today, unnamed |
 | `stage.hotspots@1` | `hotspots` interaction with `rect` and `circle` regions and the responsive list fallback. | On `dev` today, unnamed |
 | `stage.shots@1` | `media.shots`: ordered still shots with cuts, line-bound or child-advanced. | New, this spec |
+| `feedback.lines@1` | Host-selected `node.feedback` after a try (requirement 13.3). | New, this spec |
+| `speakers.bound@1` | `speakerId` on `task`, `question` and feedback lines (requirement 13.2). | New, this spec |
 | `audio.clips@1` | Whole line and task clips with optional verified word timings. | On `dev` today, unnamed |
 | `stage.motion@1` | Projected 2D motion within a shot. | Not offered; Open decision S2 |
 | `audio.cues@1` | Clip offsets, trims, gain, loops and effect cues. | Not offered; effects and music stay with the Host |
@@ -169,14 +171,30 @@ Field decisions (PROPOSAL Step additions, version-gated by Capability once S4 is
 | Story #5666 field | Host decision (#5667) | Step field | Player |
 |---|---|---|---|
 | `task.speaker` | Resolve to a displayed speaker | `task.speakerId` | Voice and attribution of the task; prompt position unchanged |
-| `objects[].reveal.speaker`, reveal audio | Resolve speaker and clip | spot `reveal.speakerId`, `reveal.audioUrl` | Speak the reveal; today a reveal has no audio, so right-answer reveals are silent (desktop review, zoe_s2_04) |
-| `practice.hint`, `practice.on_wrong[]`, `practice.outcomes[id].on_wrong` (text or `lines`) | Host tracks tries and selects one item | `node.feedback: [{ speakerId, text, audioUrl? }]` on the same node, `version` bumped | Speaker box, in order, through the arbiter (13.3) |
+| `objects[].reveal.{text,speaker,audio}`, `practice.outcomes[id].on_correct` | Host judges the try and selects the reveal | `node.feedback: { outcome: 'correct', answerId, lines }` with `interaction: continue`; no spot `reveal` in a Host Step | Speaks the reveal, then Next; today a reveal has no audio, so right-answer reveals are silent (desktop review, zoe_s2_04) |
+| `practice.hint`, `practice.on_wrong[]`, `practice.outcomes[id].on_wrong` (text or `lines`) | Host tracks tries and selects one item | `node.feedback: { outcome: 'wrong', answerId, lines: [{ speakerId, text, audioUrl? }] }` on the same node, `version` bumped, interaction unchanged | Speaker box, in order, through the arbiter, then the prompt again (13.3) |
 | `assessment.second_try_wrong` | Host returns the teaching Step | separate `scene` node, `lines`, `continue` | As today (13.5) |
 | missing short question | Story must add an approved field | `check.question` | Prompt and clip (13.6) |
 | `result_feedback.by_first_try_correct` | Host counts first-try correct and selects one bucket | `result.lines` (one line or sequence) | As today (13.7) |
 | `lines: []` versus absent `lines` | Explicit silence versus editorial review | `lines` always present | `[]` is silent (13.8) |
 | `sound_cues[]` | Host plays at scene entry | none | none (13.9) |
 | `delivery_version`, `metadata.delivery_directives` | Release provenance; reject leftovers | none | never seen |
+
+### Decided Step shape v1 (answer to #5667: amended)
+The Player-owned fixture is [`fixtures/feedback-steps.v1.proposed.json`](fixtures/feedback-steps.v1.proposed.json). It has seven Steps, and each passes today's node schema. Today that is only because Zod drops the unknown PROPOSAL fields (P4), so a Player on `dev` would silently lose them; requirement 13.12's `requires` list exists to stop that.
+| Case | Decision | Shape |
+|---|---|---|
+| Second wrong check try | **Accepted** | Separate `scene`, new node id, approved line in `lines` with `speakerId`, `interaction: { type: 'continue', label?: 'Next' }`. The Host advances only on that `continue`. |
+| Answer-specific practice feedback and ordered two-speaker lines | **Amended**; #5667 left it open | Same node id, new `version`, `feedback: { outcome: 'wrong', answerId, lines: [1..4 { speakerId, text, audioUrl? }] }`, interaction unchanged. |
+| Right practice try and object reveal | **Amended** | Same node id, new `version`, `feedback: { outcome: 'correct', answerId, lines }`, `interaction: { type: 'continue' }`. No spot `reveal` and no `interaction.local` in a Host Step. |
+| Task, question, reveal and hint speakers | **Amended** | `task.speakerId`, `question.speakerId` and feedback `lines[].speakerId`, each resolving to `node.speakers`. Reveals and hints travel as feedback lines, so they need no field of their own. |
+| Score-dependent result dialogue | **Accepted** | One selected line or sequence in `result.lines`. `correctFirstTry` and `total` stay public, as the child's own count; PROPOSAL: both optional together. |
+| `lines: []` | **Accepted** | Always present; `[]` is silent. |
+| Scene-start effects | **Accepted, timing added** | No Step field. The Host starts the effect on `mp-node-enter`, only after a gesture, and stops it on the next node, mute, unmount and session end. `suppress_narrator_line` arrives as `lines: []`. |
+| Replay and resume | **Added** | Replay plays the whole feedback sequence while it is shown. `resumeSession` returns the last Step with the same `version`, and it is spoken again only after a gesture. |
+| Unsupported capability | **Added** | `presentation.requires` lists `feedback.lines@1` and `speakers.bound@1` whenever those fields are present. A Player without them shows the Unsupported_State and submits nothing. |
+
+Fixture changes for #5667: add `question.speakerId` and `presentation.requires` to `check-1:1`; add the three practice Steps (answerable, wrong with two speakers, correct with `continue`); add the silent start-cue scene; keep the teaching and result Steps as they are.
 
 `LocalEngine` (the demo and fixture path) must give the same presentation from the same Story fields. That is Player work once #5666 is agreed, under Open decision S8: today `lines: []` and absent `lines` both become a Narrator line made from `description`, and a check question is taken from `description`.
 
