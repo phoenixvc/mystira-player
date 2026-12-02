@@ -53,6 +53,7 @@ Narration starts only after a user gesture, for every age group. This gate cover
 - A pointer or key press inside the player also counts, and starts the first line if it was waiting.
 - If the browser has no `navigator.userActivation`, `start` and `resume` always record that there was no earlier gesture, even when the Host calls them from its own click handler, because the element cannot see the Host's click. The first step then waits, and narration begins when the child presses a pointer or key inside the player (or Replay, Play or Resume). The element has no way for a Host to pass a gesture in.
 - The React `Player` export takes an `initialGesture` prop with the same meaning. It defaults to `false`. The standalone app passes it after its Start button.
+- A scene video's sound follows the same gate. The video never plays by itself, and a play before any gesture (at `start` or inside the player) is paused. While the video plays, no line, task clip or speech plays over it. Mute pauses it, and unmuting starts nothing: a video the child played while muted is paused when sound comes back. A change of story language or second language stops narration and leaves a playing video alone.
 
 ### Media URL rule
 
