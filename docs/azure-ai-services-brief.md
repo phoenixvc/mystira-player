@@ -18,7 +18,11 @@ Held as separate, open gates and not affected by this brief:
 ## The boundary that decides most of this
 
 - **The Player never calls these services.** Its hard limit allows calls to the Mystira player API and Mystira Identity only (`.kiro/steering/product.md`). It holds no moderation, translation or generation logic.
-- **The Player is not where child data and consent are handled.** It sends no text, URL, timing or profile data in its events (`mp-narration`, player-audio requirement 11.3). It identifies a child only as `profileId`, `playerId` and `sessionId`.
+- **The Player is not where child data and consent are handled.** Two things need keeping apart:
+  - *What its events send:* `mp-narration` carries `{ sessionId, nodeId, state }` only, and the audio events carry no text, URL, timing or profile data (player-audio requirement 11.3).
+  - *What it receives from the Engine:* session data. That includes `profileId`, `playerId` and `sessionId`, and also a `displayName` on every `SessionPlayer`, on a guest `PlayerSeat` and on a `Profile` (`src/engine/types.ts` lines 3 to 5).
+
+  The Player only displays that data. It sends none of it to any of the services below, and it never uses a `childId`.
 - **Every service below therefore belongs to `mystira-workspace`.** That covers authoring, review, publishing and the runtime AI features. The Player's part is the contract it consumes: approved text, approved media URLs, approved timing, and a safe state when something is withheld or fails.
 
 ## Summary
@@ -40,7 +44,12 @@ Held as separate, open gates and not affected by this brief:
 
 **Proposed contract.**
 - **Story content:** the workspace screens story text and images before Guardian review and before publishing. Only content that passes reaches a published bundle, so the Player's Step contract is unchanged.
-- **Runtime AI text** (narrator, suggest-choice, the planned two-way voice): the API screens output before returning it. A block becomes the same failure the Player already handles. The Engine returns an error, which the Player shows through `ErrorView` and `mp-error`, or it returns a safe fallback node. Either way the text stays readable and nothing is stuck.
+- **Runtime AI text** (narrator, suggest-choice, the planned two-way voice): the API screens output before returning it, and a block should become a **safe fallback node** that the child can continue from. An Engine error alone does not guarantee that:
+  - The Player shows an error as a `role="alert"` message and reports `mp-error` (`src/player/Player.tsx` lines 243, 298, 504 and 613).
+  - If `startSession` fails, there is no Step to show and no in-player retry control.
+  - If `respond` fails, the alert appears over the current scene.
+
+  Recovering from an error therefore needs either the fallback node or a separately designed Host recovery path. That design is the workspace's, through the Engine.
 - No new Player field is proposed. One is worth adding only if a designed "withheld" state is ever needed, and it would go through the Engine interface.
 
 **Child data and consent.**
