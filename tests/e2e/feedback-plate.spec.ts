@@ -58,30 +58,65 @@ test('1920x1080: the right answer\'s reveal uses the same region under the pictu
   expect(inViewport(box, page)).toBe(true);
 });
 
+// The smaller sizes measure the shown feedback by its text, not by the region's test hook, so each check judges the
+// layout itself: the feedback is under the picture and on screen, and what the child taps (picture targets or the list)
+// is still visible.
+const shown = (page: Page, line: string) => page.getByText(line, { exact: true });
+const targetsOnPicture = (page: Page) => stageOf(page).locator('button[class*="hotspot"]');
+
+async function nextScene(page: Page, title: string) {
+  const next = page.getByRole('button', { name: 'Next', exact: true });
+  await expect(next).toBeEnabled({ timeout: 30_000 });
+  await next.click();
+  await expect(page.getByRole('region', { name: 'Story player' }).getByRole('heading', { level: 1 })).toHaveText(title);
+}
+
+test('1280x720: a wrong tap on the picture (the lamp corner keeps picture targets) is answered under the picture, with the targets on screen', async ({ page }) => {
+  await openPartyTable(page, { width: 1280, height: 720 });
+  await page.getByRole('group', { name: 'Choose an object' }).getByRole('button', { name: /pumpkin lantern/i }).click();
+  await nextScene(page, 'What changes');
+  await nextScene(page, 'The corner with the lamp');
+  const targets = targetsOnPicture(page);
+  expect(await targets.count()).toBeGreaterThan(1);
+  const wrong = targets.filter({ hasNotText: /lamp/i }).first();
+  await wrong.click();
+  const feedback = shown(page, 'Not yet. Try again.');
+  await expect(feedback).toBeVisible();
+  const box = await rect(feedback);
+  const stage = await rect(page.locator('[aria-label="Story player"] [class*="_stage_"]').first());
+  expect(box.top, 'feedback below the picture').toBeGreaterThanOrEqual(stage.bottom - 1);
+  expect(inViewport(box, page), 'feedback on screen').toBe(true);
+  for (const target of await targets.all()) expect(visibleIn(await rect(target), page), `${await target.getAttribute('aria-label')} visible`).toBe(true);
+});
+
 test('1280x720: a list answer is answered under the picture, with the picture and the list option on screen', async ({ page }) => {
   await openPartyTable(page, { width: 1280, height: 720 });
   const list = page.getByRole('group', { name: 'Choose an object' });
   await list.getByRole('button', { name: /^The bowl of sweets/ }).click();
-  await expect(text(page)).toHaveText('Not yet. Try again.');
-  const box = await rect(text(page));
+  const feedback = shown(page, 'Not yet. Try again.');
+  await expect(feedback).toBeVisible();
+  const box = await rect(feedback);
   const stage = await rect(stageOf(page));
   expect(box.top).toBeGreaterThanOrEqual(stage.bottom - 1);
   expect(inViewport(box, page)).toBe(true);
   expect(visibleIn(stage, page)).toBe(true);
   const second = list.getByRole('button', { name: /^The spider cookies/ });
   await second.click();
-  await expect(text(page)).toHaveText(/\S/);
-  expect(inViewport(await rect(text(page)), page)).toBe(true);
+  const status = page.getByRole('status').filter({ hasText: /\S/ }).first();
+  await expect(status).toBeVisible();
+  expect(inViewport(await rect(status), page), 'second feedback on screen').toBe(true);
   expect(inViewport(await rect(second), page)).toBe(true);
 });
 
 for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }]) {
-  test(`${viewport.width}x${viewport.height}: on a phone size the feedback goes directly under the picture, above the prompt and the list`, async ({ page }) => {
+  test(`${viewport.width}x${viewport.height}: on a phone size the feedback goes directly under the picture, above the prompt and the list, with the list on screen`, async ({ page }) => {
     await openPartyTable(page, viewport);
     const list = page.getByRole('group', { name: 'Choose an object' });
-    await list.getByRole('button', { name: /^The bowl of sweets/ }).click();
-    await expect(text(page)).toHaveText('Not yet. Try again.');
-    const box = await rect(text(page));
+    const option = list.getByRole('button', { name: /^The bowl of sweets/ });
+    await option.click();
+    const feedback = shown(page, 'Not yet. Try again.');
+    await expect(feedback).toBeVisible();
+    const box = await rect(feedback);
     const stage = await rect(stageOf(page));
     const prompt = await rect(page.getByText('Find the hazard on the table. Tap it.'));
     const firstOption = await rect(list.getByRole('button').first());
@@ -89,9 +124,9 @@ for (const viewport of [{ width: 390, height: 844 }, { width: 844, height: 390 }
     expect(box.bottom).toBeLessThanOrEqual(prompt.top + 1);
     expect(box.bottom).toBeLessThanOrEqual(firstOption.top + 1);
     expect(inViewport(box, page)).toBe(true);
+    expect(visibleIn(await rect(option), page), 'the option just tapped is still visible').toBe(true);
   });
 }
-
 test('axe finds no violations with wrong feedback and with the right answer\'s reveal shown', async ({ page }) => {
   await openPartyTable(page, { width: 1920, height: 1080 });
   await page.getByRole('button', { name: 'The bowl of sweets', exact: true }).click();
