@@ -10,7 +10,8 @@ export type StartSessionRequest = { activityId: string; players: PlayerSeat[]; s
 export type Answer = { kind: 'continue' } | { kind: 'back' } | { kind: 'choice'; choiceId: string } | { kind: 'hotspot'; hotspotId: string } | { kind: 'sequence'; itemIds: string[] } | { kind: 'inspect'; partIds: string[] } | { kind: 'roll' } | { kind: 'pattern'; stepIds: string[] } | { kind: 'keypad'; value: string } | { kind: 'count'; targetIds: string[] };
 export type AnswerSubmission = { answerRequestId: string; version: string; nodeId: string; answer: Answer; wrongTries?: number; playerId?: string };
 export type EngineRequestOptions = { signal?: AbortSignal };
-export type Step = { sessionId: string; version: string; ageGroupId: AgeGroupId; players: SessionPlayer[]; activePlayerId?: string; node: Node; canGoBack?: boolean; progress?: { done: number; total: number }; prefetch?: string[] };
+/** `presentation.requires`: capabilities the Step needs (`<name>@<major>`). A Player without one shows the unsupported state. */
+export type Step = { sessionId: string; version: string; ageGroupId: AgeGroupId; players: SessionPlayer[]; activePlayerId?: string; node: Node; canGoBack?: boolean; progress?: { done: number; total: number }; prefetch?: string[]; presentation?: { requires: string[] } };
 export type EngineErrorKind = 'network' | 'auth' | 'notFound' | 'conflict' | 'unsupported' | 'server';
 export class EngineError extends Error {
   constructor(public readonly kind: EngineErrorKind, message: string, public readonly currentStep?: Step) { super(message); this.name = 'EngineError'; }

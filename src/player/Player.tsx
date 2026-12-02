@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import type { NarrationState } from '../voice/narrationMachine';
 import { planSceneAudio, type SceneAudioPlan } from '../voice/audioPlan';
 import { ForegroundArbiter, narrationControl, type ForegroundSource, type SourceControl } from '../voice/foregroundAudio';
+import { checkStep } from '../schema/step';
 import { releaseMedia } from '../voice/releaseMedia';
 import { EngineError, type Answer, type Engine, type StartSessionRequest, type Step } from '../engine/types';
 import styles from './Player.module.css';
@@ -70,10 +71,18 @@ const slots = ['left', 'center', 'right'] as const;
  * O1, task 6.1), so every video is passed unclassified: it may carry speech, and the scene's lines are not narrated. Lines
  * with no clip are spoken, as before; whether an embedded Host offers speech is read-to-me-pilot 7.6 and is not decided here.
  */
+/**
+ * The lines the dialogue box shows and narration speaks: the Host-selected feedback for the try just made when the Step
+ * carries it (staged scenes requirement 13.3), otherwise the scene's own lines. The Player never chooses feedback.
+ */
+type SpokenLine = { speakerId: string; text: string; audioUrl?: string; wordTimings?: { word: string; startMs: number; endMs: number }[] };
+function spokenLines(node: Step['node']): SpokenLine[] {
+  return node.feedback?.lines ?? node.lines;
+}
 function sceneAudioPlan(node: Step['node']): SceneAudioPlan {
   return planSceneAudio({
     video: node.media.video ? { audio: undefined } : undefined,
-    lines: node.lines.map((line) => ({ hasClip: !!line.audioUrl })),
+    lines: spokenLines(node).map((line) => ({ hasClip: !!line.audioUrl })),
     speechPermitted: true,
   });
 }
@@ -88,6 +97,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   onErrorRef.current = onError;
   const [step, setStep] = useState<Step>();
   const [error, setError] = useState<string>();
+  // A Step the Player cannot show (staged scenes requirements 1.5 and 3.2): never rendered, never answered, Host told.
+  const [unsupported, setUnsupported] = useState<{ sceneId: string | undefined }>();
   const [busy, setBusy] = useState(false);
   const [narration, setNarration] = useState<boolean>();
   const [hasGesture, setHasGesture] = useState(initialGesture);
@@ -394,11 +405,31 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (element && !element.paused && !(holder?.source === 'video' && holder.status === 'playing' && holder.grant === videoGrant.current)) element.pause();
   }, [muted, stopMedia, foreground]);
 
+  /**
+   * Every Step from every Engine is checked before it is shown. A Step that needs a capability this Player lacks, or uses
+   * a capability field without declaring it, is not rendered: the Player shows the unsupported state, submits nothing and
+   * tells the Host, instead of letting the schema drop what it does not know.
+   */
+  const acceptStep = useCallback((next: Step) => {
+    const checked = checkStep(next);
+    if (!checked.ok) {
+      stopMedia();
+      setStep(undefined);
+      setUnsupported({ sceneId: checked.sceneId });
+      onErrorRef.current?.('unsupported', false);
+      return;
+    }
+    setUnsupported(undefined);
+    setStep(checked.step);
+    onStepRef.current?.(checked.step);
+  }, [stopMedia]);
+
   useEffect(() => {
     let active = true;
     requestGeneration.current += 1;
     stopMedia();
     setStep(undefined);
+    setUnsupported(undefined);
     setError(undefined);
     setBusy(true);
     busyRef.current = true;
@@ -408,12 +439,12 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       : startRequest ? engine.startSession(startRequest, { signal: controller.signal })
         : Promise.reject(new EngineError('notFound', 'A start request or session ID is required.'));
     pending.then((next) => {
-      if (active) { setStep(next); onStepRef.current?.(next); }
+      if (active) acceptStep(next);
     }).catch((cause: unknown) => {
       if (active) { setError(cause instanceof Error ? cause.message : 'Could not start the story.'); onErrorRef.current?.(cause instanceof EngineError ? cause.kind : 'server', cause instanceof EngineError && cause.kind === 'network'); }
     }).finally(() => { if (inFlight.current === controller) inFlight.current = undefined; if (active) { setBusy(false); busyRef.current = false; } });
     return () => { active = false; requestGeneration.current += 1; inFlight.current?.abort(); controller.abort(); stopMedia(); };
-  }, [engine, startRequest, resumeSessionId, stopMedia, beginRequest]);
+  }, [engine, startRequest, resumeSessionId, stopMedia, beginRequest, acceptStep]);
 
   useEffect(() => {
     // The keyed stage has already mounted the incoming video; scene reset must not pause it.
@@ -462,16 +493,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
         ...(submittedWrongTries === undefined ? {} : { wrongTries: submittedWrongTries }),
       }, { signal: controller.signal });
       if (token !== requestGeneration.current) return;
-      setStep(next);
-      onStepRef.current?.(next);
+      acceptStep(next);
     } catch (cause) {
       if (token !== requestGeneration.current) return;
       if (cause instanceof EngineError && cause.kind === 'conflict' && cause.currentStep) {
-        setStep(cause.currentStep);
-        onStepRef.current?.(cause.currentStep);
+        acceptStep(cause.currentStep);
       } else { setError(cause instanceof Error ? cause.message : 'Could not change scenes.'); onErrorRef.current?.(cause instanceof EngineError ? cause.kind : 'server', cause instanceof EngineError && cause.kind === 'network'); }
     } finally { if (inFlight.current === controller) inFlight.current = undefined; if (token === requestGeneration.current) { busyRef.current = false; setBusy(false); } }
-  }, [engine, step, stopMedia, beginRequest]);
+  }, [engine, step, stopMedia, beginRequest, acceptStep]);
 
   const playAgain = useCallback(async () => {
     if (busyRef.current || !startRequest) return;
@@ -486,12 +515,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     try {
       const next = await engine.startSession(startRequest, { signal: controller.signal });
       if (token !== requestGeneration.current) return;
-      setStep(next);
-      onStepRef.current?.(next);
+      acceptStep(next);
     } catch (cause) {
       if (token === requestGeneration.current) { setError(cause instanceof Error ? cause.message : 'Could not restart the story.'); onErrorRef.current?.(cause instanceof EngineError ? cause.kind : 'server', cause instanceof EngineError && cause.kind === 'network'); }
     } finally { if (inFlight.current === controller) inFlight.current = undefined; if (token === requestGeneration.current) { busyRef.current = false; setBusy(false); } }
-  }, [engine, startRequest, stopMedia, beginRequest]);
+  }, [engine, startRequest, stopMedia, beginRequest, acceptStep]);
 
   const playLines = useCallback((from: number) => {
     if (!step || muted) return;
@@ -501,7 +529,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     narrationStartedFor.current = `${step.sessionId}:${step.node.id}:${step.version}`;
     stopMedia();
     const token = generation.current;
-    const lines = step.node.lines;
+    const lines = spokenLines(step.node);
     const advanceLine = (index: number, source: 'recorded' | 'speech') => {
       if (token !== generation.current) return;
       if (index + 1 < lines.length) { setLineIndex(index + 1); play(index + 1); }
@@ -724,12 +752,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const key = `${step.sessionId}:${step.node.id}:${step.version}`;
     // The one gate for every automatic start (guide clip, recorded line, speech): a user gesture first, for every age group (pilot 8.1).
     // Replay, Play and Resume are gestures themselves. A Host with no gesture waits; the standalone Start button passes initialGesture.
-    if (!muted && sceneAudioPlan(step.node).narration === 'allowed' && (narration ?? defaultOn) && step.node.lines.length && hasGesture && narrationStartedFor.current !== key) playLines(0);
+    if (!muted && sceneAudioPlan(step.node).narration === 'allowed' && (narration ?? defaultOn) && spokenLines(step.node).length && hasGesture && narrationStartedFor.current !== key) playLines(0);
   // Only start narration when a new step arrives; replay and toggle use explicit handlers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step?.node.id, step?.version, hasGesture]);
 
-  if (!step) return <section className={styles.player} aria-label="Story player" onPointerDownCapture={markGesture} onKeyDownCapture={markGesture}>{error ? <p role="alert">{error}</p> : <p role="status">Loading story…</p>}</section>;
+  if (!step) return <section className={styles.player} aria-label="Story player" onPointerDownCapture={markGesture} onKeyDownCapture={markGesture}>{unsupported
+    ? <div role="alert" data-unsupported-scene={unsupported.sceneId ?? ''}><h1>{afrikaans ? 'Hierdie deel kan nog nie hier wys nie' : 'This part cannot be shown here yet'}</h1><p>{afrikaans ? 'Die storie het nie verder gegaan nie. Vra ’n grootmens om te help.' : 'The story has not moved on. Ask a grown-up for help.'}</p></div>
+    : error ? <p role="alert">{error}</p> : <p role="status">Loading story…</p>}</section>;
   const node = step.node;
   const inspectParts = node.interaction.type === 'inspect' ? node.interaction.document.parts : [];
   if (node.type === 'result' && node.id === 'story-end') {
@@ -756,10 +786,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       : { left: `${(spot.region.x - spot.region.r) * 100}%`, top: `${(spot.region.y - spot.region.r) * 100}%`, width: `${spot.region.r * 200}%`, height: `${spot.region.r * 200}%`, borderRadius: '50%' };
   };
   const young = step.ageGroupId === '1-2' || step.ageGroupId === '3-5';
-  const currentLine = node.lines[lineIndex];
+  const lines = spokenLines(node);
+  const currentLine = lines[lineIndex];
   // Narration, and everything that voices a line (comparison, word tools, the narration controls), follows the scene's plan.
   const narrationAllowed = sceneAudioPlan(node).narration === 'allowed';
-  const comparison = narrationAllowed && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
+  const comparison = narrationAllowed && currentLine && !node.feedback ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
   const narrationKey = `${step.sessionId}:${step.version}:${node.id}:${lineIndex}`;
   const readalongWords = (currentLine && comparison
     ? comparison.en.text === currentLine.text && comparison.en.audioUrl === currentLine.audioUrl ? comparison.en.words
@@ -775,11 +806,16 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // Afrikaans is the story language and nothing is being compared.
   const standaloneWordTools = locale === 'af' && !comparedTo && comparison?.soundSpelling?.length ? comparison.soundSpelling : undefined;
   const speaker = node.speakers.find((item) => item.id === currentLine?.speakerId);
-  const promptText = node.type === 'check' ? node.question.text : node.task?.text;
+  const promptSource = node.type === 'check' ? node.question : node.task;
+  // Host feedback is shown in place of the prompt: hidden while its lines are spoken, back once they stop. After a right
+  // answer only Next follows, so the prompt does not come back.
+  const feedbackSpeaking = !!node.feedback && !!narrator.narration.key?.startsWith(`${step.sessionId}:${step.version}:${node.id}:`) && (narrator.narration.status === 'playing' || narrator.narration.status === 'speaking');
+  const promptText = node.feedback?.outcome === 'correct' || feedbackSpeaking ? undefined : promptSource?.text;
   const promptAudio = node.type === 'check' ? undefined : node.task?.audioUrl;
+  const promptSpeaker = promptSource?.speakerId ? node.speakers.find((item) => item.id === promptSource.speakerId) : undefined;
   const stagePrompt = immersive && !narrow && node.interaction.type === 'choices';
   const prompt = promptText && <div className={`${styles.task} ${stagePrompt ? styles.stagePrompt : ''}`} tabIndex={stagePrompt ? 0 : undefined}>
-    <span>{promptText}</span>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}
+    {promptSpeaker && <strong>{promptSpeaker.name}: </strong>}<span>{promptText}</span>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}
   </div>;
   const assigned = new Set<string>();
   const characters = node.characters.slice(0, 3).map((character) => {
@@ -844,7 +880,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
       <p className={styles.announcer} aria-live="polite" aria-atomic="true">{currentLine && !(node.type === 'check' && currentLine.text === node.question.text) ? `${speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}: ${currentLine.text}` : ''}</p>
       {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{speaker?.avatarUrl && <img src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={reading?.elapsedMs} durationMs={reading?.durationMs} readingClassName={styles.readingWord} wordClassName={styles.seekWord} onSeek={seekToWord} /></p></>}
-      {node.lines.length > 1 && lineIndex < node.lines.length - 1 && <div className={styles.lineControls}><button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button></div>}
+      {lines.length > 1 && lineIndex < lines.length - 1 && <div className={styles.lineControls}><button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button></div>}
     </div>
     {node.type === 'check' && <p role="status" className={styles.banner}>{node.attempt === 1 ? 'Only the first try counts' : 'This try does not count for the score'}</p>}
     {node.type === 'research' && node.yourAnswer && <p role="status" className={styles.banner}>You chose: {node.yourAnswer}</p>}
@@ -870,7 +906,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {node.type !== 'terminal' && <div className={styles.actions}>
       <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}>{afrikaans ? 'Terug' : 'Back'}</button>
       {narrationAllowed && <button type="button" aria-pressed={narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')} onClick={() => { const next = !(narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')); setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}>{afrikaans ? narration ? 'Vertelling aan' : 'Vertelling af' : narration ? 'Narration on' : 'Narration off'}</button>}
-      {narrationAllowed && <button type="button" disabled={!!held} onClick={() => playLines(lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
+      {narrationAllowed && lines.length > 0 && <button type="button" disabled={!!held} onClick={() => playLines(node.feedback ? 0 : lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
       {narrationAllowed && !muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={resumeNarration} onPlay={retryNarration} />}
       {node.type === 'result' ? startRequest && <button className={styles.next} type="button" disabled={busy} onClick={() => void playAgain()}>Play again</button>
         : held ? <button className={styles.next} type="button" disabled={busy || !heldReady} onClick={() => void answer(held.answer, wrongTries)}>{afrikaans ? 'Volgende' : 'Next'}</button>
