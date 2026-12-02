@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type SyntheticEvent } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type CSSProperties, type Ref, type SyntheticEvent } from 'react';
 import type { NarrationState } from '../voice/narrationMachine';
 import { planSceneAudio, type SceneAudioPlan } from '../voice/audioPlan';
 import { ForegroundArbiter, narrationControl, type ForegroundSource, type SourceControl } from '../voice/foregroundAudio';
@@ -11,7 +11,6 @@ import { interactionMode } from './interactionMode';
 import { practiceFeedback } from './feedbackLadder';
 import type { Region } from '../schema/node';
 import { layoutHotspots } from './hotspotLayout';
-import { placeFeedback, type StageBox } from './feedbackPlacement';
 import { SequenceView } from './SequenceView';
 import { InspectView } from './InspectView';
 import { comparedLanguages, LanguageExplorer, type LanguagePair, type SecondLanguage } from './LanguageExplorer';
@@ -142,7 +141,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [selected, setSelected] = useState<Answer>();
   const [wrongTries, setWrongTries] = useState(0);
   const [feedback, setFeedback] = useState<string>();
-  // Wrong-answer feedback for a choice or a tap. It goes on the picture (see placeFeedback); other feedback stays below.
+  // Wrong-answer feedback for a choice or a tap, shown under the picture in the scene's answer live region.
   const [answerFeedback, setAnswerFeedback] = useState<string>();
   // A safety net: if new answer feedback is entirely off screen, scroll the least needed to show it. Does nothing when it is visible.
   const showFeedback = useCallback((element: HTMLElement | null) => {
@@ -162,24 +161,6 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // The reveal line's clip was blocked (NotAllowedError): Play tries it again, once per activation.
   const [heldBlocked, setHeldBlocked] = useState(false);
   const heldPlay = useRef<(() => void) | undefined>(undefined);
-  // The rendered boxes of the scene's authored overlays, as fractions of the stage, so the feedback plate can keep
-  // clear of their text. `undefined` when they cannot be measured (no layout yet, or a zero-size box): the plate then
-  // goes below the picture. Keyed by scene and stage size, so a stale measurement is never used.
-  const [overlayBoxes, setOverlayBoxes] = useState<{ key: string; boxes: StageBox[] | undefined }>();
-  const overlayKey = step && stageSize ? `${step.sessionId}:${step.node.id}:${step.version}:${stageSize.width}x${stageSize.height}` : undefined;
-  useLayoutEffect(() => {
-    const element = stageElement.current;
-    if (!overlayKey || !element || !step?.node.overlays.length) return;
-    const stage = element.getBoundingClientRect();
-    const W = element.clientWidth, H = element.clientHeight;
-    const boxes: StageBox[] = [];
-    for (const overlay of element.querySelectorAll<HTMLElement>('[data-overlay]')) {
-      const r = overlay.getBoundingClientRect();
-      if (!(r.width > 0 && r.height > 0 && W > 0 && H > 0)) { setOverlayBoxes({ key: overlayKey, boxes: undefined }); return; }
-      boxes.push({ left: (r.left - stage.left - element.clientLeft) / W, top: (r.top - stage.top - element.clientTop) / H, width: r.width / W, height: r.height / H });
-    }
-    setOverlayBoxes({ key: overlayKey, boxes: boxes.length === step.node.overlays.length ? boxes : undefined });
-  }, [overlayKey, step]);
   const [keyImageFailed, setKeyImageFailed] = useState(false);
   const audio = useRef<HTMLAudioElement | undefined>(undefined);
   const guideClip = useRef<{ clip: HTMLAudioElement; settle: () => void } | undefined>(undefined);
@@ -827,35 +808,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     assigned.add(position);
     return { ...character, position };
   });
-  // Everything on the picture the child can tap or read, which the feedback plate must not cover. Character boxes follow
-  // `.character` and its slots in Player.module.css (27% x 65%, 1% from the bottom). Overlays use their rendered boxes.
-  const measuredOverlays = node.overlays.length === 0 ? [] : overlayBoxes?.key === overlayKey ? overlayBoxes?.boxes : undefined;
-  const tapHotspotsOnPicture = node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList;
-  const characterLeft = { left: slotGuide ? 0.085 : 0.02, center: 0.365, right: slotGuide ? 0.645 : 0.71 } as const;
-  const plateTargets: StageBox[] = [
-    ...(tapHotspotsOnPicture ? placedSpots ?? [] : []),
-    ...characters.filter((character) => character.reactions?.length).map((character) => ({ left: characterLeft[character.position], top: 0.34, width: 0.27, height: 0.65 })),
-    ...(measuredOverlays ?? []),
-  ];
-  // The plate goes on the picture only when the child answered on the picture. An answer from a list below it (choices,
-  // the object list, a Host list) leaves the page scrolled to that list, so the feedback goes directly under the picture,
-  // next to the list. An unmeasured stage, or targets not yet laid out, also gives `below`.
-  // Worked out from the scene and the stage, not from whether there is feedback, so the live region below stays in one
-  // place for the whole scene and is already there when the text arrives.
-  // Overlays that could not be measured are of unknown size, so they also give `below`.
-  const platePlacement = tapHotspotsOnPicture && placedSpots && measuredOverlays ? placeFeedback({ stage: stageSize, narrow, targets: plateTargets }) : 'below';
-  const plateOnPicture = platePlacement !== 'below';
-  // The right answer's reveal follows the same rule. Tapped on the picture, it goes on a plate that keeps clear of the
-  // object the child just picked (and of reacting characters and overlays); answered from a list, or with a picture in
-  // the reveal (its height is not known in advance), it goes directly under the picture. It is never drawn at the
-  // object's own position, which covered the object and could run off the right edge.
-  const pickedSpot = held?.spot && held.answer.kind === 'hotspot' ? placedSpots?.find((spot) => spot.id === (held.answer as { hotspotId: string }).hotspotId) : undefined;
-  const revealFromPicture = node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !hotspotList;
-  const revealPlacement = held?.spot && !held.spot.imageUrl && revealFromPicture && pickedSpot && measuredOverlays
-    ? placeFeedback({ stage: stageSize, narrow, targets: [pickedSpot, ...plateTargets] })
-    : 'below';
-  // The answer-feedback live region exists while a choice or tap can be answered, empty until there is something to say.
-  const answerRegion = (node.interaction.type === 'choices' || node.interaction.type === 'hotspots') && !held;
+  // Answer feedback, wrong or right, never covers the picture (Yolandi, 2 December, screen-size rule 3): it sits directly
+  // under the stage at every size, so the picture and its tap targets stay in view. One live region for the whole choice
+  // or tap scene holds it: the wrong-answer line while the child can answer, then the right answer's reveal.
+  const answerRegion = node.interaction.type === 'choices' || node.interaction.type === 'hotspots';
+  const heldReveal = held?.spot;
   // A repeated message on the next try must still be a change to be announced, so every second try carries a
   // zero-width space. The first try is the plain text.
   const answerText = answerFeedback ? `${answerFeedback}${wrongTries % 2 === 0 ? '\u200B' : ''}` : undefined;
@@ -881,11 +838,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
     </div>
-    {/* One live region for the whole scene, in one place in the DOM. Only its look changes with the placement: a plate on
-        the picture (absolutely positioned over the stage) or a box directly under it. It never unmounts and remounts. */}
-    {answerRegion && <div className={plateOnPicture ? `${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}` : undefined} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <p key={wrongTries} ref={showFeedback} className={plateOnPicture ? styles.feedbackPlateText : `${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
-    {held?.spot && <div className={revealPlacement === 'below' ? undefined : `${styles.feedbackPlate} ${styles[`plate-${revealPlacement}`]}`} role="status" aria-atomic="true" data-reveal-plate={revealPlacement}>
-      <div ref={showFeedback} className={revealPlacement === 'below' ? `${styles.feedback} ${styles.feedbackBelow}` : styles.feedbackPlateText}>{held.spot.imageUrl && <img className={styles.revealImage} src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p className={styles.revealText}>{held.spot.text}</p></div>
+    {/* The scene's one answer live region, directly under the picture. It never unmounts while the scene shows, so a
+        screen reader hears the wrong line and then the reveal from the same place. */}
+    {answerRegion && <div role="status" aria-atomic="true" data-answer-feedback="">
+      {heldReveal ? <div key="reveal" ref={showFeedback} className={`${styles.feedback} ${styles.feedbackBelow}`}>{heldReveal.imageUrl && <img className={styles.revealImage} src={heldReveal.imageUrl} alt={heldReveal.alt ?? heldReveal.text} />}<p className={styles.revealText}>{heldReveal.text}</p></div>
+        : answerText && <p key={wrongTries} ref={showFeedback} className={`${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}
     </div>}
     </div>
     {videoFailed && <p role="status" className={styles.feedback}>{afrikaans ? 'Die video kon nie speel nie. Lees die toneel en gaan dan voort.' : 'The video could not play. Read the scene, then carry on.'}</p>}
