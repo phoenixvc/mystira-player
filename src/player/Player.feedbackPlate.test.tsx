@@ -89,7 +89,7 @@ describe('wrong-answer feedback region', () => {
   });
 
   it('adds no answer region to a sequence scene, whose feedback stays beside its widget', async () => {
-    await mount({ ...base, node: { ...base.node, interaction: { type: 'sequence', items: [{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }], local: { order: ['a', 'b'] } } } });
+    await mount({ ...base, node: { ...base.node, interaction: { type: 'sequence', items: [{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }, { id: 'c', label: 'Third' }], local: { order: ['a', 'b', 'c'] } } } });
     expect(region()).toBeNull();
   });
 });
