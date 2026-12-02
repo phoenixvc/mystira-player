@@ -3,6 +3,7 @@ import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-libra
 import { Player } from './Player';
 import type { Engine, Step } from '../engine/types';
 import fixture from '../schema/fixtures/feedback-steps.v1.proposed.json';
+import { BlazorInteropEngine } from '../engine/legacy/BlazorInteropEngine';
 
 // Host-backed presentation (staged scenes spec, requirement 13) driven by the agreed Player fixture
 // `feedback-steps.v1.proposed.json` (#71 head 25687c8). Synthetic wording and media; no Fire Door content.
@@ -98,6 +99,19 @@ describe('Host-selected feedback', () => {
     expect(spoken()).toHaveLength(2);
   });
 
+  it('starts Host feedback with its own first line, never with the task clip, even when the task has one', async () => {
+    const step = fixtureStep('practice: wrong try');
+    (step.node as { task?: { text: string; audioUrl?: string } }).task!.audioUrl = 'https://media.example/clips/task.mp3';
+    mount(step);
+    await waitFor(() => expect(spoken()).toEqual(['A jar is safe.']));
+    expect(FakeAudio.all.map((clip) => clip.src)).not.toContain('https://media.example/clips/task.mp3');
+    endSpeech();
+    await waitFor(() => expect(spoken()).toHaveLength(2));
+    endSpeech();
+    fireEvent.click(screen.getByRole('button', { name: 'Replay line' }));
+    await waitFor(() => expect(spoken().at(-1)).toBe('A jar is safe.'));
+    expect(FakeAudio.all.map((clip) => clip.src)).not.toContain('https://media.example/clips/task.mp3');
+  });
   it('replays the whole feedback sequence from its first line, and Replay never answers', async () => {
     const respond = vi.fn();
     mount(fixtureStep('practice: wrong try'), respond);
@@ -190,6 +204,20 @@ describe('unsupported capabilities', () => {
     expect(screen.queryByRole('button', { name: 'The jar' })).toBeNull();
   });
 
+  it('through the Blazor adapter: renders declared feedback, and shows the unsupported state for an unknown capability', async () => {
+    const ok = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: fixtureStep('practice: wrong try') }) });
+    const first = render(<Player engine={ok} resumeSessionId="synthetic-session" initialGesture />);
+    await waitFor(() => expect(spoken()).toEqual(['A jar is safe.']));
+    first.unmount();
+    const unknown = fixtureStep('result:');
+    unknown.presentation = { requires: ['stage.shots@1'] };
+    const onError = vi.fn();
+    const bad = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: unknown }) });
+    render(<Player engine={bad} resumeSessionId="synthetic-session" initialGesture onError={onError} />);
+    expect((await screen.findByRole('alert')).textContent).toContain('This part cannot be shown here yet');
+    expect(onError).toHaveBeenCalledWith('unsupported', false);
+    expect(screen.queryByText('You found some answers.')).toBeNull();
+  });
   it('replaces the current scene when the Host answers with an unsupported Step', async () => {
     const next = fixtureStep('practice: wrong try');
     next.presentation = { requires: ['stage.motion@1'] };

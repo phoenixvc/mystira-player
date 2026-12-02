@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 import { BlazorInteropEngine } from './BlazorInteropEngine';
 import { EngineError } from '../types';
+import fixture from '../../schema/fixtures/feedback-steps.v1.proposed.json';
+const feedbackStep = () => structuredClone((fixture.steps as unknown as { case: string; step: Record<string, unknown> }[]).find((item) => item.case.startsWith('practice: wrong try'))!.step);
 
 const step = {
   sessionId: 'session-1', version: '2', ageGroupId: '6-9', players: [], canGoBack: false,
@@ -17,6 +19,17 @@ describe('BlazorInteropEngine', () => {
     expect(invokeMethodAsync).toHaveBeenCalledTimes(1);
   });
 
+  it('keeps presentation.requires and Host feedback from the host, instead of stripping them', async () => {
+    const hostStep = feedbackStep();
+    const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: hostStep }) });
+    const result = await engine.resumeSession('synthetic-session');
+    expect(result.presentation).toEqual({ requires: ['speakers.bound@1', 'feedback.lines@1'] });
+    expect(result.node.feedback?.lines.map((line) => line.speakerId)).toEqual(['guide', 'caller']);
+  });
+  it('rejects a host Step that requires an unsupported capability even when it carries no capability field', async () => {
+    const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: { ...step, presentation: { requires: ['stage.shots@1'] } } }) });
+    await expect(engine.resumeSession('session-1')).rejects.toMatchObject({ kind: 'unsupported', message: 'Unsupported capability: stage.shots@1' });
+  });
   it('preserves a host conflict step for authoritative refresh', async () => {
     const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ error: { kind: 'conflict', message: 'Scene moved', currentStep: step } }) });
     await expect(engine.resumeSession('session-1')).rejects.toMatchObject({ kind: 'conflict', currentStep: step });
