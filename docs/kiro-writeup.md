@@ -141,6 +141,12 @@ CodeRabbit's review of the refreshed head raised three more points that predated
 - The pause and resume criteria covered browser speech, which the Player stops rather than pauses. They now cover recorded clips and video, with speech stated separately.
 - The change request told Story authors to use `lines[].audio` and `task.audio`, which exist only in the Player's own YAML and have no upload path.
 
+The first audio task, a pure `planSceneAudio`, followed the spec's tests-after rule. Kiro wrote the function, then showed a test plan, and wrote the property and example tests only after Jurie approved it. The spec's sketch had a `sceneClip` input that no planning rule read, because the Compiler already turns a scene recording into the single narrator line with its own clip. The input was dropped. A per-line `clipFailed` was added so the plan itself states that a failed clip stays silent, and the design sketch was updated to match. Three deliberate breaks in the function were each caught by the new tests before the PR was opened:
+
+- letting a failed clip fall back to speech;
+- counting any object with `trackMode: silent` as silent;
+- narrating over a video that owns the foreground.
+
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.

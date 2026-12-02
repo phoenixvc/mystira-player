@@ -150,12 +150,15 @@ type VideoAudio =
   | undefined;
 planSceneAudio(input: {
   video: { audio: VideoAudio } | undefined;
-  lines: Array<{ hasClip: boolean }>;
-  sceneClip: boolean;
+  lines: ReadonlyArray<{ hasClip: boolean; clipFailed?: boolean }>;
   speechPermitted: boolean;
 }): { videoSound: 'none' | 'foreground'; narration: 'allowed' | 'suppressed'; perLine: Array<'clip' | 'speech' | 'none'> }
 ```
-Rules: no video, or video `silent` → narration `allowed`. A video that is unclassified, or `baked_audio` with any `contains` → narration `suppressed` and `videoSound: 'foreground'`. Each line gets `clip` when it has one, else `speech` only if `speechPermitted`, else `none`. Never both.
+Rules:
+- No video, or a video classified exactly `silent`, gives narration `allowed` and `videoSound: 'none'`. A video that is unclassified, `baked_audio` with any `contains`, or any classification that is not exactly a valid `silent` one gives narration `suppressed`, `videoSound: 'foreground'` and `none` for every line.
+- Each line gets `clip` when it has one, `none` when that clip has failed (`clipFailed`, pilot 8.3), else `speech` only if `speechPermitted`, else `none`. A line never gets two voices, and a line with a clip never gets `speech`. `clipFailed` has no effect on a line without a clip.
+
+Why there is no `sceneClip` input: the Compiler already maps a scene recording (`media.audio` on a scene with no authored `lines`) to one narrator line whose `audioUrl` is that clip (V2, `compiler.ts` lines 33 to 34). A Host adapter produces the same Step shape. So a Scene_Clip reaches the planner as that line's `hasClip`, and a separate flag would only repeat `lines[0].hasClip`. The arbiter (task 2.1), not the planner, ranks a Scene_Clip against other sources. Implemented in `src/voice/audioPlan.ts` (task 1.1).
 ### `ForegroundArbiter` (new, small state machine, in `src/voice/`)
 Sources: `video`, `clip` (line or task), `sceneClip`, `speech`. Rank in that order. `request(source)` returns granted or refused. A grant stops every lower rank. `pauseAll()` pauses and does not resume. `stopAll()` releases. While Master_Mute is on every request is refused. It reuses `NarrationPlayer` on `dev` for `clip`, `sceneClip` and `speech`, and adds only the `video` source and the ranking.
 ### Video element handling in `Player.tsx`
@@ -221,7 +224,7 @@ For any sequence of request, pause, resume, stop and failure operations over the
 For any two sources where one outranks the other, requesting the higher while the lower plays leaves the lower stopped and not resumed, and requesting the lower while the higher plays is refused.
 **Validates: Requirements 3.2, 3.3**
 ### Property 3: One voice per displayed line
-For any scene facts (video class, per-line clip presence, scene clip presence, speech permission), the plan assigns each displayed line at most one voice, and never both a clip and browser speech.
+For any scene facts (video class, per-line clip presence, per-line clip failure, speech permission), the plan assigns each displayed line at most one voice, never both a clip and browser speech, and never speech to a line that has a clip.
 **Validates: Requirements 3.4, 3.5, 3.6, 12.2**
 ### Property 4: Classification decides whether narration may start
 For any input to the normaliser, the result is a valid `VideoAudio` or unclassified and never throws; any input that breaks a rule of the PROPOSAL O1 shape, including a `track_mode` other than `silent` or `baked_audio`, gives unclassified; normalising a result gives the same result; and for any plan, narration is allowed only when the video is absent or classified `silent`.
