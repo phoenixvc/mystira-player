@@ -29,7 +29,8 @@ function start(engine: LocalEngine, profileId: string) {
 
 describe('LocalEngine', () => {
   it('uses the selected profile version', async () => {
-    const engine = new LocalEngine(story, ['choices']);
+    // The fixture's scenes have no authored `lines`; their description is read only under the demo narration.
+    const engine = new LocalEngine(story, ['choices'], undefined, 'demo-narration');
     const step = await start(engine, 'alternate-profile');
     expect(step.node.id).toBe('alternate');
     expect(step.node.lines[0]?.text).toBe('Alternate');

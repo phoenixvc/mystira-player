@@ -36,6 +36,7 @@ jobs:
           for story in content/manor/core-preview.story.yaml content/manor/pumpkin-gate.story.yaml; do
             python scripts/check-content.py schema/story-schema-2.1.json "$story"
           done
+          python -m unittest scripts/test_check_content.py
       - name: Report Fire Door draft content validation
         continue-on-error: true
         run: python scripts/check-content.py schema/story-schema-2.1.json content/manor/fire-door.story.yaml

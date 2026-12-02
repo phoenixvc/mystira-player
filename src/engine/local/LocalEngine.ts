@@ -4,6 +4,7 @@ import type { SceneYaml, StoryYaml } from '../../schema/story-yaml';
 import type { Answer, AnswerSubmission, Engine, PlayerSeat, Profile, SessionPlayer, StartSessionRequest, Step } from '../types';
 import { EngineError } from '../types';
 import { compileScene, type SceneStaging } from './compiler';
+import type { UnresolvedLines } from './speechIntent';
 import { createNodeValidator } from '../../schema/node';
 
 const PRACTICE_PREVIEW_ENTRY = 'demo:practice';
@@ -29,7 +30,9 @@ type Session = {
 export class LocalEngine implements Engine {
   private readonly sessions = new Map<string, Session>();
 
-  constructor(private readonly story: StoryYaml, private readonly enabled: InteractionType[] = [], private readonly staging?: (scene: SceneYaml) => SceneStaging) {}
+  // `unresolvedLines` decides what a scene with no authored `lines` says (see speechIntent.ts). Only the local demo
+  // loader passes `demo-narration`, as labelled unresolved demo behaviour until each scene's content ruling arrives.
+  constructor(private readonly story: StoryYaml, private readonly enabled: InteractionType[] = [], private readonly staging?: (scene: SceneYaml) => SceneStaging, private readonly unresolvedLines: UnresolvedLines = 'silent') {}
 
   async listProfiles(): Promise<Profile[]> {
     return (this.story.demo?.profiles ?? []).map((profile) => ({ profileId: profile.id, displayName: profile.display_name }));
@@ -306,11 +309,13 @@ export class LocalEngine implements Engine {
     const sceneId = session.sceneIds[session.index];
     const scene = this.story.scenes.find((candidate) => candidate.id === sceneId);
     if (!scene) throw new EngineError('notFound', `Scene '${sceneId ?? ''}' was not found in the story.`);
-    const base = compileScene(scene, this.story, this.enabled, session.profileId, this.sequenceOrder(session.id, scene), this.staging?.(scene));
+    const base = compileScene(scene, this.story, this.enabled, session.profileId, this.sequenceOrder(session.id, scene), this.staging?.(scene), this.unresolvedLines);
     const question = this.checkQuestions().find((item) => item.scene === scene.id);
     let node: Node = base;
     if (question) {
       const attempt = session.checkAttempts.get(scene.id) ?? 1;
+      // Demo-only limitation: the question text is the scene description. No approved short-question field exists in
+      // the Player's 2.1 schema yet, and q1 to q3 copy is unapproved; this is not a delivery v1 question.
       node = createNodeValidator(this.enabled).parse({ ...base, type: 'check', question: { text: scene.description }, attempt, scored: attempt === 1, task: undefined });
     } else if (scene.research) {
       node = createNodeValidator(this.enabled).parse({ ...base, type: 'research', step: scene.research.step, ...(scene.research.source ? { source: scene.research.source } : {}), ...(session.researchAnswer ? { yourAnswer: session.researchAnswer } : {}) });

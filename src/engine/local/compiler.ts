@@ -4,12 +4,13 @@ import type { SceneYaml, StoryYaml } from '../../schema/story-yaml';
 import type { StageLayer } from '../../schema/node-base';
 import { EngineError } from '../types';
 import { compileSceneTiming } from './timing';
+import { speechIntent, type UnresolvedLines } from './speechIntent';
 
 const FALLBACK_COLOUR = '#A9C0DC';
 
 export type SceneStaging = { layers?: StageLayer[]; imageForCast?: (imageUrl: string, pose?: string) => string };
 
-export function compileScene(scene: SceneYaml, story: StoryYaml, enabled: InteractionType[] = [], profileId?: string, sequenceOrder?: string[], staging?: SceneStaging): Node {
+export function compileScene(scene: SceneYaml, story: StoryYaml, enabled: InteractionType[] = [], profileId?: string, sequenceOrder?: string[], staging?: SceneStaging, unresolvedLines: UnresolvedLines = 'silent'): Node {
   if (scene.type === 'roll' || scene.type === 'special' || (scene.media.stage3d != null && scene.media.image == null && scene.media.video == null)) {
     throw new EngineError('unsupported', `Scene '${scene.id}' uses an unsupported 3D or special presentation.`);
   }
@@ -28,10 +29,17 @@ export function compileScene(scene: SceneYaml, story: StoryYaml, enabled: Intera
     id: character.id, name: character.name, colour: character.colour ?? FALLBACK_COLOUR,
     ...(character.image ? { avatarUrl: character.image } : {}), ...(character.voice ? { voice: character.voice } : {}),
   }));
-  const sceneTimings = compileSceneTiming({ hasAuthoredLines: !!scene.lines?.length, audioUrl: scene.media.audio, narrationTimestamps: scene.narration_timestamps, mediaTimestamps: scene.media.timestamps, lineText: scene.description });
-  const lines = scene.lines?.length
-    ? scene.lines.map((line) => ({ speakerId: line.speaker, text: line.text, ...(line.audio ? { audioUrl: line.audio } : {}) }))
-    : [{ speakerId: 'narrator' as const, text: scene.description, ...(scene.media.audio ? { audioUrl: scene.media.audio } : {}), ...(sceneTimings ? { wordTimings: sceneTimings } : {}) }];
+  // Spoken lines follow the scene's speech intent (S8, staged-scenes 13.13). Authored lines are spoken as written.
+  // `lines: []` is silence: no line and no narration from `description`, and a `media.audio` clip beside it is never
+  // played. Absent `lines` is unresolved: no line, unless the local demo asks for its unresolved demo narration.
+  const intent = speechIntent(scene);
+  const demoNarration = intent === 'unresolved' && unresolvedLines === 'demo-narration';
+  const sceneTimings = demoNarration ? compileSceneTiming({ hasAuthoredLines: false, audioUrl: scene.media.audio, narrationTimestamps: scene.narration_timestamps, mediaTimestamps: scene.media.timestamps, lineText: scene.description }) : undefined;
+  const lines = intent === 'authored'
+    ? (scene.lines ?? []).map((line) => ({ speakerId: line.speaker, text: line.text, ...(line.audio ? { audioUrl: line.audio } : {}) }))
+    : demoNarration
+      ? [{ speakerId: 'narrator' as const, text: scene.description, ...(scene.media.audio ? { audioUrl: scene.media.audio } : {}), ...(sceneTimings ? { wordTimings: sceneTimings } : {}) }]
+      : [];
   const task = scene.task ? { text: scene.task.text, ...(scene.task.audio ? { audioUrl: scene.task.audio } : {}) } : undefined;
   const overlays = (scene.overlays ?? []).map((overlay) => ({
     id: overlay.id, text: overlay.text, anchor: { x: overlay.x, y: overlay.y },

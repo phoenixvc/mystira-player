@@ -21,7 +21,10 @@ def unique_mapping(loader, node):
 
 UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, unique_mapping)
 
-schema_path, content_path = sys.argv[1], sys.argv[2]
+# --publication turns publication holds (below) into counted problems. Without it this is the demo content check: its
+# problem count says nothing about whether the story can publish.
+publication = "--publication" in sys.argv[1:]
+schema_path, content_path = [arg for arg in sys.argv[1:] if arg != "--publication"][:2]
 try:
     with open(content_path, encoding="utf-8") as content_file:
         doc = yaml.load(content_file, Loader=UniqueKeyLoader)
@@ -177,7 +180,24 @@ for prof in (doc.get("demo") or {}).get("profiles", []):
         if pid not in pieces:
             errors.append(f"demo '{prof['id']}': rationale for unknown piece '{pid}'")
 
+# Publication holds: speech intent the author has not resolved (S8, staged-scenes requirement 13.13). A scene with no
+# `lines` key has unresolved intent and cannot publish; the local demo may still narrate its description, labelled as
+# unresolved demo behaviour. `lines: []` is approved silence, but not beside a recorded `media.audio` clip whose speech
+# is unclassified: speech moves to authored lines with their own audio, a non-speech effect to sound_cues.
+holds: list[str] = []
+for sc in scenes.values():
+    if sc.get("lines") is None:
+        holds.append(f"scene '{sc['id']}': no authored lines, so its speech intent is unresolved; its content owner must supply lines or approve lines: []")
+    elif sc["lines"] == [] and (sc.get("media") or {}).get("audio"):
+        holds.append(f"scene '{sc['id']}': lines: [] beside a recorded media.audio clip; classify the clip before publication")
+if publication:
+    errors.extend(f"publication hold: {hold}" for hold in holds)
+
 print(f"{content_path}: {len(errors)} problem(s)")
 for e in errors:
     print("  -", e)
+if not publication:
+    print(f"  publication: not checked; {len(holds)} publication hold(s) not counted above (run with --publication)")
+    for hold in holds:
+        print("    hold:", hold)
 sys.exit(1 if errors else 0)

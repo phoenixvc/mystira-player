@@ -41,12 +41,15 @@ export async function loadLocalDemo(kind: 'pumpkin-gate' | 'mummys-party' = 'pum
     const localized = locale === 'af' ? applyMummysPartyAfrikaans(authored) : authored;
     story = StoryYamlSchema.parse(resolveMummyMedia(attachMummysPartyVoices(localized, locale)));
   }
-  const engine = new LocalEngine(story, config.interactions.enabled, kind === 'mummys-party' ? stageMummysParty : undefined);
+  // Unresolved demo behaviour (S8): a demo scene with no authored `lines` keeps its Narrator line from `description`,
+  // with its clip, until that scene's content ruling arrives. Such a scene cannot publish (check-content.py --publication).
+  const unresolvedLines = 'demo-narration' as const;
+  const engine = new LocalEngine(story, config.interactions.enabled, kind === 'mummys-party' ? stageMummysParty : undefined, unresolvedLines);
   const choicesAvailable = config.interactions.enabled.includes('choices') && config.interactions.enabled.includes('hotspots');
   const sequenceAvailable = config.interactions.enabled.includes('sequence');
   const inspectAvailable = config.interactions.enabled.includes('inspect');
   const assessment = choicesAvailable || sequenceAvailable || inspectAvailable ? kind === 'mummys-party' || fullLesson ? story : StoryYamlSchema.parse(parse(pumpkinGate)) : undefined;
-  const assessmentEngine = assessment ? assessment === story ? engine : new LocalEngine(assessment, config.interactions.enabled) : undefined;
+  const assessmentEngine = assessment ? assessment === story ? engine : new LocalEngine(assessment, config.interactions.enabled, undefined, unresolvedLines) : undefined;
   const assessmentProfiles = assessmentEngine ? await assessmentEngine.listProfiles() : [];
   const sequenceEntry = sequenceAvailable ? assessmentEngine?.demoSequenceEntry() : undefined;
   const inspectEntry = inspectAvailable ? assessmentEngine?.demoInspectEntry() : undefined;
