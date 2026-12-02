@@ -1,3 +1,4 @@
+import { StrictMode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Player } from './Player';
@@ -61,7 +62,8 @@ describe('a failed video', () => {
     const { container } = await mount(scene({ media: { video, imageUrl: '/img/hall.jpg', alt: 'The front hall' } }), { initialGesture: true });
     const element = container.querySelector('video')!;
     const load = vi.mocked(HTMLMediaElement.prototype.load);
-    act(() => { fireEvent.error(element); });
+    // The element leaves the page, and its release runs a microtask later.
+    await act(async () => { fireEvent.error(element); await Promise.resolve(); });
     expect(screen.getByRole('status').textContent).toContain('The video could not play.');
     expect(container.querySelector('video')).toBeNull();
     expect(screen.getByRole('img', { name: 'The front hall' })).toBeDefined();
@@ -91,6 +93,18 @@ describe('a failed video', () => {
     expect(container.querySelector('video')!.getAttribute('preload')).toBe('metadata');
   });
 
+  it('keeps its source under StrictMode, which detaches and re-attaches the ref on mount, and still releases it on leaving', async () => {
+    engine = { startSession: vi.fn().mockResolvedValue(scene({ media: { video } })), resumeSession: vi.fn(), respond: vi.fn().mockResolvedValue({ ...scene({ id: 'hall', title: 'The hall', lines: [] }), version: '2' }) };
+    const { container } = render(<StrictMode><Player engine={engine} startRequest={start} /></StrictMode>);
+    await screen.findByRole('heading', { name: 'The door' });
+    await act(async () => { await Promise.resolve(); });
+    const element = container.querySelector('video')!;
+    expect(element.getAttribute('src')).toBe('/video/opening.mp4');
+    fireEvent.click(screen.getByRole('button', { name: 'Skip video' }));
+    await screen.findByRole('heading', { name: 'The hall' });
+    expect(element.hasAttribute('src')).toBe(false);
+  });
+
   it('releases its source when it leaves the page', async () => {
     const { container } = await mount(scene({ media: { video } }));
     const element = container.querySelector('video')!;
@@ -118,6 +132,17 @@ describe('the reveal line', () => {
     expect(clip.play).toHaveBeenCalledTimes(2);
     expect(clips('/clips/why.mp3')).toHaveLength(1);
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Play' })).toBeNull());
+  });
+
+  it('blocked and then failed: the Play control goes, and Next stays usable', async () => {
+    await mount(scene({ lines: [], interaction: revealChoices }), { initialGesture: true });
+    FakeAudio.nextPlay = blocked;
+    fireEvent.click(screen.getByRole('button', { name: 'Yes' }));
+    await screen.findByRole('button', { name: 'Play' });
+    act(() => { clips('/clips/why.mp3')[0]!.onerror?.(); });
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
+    expect((screen.getByRole('button', { name: 'Next' }) as HTMLButtonElement).disabled).toBe(false);
+    expect(clips('/clips/why.mp3')[0]!.play).toHaveBeenCalledTimes(1);
   });
 
   it('failed: stays silent with its text, offers no Play, and is not tried again', async () => {
