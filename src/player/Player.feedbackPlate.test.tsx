@@ -1,0 +1,83 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Player } from './Player';
+import type { Engine, Step } from '../engine/types';
+
+afterEach(() => { cleanup(); vi.restoreAllMocks(); });
+
+const base: Step = {
+  sessionId: 's1', version: '1', ageGroupId: '6-9', players: [], canGoBack: false,
+  node: { type: 'scene', id: 'room', title: 'The room', media: { imageUrl: '/room.webp', alt: 'A room' }, characters: [], speakers: [], lines: [], overlays: [], interaction: { type: 'continue' } },
+};
+const next: Step = { ...base, version: '2', node: { ...base.node, id: 'hall', title: 'The hall' } };
+const hotspots = (local: NonNullable<Extract<Step['node']['interaction'], { type: 'hotspots' }>['local']>): Step => ({ ...base, node: { ...base.node, interaction: { type: 'hotspots', spots: [
+  { id: 'crow', label: 'The crow', region: { shape: 'rect', x: .7, y: .1, w: .15, h: .2 } },
+  { id: 'dog', label: 'The dog', region: { shape: 'rect', x: .1, y: .6, w: .2, h: .25 } },
+], local } } });
+
+async function mount(step: Step) {
+  const respond = vi.fn().mockResolvedValue(next);
+  const engine: Engine = { startSession: vi.fn().mockResolvedValue(step), resumeSession: vi.fn(), respond };
+  const view = render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} />);
+  await screen.findByRole('heading', { name: 'The room' });
+  return { respond, view };
+}
+const region = () => document.querySelector<HTMLElement>('[data-feedback-plate]');
+const tap = async (name: string) => {
+  const button = await screen.findByRole('button', { name });
+  await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+  fireEvent.click(button);
+};
+
+describe('wrong-answer feedback region', () => {
+  it('is one empty status region before any answer, and receives the wrong-answer text', async () => {
+    await mount(hotspots({ correctId: 'crow' }));
+    expect(region()?.getAttribute('role')).toBe('status');
+    expect(region()?.textContent).toBe('');
+    await tap('The dog');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(region()?.textContent).toBe('Not yet. Try again.');
+  });
+
+  it('keeps the same region and changes its text when the same message repeats, so it is announced again', async () => {
+    await mount(hotspots({ correctId: 'crow' }));
+    const live = region();
+    await tap('The dog');
+    const firstText = live?.textContent;
+    await tap('The dog');
+    expect(region()).toBe(live);
+    expect(live?.textContent).not.toBe(firstText);
+    expect(live?.textContent?.replace(/\u200B/g, '')).toBe('Not yet. Try again.');
+  });
+
+  it('empties the region on the correct answer and leaves no feedback behind for the next scene', async () => {
+    const { respond } = await mount(hotspots({ correctId: 'crow' }));
+    await tap('The dog');
+    await tap('The crow');
+    await waitFor(() => expect(respond).toHaveBeenCalled());
+    await screen.findByRole('heading', { name: 'The hall' });
+    expect(screen.queryByText(/Not yet/)).toBeNull();
+    expect(region()).toBeNull();
+  });
+
+  it('puts the feedback for a choice answered from the list in the same single region', async () => {
+    await mount({ ...base, node: { ...base.node, interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }], local: { correctId: 'yes' } } } });
+    await tap('No');
+    expect(region()?.getAttribute('data-feedback-plate')).toBe('below');
+    expect(region()?.textContent).toBe('Not yet. Try again.');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+  });
+
+  it('leaves "Nothing here" where it was, outside the answer region', async () => {
+    await mount(hotspots({ correctId: 'crow' }));
+    fireEvent.click(screen.getByRole('img', { name: 'A room' }));
+    const nothing = await screen.findByText('Nothing here');
+    expect(nothing.closest('[data-feedback-plate]')).toBeNull();
+    expect(region()?.textContent).toBe('');
+  });
+
+  it('adds no answer region to a sequence scene, whose feedback stays beside its widget', async () => {
+    await mount({ ...base, node: { ...base.node, interaction: { type: 'sequence', items: [{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }], local: { order: ['a', 'b'] } } } });
+    expect(region()).toBeNull();
+  });
+});
