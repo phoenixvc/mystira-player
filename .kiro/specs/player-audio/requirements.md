@@ -96,13 +96,13 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 7. WHILE a Foreground_Source plays, THE Host SHALL keep any Scene_Effect at or below 0.5 of its normal gain, as a recommendation to be confirmed by audible review.
 8. WHERE a recorded clip is authored as a line to stand for an alarm, THE Player SHALL play it as any other line clip.
 9. WHERE the means to mark a line as a sound cue that must never be read by browser speech is an open decision (Story_Team and Player), THE Player SHALL make no judgement from the line text.
-10. IF a scene's Loop_Stop is neither `all` nor a non-empty list of non-empty track ids, THEN THE Host SHALL ignore the whole Loop_Stop, leave running loops as they are and keep the scene playable.
+10. IF a scene's Loop_Stop is neither `all` nor a non-empty list of non-empty track ids, THEN THE Host SHALL ignore the whole Loop_Stop, SHALL still apply that scene's `sound_effects` as it would without a Loop_Stop (including stopping loops a non-empty list does not re-list, and carry-forward for an omitted or empty list), and SHALL keep the scene playable.
 ### Requirement 7: Pause, resume, replay, scene change, language change, exit, mute and volume (Recommendation)
 **User Story:** As a child or helping adult, I want audio to stop and start when I expect it to, so that I am never surprised by sound.
 #### Acceptance Criteria
-1. WHEN Pause is activated, THE Player SHALL keep the position of the active Foreground_Source and SHALL not start another.
-2. WHEN Resume is activated, THE Player SHALL continue the same media element from the kept position.
-3. WHEN Replay is activated, THE Player SHALL stop the active Foreground_Source and play the same line from its start with one media element.
+1. WHEN Pause is activated while a recorded clip, task clip or Scene_Clip, or Video_Sound plays, THE Player SHALL keep that source's position and SHALL not start another. Browser speech follows acceptance criterion 11.
+2. WHEN Resume is activated, THE Player SHALL continue the same media element of the paused recorded clip or video from the kept position.
+3. WHEN Replay is activated, THE Player SHALL stop the active Foreground_Source and play the same line from its start, with one media element for a recorded line, or by speaking it again for a line with no clip.
 4. WHEN a Scene_Boundary occurs, THE Player SHALL stop all Foreground_Sources, release their media elements and start nothing from the old scene.
 5. WHEN the UI language or the second language changes, THE Player SHALL stop narration, SHALL not restart it automatically and SHALL not restart or change the audio of a playing video.
 6. WHEN the Element is removed or the standalone app exits a session, THE Player SHALL stop all audio, speech and video, release their sources and abort their requests.
@@ -110,6 +110,7 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 8. WHILE Master_Mute is on, THE Player SHALL start no Foreground_Source and no Interaction_Tone.
 9. WHEN Master_Mute is turned off, THE Player SHALL start no audio automatically.
 10. WHERE a Player volume control is an open decision (Host), THE Element SHALL expose no volume property and the Host SHALL set volume on its own layers.
+11. WHILE browser speech plays, WHEN Pause, `pauseNarration()` or `pauseForegroundAudio()` is activated, THE Player SHALL stop the speech rather than pause it, because browser speech cannot be paused and resumed (V17 in `design.md`). It SHALL not resume the speech automatically, and the line can be heard again with Replay.
 ### Requirement 8: Autoplay, failed assets and retry (Recommendation; follows read-to-me-pilot requirements 8.1, 8.3 and 8.4, which are authoritative)
 **User Story:** As a child, I want the story to stay readable when sound will not play, so that I am never stuck.
 #### Acceptance Criteria
@@ -157,7 +158,7 @@ Product rules stay in `mystira-workspace` and are referenced, not copied: author
 2. WHEN a scene is built from any combination of video class, line clips and Scene_Clip, THE Player SHALL plan at most one voice for each displayed line.
 3. WHILE a Foreground_Source plays under `music="host"` in the reference Host fixture, THE fixture's music gain SHALL be at or below the Duck_Target from 300 ms after `started`, and the audible intelligibility of the approved assets SHALL be confirmed by a person.
 4. WHEN a clip plays, THE Player SHALL show its text in the language of the clip and SHALL show a highlight only for timing that passes read-to-me-pilot requirement 2.
-5. WHEN Pause, Resume and Replay are activated in turn, THE Player SHALL use one media element per line and SHALL leave the position as requirement 7 states.
+5. WHEN Pause, Resume and Replay are activated in turn on a recorded line or a video, THE Player SHALL use one media element per line and SHALL leave the position as requirements 7.1 to 7.3 state. For browser speech, requirement 7.11 applies instead.
 6. WHEN the browser blocks a start, THE Player SHALL meet requirement 8.2.
 7. WHEN a clip or video fails, THE Player SHALL meet requirements 8.3 to 8.6, SHALL make no retry attempt and, while read-to-me-pilot requirement 8.3 is unamended, SHALL show no Retry control.
 8. WHILE Master_Mute is on, THE Player SHALL meet requirement 7.8, and WHEN a Scene_Boundary occurs, THE Player SHALL have no source from the old scene playing within 100 ms, a tolerance proposed as a recommendation.

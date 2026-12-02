@@ -14,7 +14,7 @@ These need no schema change and can be answered in a note beside the story file.
 ## 2. What the current YAML can already represent
 From `schema/story-schema-2.1.json` (the Player mirror) and the Mystira authoring schema (`apps/admin/ui/src/schemas/story-schema.json`):
 - `scenes[].media.audio`: one scene recording, a string or `null`. The Player uses it only when a scene has no `lines`.
-- `scenes[].lines[].audio` and `scenes[].task.audio`: a clip per line and per task, strings or `null`. An alarm sound can be supplied as the `audio` of the narrator "BEEP!" line today.
+- `scenes[].lines[].audio` and `scenes[].task.audio`: a clip per line and per task, strings or `null`. These exist only in the Player's 2.1 YAML, which the Player reads directly. For Player YAML, an alarm sound can be supplied today as the `audio` of the narrator "BEEP!" line. Story uploads cannot use either field yet: the admin authoring schema has neither, and no upload import path for `lines` or `task` was found (see "Import path gaps" below). Both need schema and import support first.
 - `scenes[].music`: `profile`, `continuity`, and optional `priority`, `transition_hint`, `energy`, `ducking`. A story-level `music_palette.tracks_by_profile` lists candidate tracks. The Player only passes the profile to the Host.
 - `scenes[].sound_effects[]`: `track`, `energy`, `loopable`, all required in the Mystira schema. The Player ignores it. In the Mystira App a looping effect carries on through every later scene that omits `sound_effects` or gives an empty list (the two are the same case), and stops only when a later scene lists other effects without it, or when play ends (`SceneAudioOrchestrator.cs` lines 190, 191, 205 to 218, 268, 328 to 348). One-shots fade out over 1.5 s at the next scene (lines 193 to 199).
 - `scenes[].narration_timestamps` and `media.timestamps`: word timing for a scene recording.
@@ -40,7 +40,7 @@ media:
 ```yaml
 stop_sound_effects: all            # or a list of track ids: [rain_loop]
 ```
-- **Rules and default.** `all`, or a non-empty list of unique, non-empty track ids. Absent means no stop, so every existing story keeps its meaning. A malformed value is ignored as a whole and the loops stay as they are.
+- **Rules and default.** `all`, or a non-empty list of unique, non-empty track ids. Absent means no stop, so every existing story keeps its meaning. A malformed value is ignored as a whole, and the scene's `sound_effects` is then handled exactly as it would be without the field.
 - **Effect.** On scene entry the Host fades the named loops, or all loops, over 1.5 s, the fade it already uses. This applies even when the same scene omits `sound_effects` or gives an empty list: carry-forward keeps every loop except the ones a valid `stop_sound_effects` names.
 - **Precedence.** If a scene both lists a track as looping in `sound_effects` and names it in `stop_sound_effects`, the loop keeps playing. A validator warning would help here.
 - **Always stopped, whatever is authored.** Loops stop on exit, unmount, session end, story end and mute. One-shots keep their 1.5 s fade at the next scene.

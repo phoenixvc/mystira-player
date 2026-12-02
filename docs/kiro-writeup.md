@@ -135,6 +135,12 @@ By the time the audio spec was reviewed for merge (PR #48), `dev` had moved on b
 
 Two CodeRabbit findings on the PR were also real. Unescaped `|` characters inside code spans split two table rows into extra columns. And two loop requirements contradicted each other: an empty `sound_effects` kept every loop running, while `stop_sound_effects: all` stopped them all. Carry-forward now yields to a valid loop stop.
 
+CodeRabbit's review of the refreshed head raised three more points that predated the revision, and all three held:
+
+- A malformed `stop_sound_effects` had been written to freeze every loop, which also cancelled the ordinary rule that a scene listing other effects stops loops it does not re-list. Now only the field itself is ignored.
+- The pause and resume criteria covered browser speech, which the Player stops rather than pauses. They now cover recorded clips and video, with speech stated separately.
+- The change request told Story authors to use `lines[].audio` and `task.audio`, which exist only in the Player's own YAML and have no upload path.
+
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.
