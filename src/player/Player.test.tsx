@@ -25,6 +25,8 @@ describe('Player', () => {
       onplay?: () => void;
       ontimeupdate?: () => void;
       pause = vi.fn();
+      removeAttribute = vi.fn();
+      load = vi.fn();
       play = vi.fn().mockResolvedValue(undefined);
       constructor(public src: string) { sounds.push(this); }
     });
@@ -49,6 +51,8 @@ describe('Player', () => {
     vi.stubGlobal('Audio', class {
       constructor(public src: string) { played.push(src); }
       pause = vi.fn(() => { paused.push(this.src); });
+      removeAttribute = vi.fn();
+      load = vi.fn();
       play = vi.fn().mockResolvedValue(undefined);
     });
     const languagePair = vi.fn(() => pair);
@@ -292,6 +296,8 @@ describe('Player', () => {
       onerror?: () => void;
       play() { return new Promise<void>(() => { /* stalled media */ }); }
       pause() { /* cancelled on skip */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const practice: Step = { ...first, node: { ...first.node, lines: [], autoAdvance: true, interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Here is why.', audioUrl: '/why.mp3' } } } } } } } };
     const respond = vi.fn().mockResolvedValue(second);
@@ -333,6 +339,8 @@ describe('Player', () => {
       onerror?: () => void;
       play() { return Promise.reject(new Error('audio failed')); }
       pause() { /* unavailable media */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const practice: Step = { ...first, node: { ...first.node, lines: [], interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Read this explanation.', audioUrl: '/bad.mp3' } } } } } } } };
     const respond = vi.fn().mockResolvedValue(second);
@@ -343,7 +351,7 @@ describe('Player', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(false));
   });
 
-  it('starts speech fallback once when audio reports both error and a rejected play promise', async () => {
+  it('keeps a failed explanation clip silent with its text, speaks nothing instead, and makes Next available', async () => {
     const speak = vi.fn();
     vi.stubGlobal('speechSynthesis', { speak, cancel: vi.fn() });
     vi.stubGlobal('SpeechSynthesisUtterance', class { onend?: () => void; onerror?: () => void; constructor(public text: string) {} });
@@ -354,19 +362,27 @@ describe('Player', () => {
       constructor() { sound = this; }
       play() { return Promise.reject(new Error('audio failed')); }
       pause() { /* unavailable media */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const practice: Step = { ...first, node: { ...first.node, lines: [], interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Read this explanation.', audioUrl: '/bad.mp3' } } } } } } } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(practice), resumeSession: vi.fn(), respond: vi.fn() };
     render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture />);
     fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
     sound?.onerror?.();
-    await waitFor(() => expect(speak).toHaveBeenCalledTimes(1));
+    // Requirement 3.5 and pilot 8.3: a failed clip is not replaced by browser speech and is not retried.
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(false));
+    expect(screen.getByText('Read this explanation.')).toBeTruthy();
+    expect(speak).not.toHaveBeenCalled();
+    expect(screen.queryByRole('button', { name: 'Play' })).toBeNull();
   });
 
   it('keeps scene-line navigation disabled while an explanation is held', async () => {
     vi.stubGlobal('Audio', class {
       play() { return new Promise<void>(() => { /* stalled media */ }); }
       pause() { /* cancelled on skip */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const practice: Step = { ...first, node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'First line.' }, { speakerId: 'narrator', text: 'Second line.' }], interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Explanation.', audioUrl: '/why.mp3' } } } } } } } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(practice), resumeSession: vi.fn(), respond: vi.fn() };
@@ -469,6 +485,8 @@ describe('Player', () => {
       constructor(_url: string) { played.push(this); }
       play() { return Promise.resolve(); }
       pause() { /* stopped between lines */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const narrated: Step = { ...first, node: { ...first.node, lines: [
       { speakerId: 'narrator', text: 'First.', audioUrl: '/first.mp3' },
@@ -494,6 +512,8 @@ describe('Player', () => {
       constructor(readonly url: string) { played.push(this); }
       play() { return this.url === '/guide.mp3' ? new Promise<void>((_resolve, reject) => { rejectGuide = reject; }) : Promise.resolve(); }
       pause() { /* stopped on cleanup */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const narrated: Step = { ...first, node: { ...first.node, type: 'scene', task: { text: 'Look at the gate.', audioUrl: '/guide.mp3' }, lines: [{ speakerId: 'narrator', text: 'Welcome.', audioUrl: '/line.mp3' }] } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(narrated), resumeSession: vi.fn(), respond: vi.fn() };
@@ -511,6 +531,8 @@ describe('Player', () => {
       constructor(url: string) { played.push(url); }
       play() { return Promise.resolve(); }
       pause() { /* stopped on cleanup */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const young: Step = { ...first, ageGroupId: '3-5', node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'Welcome.', audioUrl: '/welcome.mp3' }] } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(young), resumeSession: vi.fn(), respond: vi.fn() };
@@ -531,6 +553,8 @@ describe('Player', () => {
     vi.stubGlobal('Audio', class {
       play() { return new Promise<void>((_resolve, reject) => { rejectPlay = reject; }); }
       pause() { /* stopped on unmount */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const narrated: Step = { ...first, node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'Welcome.', audioUrl: '/welcome.mp3' }] } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(narrated), resumeSession: vi.fn(), respond: vi.fn() };
@@ -617,6 +641,8 @@ describe('Player', () => {
       onended?: () => void;
       onerror?: () => void;
       pause = vi.fn();
+      removeAttribute = vi.fn();
+      load = vi.fn();
       constructor(_url: string) { played.push(this); }
       play() { return Promise.resolve(); }
     });
@@ -656,6 +682,8 @@ describe('Player', () => {
       constructor(_url: string) { played.push(this); }
       play() { return Promise.resolve(); }
       pause() { /* playback cleanup */ }
+      removeAttribute() { /* released */ }
+      load() { /* released */ }
     });
     const node: Step = { ...first, node: { ...first.node, interaction, autoAdvance, lines: [{ speakerId: 'narrator', text: 'Welcome.', audioUrl: '/welcome.mp3' }] } };
     const respond = vi.fn();

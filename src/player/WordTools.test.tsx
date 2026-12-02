@@ -13,6 +13,8 @@ function stubAudio(playResult: () => Promise<void>) {
     onended?: () => void;
     onerror?: () => void;
     pause = vi.fn();
+    removeAttribute = vi.fn();
+    load = vi.fn();
     play = vi.fn(playResult);
     constructor(public src: string) { sounds.push(this); }
   });

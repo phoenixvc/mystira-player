@@ -90,6 +90,8 @@ it('suppresses the replay highlight when the clip is shorter than its timing', (
     duration = 0.5;
     ontimeupdate?: () => void;
     pause = vi.fn();
+    removeAttribute = vi.fn();
+    load = vi.fn();
     play = vi.fn().mockResolvedValue(undefined);
     constructor(public src: string) { sounds.push(this); }
   });

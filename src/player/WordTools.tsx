@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import styles from './LanguageExplorer.module.css';
 import type { AgeGroupId } from '../engine/types';
 import type { LanguagePair } from './LanguageExplorer';
+import { releaseMedia } from '../voice/releaseMedia';
 
 export type SoundSpellingItem = NonNullable<LanguagePair['soundSpelling']>[number];
 type Exercise = { id: string; kind: 'sound' | 'spell'; step: number };
@@ -23,7 +24,8 @@ export function WordTools({ items, locale, ageGroupId, muted, onStart, registerS
   const visible = ageGroupId ? items.filter((item) => item.ageGroups.includes(ageGroupId)) : [];
 
   const stop = useCallback(() => {
-    audio.current?.pause();
+    // Releases the clip's source too, so a stopped exercise stops downloading.
+    releaseMedia(audio.current);
     audio.current = undefined;
     setExercise(undefined);
   }, []);

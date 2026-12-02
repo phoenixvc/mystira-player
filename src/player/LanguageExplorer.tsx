@@ -3,6 +3,7 @@ import styles from './LanguageExplorer.module.css';
 import type { AgeGroupId } from '../engine/types';
 import { timingFitsClip } from './ReadalongText';
 import { WordTools } from './WordTools';
+import { releaseMedia } from '../voice/releaseMedia';
 
 type Locale = 'en' | 'af';
 /** A language that can be shown next to the story's own language. */
@@ -109,7 +110,8 @@ export function LanguageExplorer({ pair, locale, second, ageGroupId, muted, onEx
 
   /** Stops this panel's own replay; word tools are stopped separately so they can start cleanly. */
   const stopComparison = useCallback(() => {
-    audio.current?.pause();
+    // Releases the clip's source too, so a stopped replay stops downloading.
+    releaseMedia(audio.current);
     audio.current = undefined;
     if (speaking.current) { speaking.current = undefined; if (speechAvailable()) speechSynthesis.cancel(); }
     setPlaying(undefined);
