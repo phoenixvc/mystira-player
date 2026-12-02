@@ -7,6 +7,7 @@ import { interactionMode } from './interactionMode';
 import { practiceFeedback } from './feedbackLadder';
 import type { Region } from '../schema/node';
 import { layoutHotspots } from './hotspotLayout';
+import { placeFeedback, type StageBox } from './feedbackPlacement';
 import { SequenceView } from './SequenceView';
 import { InspectView } from './InspectView';
 import { comparedLanguages, LanguageExplorer, type LanguagePair, type SecondLanguage } from './LanguageExplorer';
@@ -105,6 +106,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [selected, setSelected] = useState<Answer>();
   const [wrongTries, setWrongTries] = useState(0);
   const [feedback, setFeedback] = useState<string>();
+  // Wrong-answer feedback for a choice or a tap. It goes on the picture (see placeFeedback); other feedback stays below.
+  const [answerFeedback, setAnswerFeedback] = useState<string>();
+  // A safety net: if new answer feedback is entirely off screen, scroll the least needed to show it. Does nothing when it is visible.
+  const showFeedback = useCallback((element: HTMLElement | null) => {
+    if (!element || typeof element.scrollIntoView !== 'function' || typeof window === 'undefined') return;
+    const box = element.getBoundingClientRect();
+    if (box.bottom <= 0 || box.top >= window.innerHeight) element.scrollIntoView({ block: 'nearest' });
+  }, []);
   const [reveal, setReveal] = useState(false);
   const [sequenceRevealId, setSequenceRevealId] = useState<string>();
   const [inspectRevealIds, setInspectRevealIds] = useState<string[]>([]);
@@ -253,6 +262,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     setSelected(undefined);
     setWrongTries(0);
     setFeedback(undefined);
+    setAnswerFeedback(undefined);
     setReveal(false);
     setSequenceRevealId(undefined);
     setInspectRevealIds([]);
@@ -386,7 +396,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       const count = wrongTries + 1;
       const result = practiceFeedback(interaction.local, id, count);
       setWrongTries(count);
-      setFeedback(afrikaans && result.message.text === 'Not yet. Try again.' ? 'Nog nie. Probeer weer.' : result.message.text);
+      setAnswerFeedback(afrikaans && result.message.text === 'Not yet. Try again.' ? 'Nog nie. Probeer weer.' : result.message.text);
       setReveal(result.revealTarget);
       setWrongMotion(true);
       playReaction(220);
@@ -394,6 +404,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       return;
     }
     setFeedback(undefined);
+    setAnswerFeedback(undefined);
     if (interaction.type === 'hotspots') {
       const spot = interaction.spots.find((item) => item.id === id);
       if (spot?.reveal) {
@@ -546,6 +557,28 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     assigned.add(position);
     return { ...character, position };
   });
+  // Everything on the picture the child can tap or read, which the feedback plate must not cover. Character boxes follow
+  // `.character` and its slots in Player.module.css (27% x 65%, 1% from the bottom). An overlay's size is unknown before
+  // it renders, so it is estimated generously around its anchor.
+  const tapHotspotsOnPicture = node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList;
+  const characterLeft = { left: slotGuide ? 0.085 : 0.02, center: 0.365, right: slotGuide ? 0.645 : 0.71 } as const;
+  const plateTargets: StageBox[] = [
+    ...(tapHotspotsOnPicture ? placedSpots ?? [] : []),
+    ...characters.filter((character) => character.reactions?.length).map((character) => ({ left: characterLeft[character.position], top: 0.34, width: 0.27, height: 0.65 })),
+    ...node.overlays.map((overlay) => { const width = overlay.maxWidth ?? 0.6; const height = 0.2; return { left: overlay.anchor.x - overlay.anchor.x * width, top: overlay.anchor.y - overlay.anchor.y * height, width, height }; }),
+  ];
+  // The plate goes on the picture only when the child answered on the picture. An answer from a list below it (choices,
+  // the object list, a Host list) leaves the page scrolled to that list, so the feedback goes directly under the picture,
+  // next to the list. An unmeasured stage, or targets not yet laid out, also gives `below`.
+  // Worked out from the scene and the stage, not from whether there is feedback, so the live region below stays in one
+  // place for the whole scene and is already there when the text arrives.
+  const platePlacement = tapHotspotsOnPicture && placedSpots ? placeFeedback({ stage: stageSize, narrow, targets: plateTargets }) : 'below';
+  const plateOnPicture = platePlacement !== 'below';
+  // The answer-feedback live region exists while a choice or tap can be answered, empty until there is something to say.
+  const answerRegion = (node.interaction.type === 'choices' || node.interaction.type === 'hotspots') && !held;
+  // A repeated message on the next try must still be a change to be announced, so every second try carries a
+  // zero-width space. The first try is the plain text.
+  const answerText = answerFeedback ? `${answerFeedback}${wrongTries % 2 === 0 ? '\u200B' : ''}` : undefined;
   return <section className={`${styles.player} ${young ? styles.young : ''} ${immersive ? styles.immersive : ''}`} aria-label="Story player" style={{ ...(inheritTheme ? {} : themeStyle(theme)), '--mp-min-target': `${minTarget}px` } as CSSProperties} onPointerDownCapture={() => setHasGesture(true)} onKeyDownCapture={() => setHasGesture(true)}>
     <header className={styles.header}>
       <p className={styles.kicker}>Mystira · The Manor</p>
@@ -553,7 +586,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {step.progress && <p className={styles.progress}>{node.type === 'result' ? afrikaans ? 'Uitslag' : 'Result' : `${afrikaans ? 'Toneel' : 'Scene'} ${step.progress.done + 1} ${afrikaans ? 'van' : 'of'} ${step.progress.total}`}</p>}
     </header>
     <div className={styles.sceneFrame}>
-    <div ref={attachStage} className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && !(event.target as HTMLElement).closest('button')) setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); }}>
+    <div ref={attachStage} className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && !(event.target as HTMLElement).closest('button, [data-feedback-plate]')) setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); }}>
       {node.media.video && !held?.image ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline muted={muted} onEnded={() => { if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
         : (held?.image?.imageUrl ?? node.media.imageUrl) && !imageFailed ? <img className={styles.media} src={held?.image?.imageUrl ?? node.media.imageUrl} alt={held?.image?.alt ?? node.media.alt ?? ''} onError={() => setImageFailed(true)} />
           : <div className={styles.mediaFallback} role="img" aria-label={imageFailed ? held?.image?.alt ?? node.media.alt ?? 'Scene image unavailable' : 'Scene artwork'}>✦</div>}
@@ -567,8 +600,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
       {held?.spot && <div className={styles.hotspotReveal} role="status" style={held.spot.region.shape === 'rect' ? { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` } : { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` }}>{held.spot.imageUrl && <img src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p>{held.spot.text}</p></div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
+      {answerRegion && plateOnPicture && <div className={`${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}`} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <span key={wrongTries} ref={showFeedback} className={styles.feedbackPlateText}>{answerText}</span>}</div>}
       {stagePrompt && prompt}
     </div>
+    {/* No safe place on the picture, an answer from a list, or an unmeasured stage: directly under the picture. */}
+    {answerRegion && !plateOnPicture && <div role="status" aria-atomic="true" data-feedback-plate="below">{answerText && <p key={wrongTries} ref={showFeedback} className={`${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
     {!stagePrompt && prompt}
     <div className={styles.dialogue}>
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
