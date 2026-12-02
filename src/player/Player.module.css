@@ -117,7 +117,6 @@
 .immersive .stage { box-sizing:border-box; width:100%; aspect-ratio:1376/768; border:0; border-radius:.8rem; box-shadow:0 0 0 1px color-mix(in srgb,var(--mp-accent) 35%,transparent),0 12px 36px #0008; }
 /* Never crop the picture (Yolandi, 2 December): a picture or video of another shape is letterboxed in the 1376:768 stage. */
 .immersive .stage video,.immersive .media { object-fit:contain; }
-.rotateHint { margin:.5rem 0 0; padding:.45rem .75rem; border:1px dashed var(--mp-accent); border-radius:var(--mp-radius); color:var(--mp-text); background:var(--mp-surface); }
 .immersive .dialogue { box-sizing:border-box; position:relative; z-index:5; display:grid; grid-template-columns:7.5rem minmax(0,1fr); align-items:center; column-gap:1.25rem; width:96%; max-width:none; margin:.75rem auto 0; padding:.8rem 1.25rem; border:1px solid color-mix(in srgb,var(--mp-accent) 22%,transparent); background:color-mix(in srgb,var(--mp-surface) 94%,#10091f); box-shadow:0 10px 32px #0007; }
 .immersive .dialogue p { margin:.25rem 0; line-height:1.5; }
 .immersive .speaker { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:.3rem; align-self:stretch; padding-right:1rem; border-right:1px solid color-mix(in srgb,var(--mp-accent) 30%,transparent); text-align:center; font-size:.9rem; }
@@ -145,7 +144,6 @@
   .immersive .kicker { grid-column:1 / -1; width:100%; }
   .immersive .stage { border-radius:.5rem; }
   .immersive .task { margin-top:.55rem; }
- 
   .immersive .dialogue { grid-template-columns:1fr; width:100%; margin-top:.55rem; padding:.75rem 1rem; }
   .immersive .speaker { flex-direction:row; justify-content:flex-start; gap:.6rem; padding:0 0 .5rem; border-right:0; border-bottom:1px solid color-mix(in srgb,var(--mp-accent) 30%,transparent); text-align:left; }
   .immersive .speaker img { width:2.5rem; height:2.5rem; }

@@ -65,7 +65,6 @@ function storedSecondLanguage(): SecondLanguage | undefined {
 }
 
 const slots = ['left', 'center', 'right'] as const;
-const PORTRAIT_PHONE = '(max-width:700px) and (orientation:portrait) and (pointer:coarse)';
 
 /**
  * The scene's audio plan (Player audio spec, task 3.1). No approved field classifies a video's sound yet (open decision
@@ -124,17 +123,6 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     try { sessionStorage.setItem(secondLanguageKey, value); } catch { /* storage unavailable: keep the choice in memory */ }
   }, []);
   const [narrow, setNarrow] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia('(max-width:700px)').matches);
-  // A phone held upright (narrow, portrait, touch). Picture-tap scenes ask it to turn sideways (Yolandi, 2 December,
-  // screen-size rule 5). The object list stays usable, so nobody is locked to one orientation (WCAG 2.2 SC 1.3.4).
-  const [portraitPhone, setPortraitPhone] = useState(() => typeof window !== 'undefined' && typeof window.matchMedia === 'function' && window.matchMedia(PORTRAIT_PHONE).matches);
-  useEffect(() => {
-    if (typeof window.matchMedia !== 'function') return;
-    const query = window.matchMedia(PORTRAIT_PHONE);
-    const update = () => setPortraitPhone(query.matches);
-    update();
-    query.addEventListener('change', update);
-    return () => query.removeEventListener('change', update);
-  }, []);
   // The stage's inner size, so tap targets can be placed at full size around their authored centres.
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>();
   const stageObserver = useRef<ResizeObserver | undefined>(undefined);
@@ -793,8 +781,6 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // Full-size targets around their authored centres. When they cannot all fit without overlapping, or the screen is
   // narrow, the scene uses the visible choice list. A stage with no measured size yet keeps the authored boxes.
   const placedSpots = node.interaction.type === 'hotspots' && !narrow && stageSize ? layoutHotspots(node.interaction.spots, stageSize, minTarget) : undefined;
-  // A picture-tap scene: hotspots meant for the picture, not shown as text choices by the Host or the demo.
-  const tapsOnPicture = node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held;
   const hotspotList = narrow || (node.interaction.type === 'hotspots' && !!stageSize && stageSize.width > 0 && !placedSpots);
   const hotspotStyle = (spot: { id: string; region: Region }): CSSProperties => {
     const placed = placedSpots?.find((item) => item.id === spot.id);
@@ -892,7 +878,6 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {answerRegion && <div className={plateOnPicture ? `${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}` : undefined} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <p key={wrongTries} ref={showFeedback} className={plateOnPicture ? styles.feedbackPlateText : `${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
     </div>
     {videoFailed && <p role="status" className={styles.feedback}>{afrikaans ? 'Die video kon nie speel nie. Lees die toneel en gaan dan voort.' : 'The video could not play. Read the scene, then carry on.'}</p>}
-    {portraitPhone && tapsOnPicture && <p className={styles.rotateHint} role="note">{afrikaans ? 'Draai jou foon dwars om op die prent te tik, of kies uit die lys hieronder.' : 'Turn your phone sideways to tap the picture, or choose from the list below.'}</p>}
     {prompt}
     <div className={styles.dialogue}>
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
