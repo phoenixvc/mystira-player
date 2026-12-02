@@ -101,6 +101,7 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 3. THE Player SHALL keep its responsive rules: full-size targets around their authored centres when they fit without overlap, otherwise the visible list of choices, as `layoutHotspots` does on `dev`.
 4. THE Step SHALL carry no timed Hotspot, no Hotspot keyframe and no Hotspot that moves between Shots.
 5. IF a Hotspot region falls outside `[0, 1]` or has zero size, THEN THE Player SHALL reject the Step under requirement 1.5. It SHALL NOT clip or move the region.
+6. IF the picture a Hotspot region belongs to is not the one on screen (it failed to load, or a fallback picture replaced it), THEN THE Player SHALL offer the Hotspots as the visible labelled choice list and SHALL NOT draw any tap target over the replacement picture. On `dev` a failed picture keeps its tap targets over the fallback (design P13), so this is a change.
 
 ### Requirement 9: Audio channels and timing (Recommendation; follows the Player audio spec)
 **User Story:** As a child, I want one voice at a time and sound that matches the scene, so that I can follow it.
@@ -131,6 +132,6 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 ### Requirement 12: Acceptance (Recommendation)
 **User Story:** As the Player owner, I want staged playback proved by tests and a real device, so that a contract on paper is not mistaken for working playback.
 #### Acceptance Criteria
-1. THE Player SHALL have component and Playwright tests, with axe, for: one Shot, several Shots, a failed Layer, unknown required Capability, a malformed Step, more than three characters, a Hotspot outside `[0, 1]`, and a rejected media URL.
+1. THE Player SHALL have component and Playwright tests, with axe, for: one Shot, several Shots, a failed Layer, a failed picture under Hotspots, unknown required Capability, a malformed Step, more than three characters, a Hotspot outside `[0, 1]`, and a rejected media URL.
 2. THE acceptance fixture SHALL be synthetic and invented, with no copied Player art in the Stage Lab or workspace sense and no real child data.
 3. THE project SHALL treat this spec, the Player tests and a headless check as evidence for the Player only. Published-to-Player playback SHALL need a signed-in Host session on a Release and a real-device observation.

@@ -8,7 +8,8 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - Run the node validator on the result of `startSession`, `resumeSession` and `respond`, including a Host-supplied engine (design P5)
     - A failing Step shows the Unsupported_State or the error view, is not rendered, and submits nothing
     - A `notFound` from `respond` replaces the scene with the error view instead of keeping it under an alert (design P12)
-    - _Requirements: 1.4, 1.5, 11.3_
+    - A failed picture turns its hotspots into the visible choice list instead of keeping tap targets over the fallback (design P13)
+    - _Requirements: 1.4, 1.5, 8.6, 11.3_
   - [ ] 1.2 Tighten regions and media URLs
     - Reject a `rect` region outside the picture or of zero size, and a `circle` with zero radius or outside the picture
     - Reject `data:` and `blob:` media URLs and anything that is not `https:` or page-relative (Open decision S5 may change the allowed set)
@@ -36,12 +37,13 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
   - [ ]* 3.2 Write component and property tests for shots
     - **Property 3: Shot fields fall back to the node, never to the previous shot**
     - **Property 4: Answers only on the last shot**
-    - **Validates: Requirements 4.2, 4.5, 4.6, 6.4**
+    - **Property 6: Tap targets sit only over their own picture**
+    - **Validates: Requirements 4.2, 4.5, 4.6, 6.4, 8.6**
 - [ ] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 - [ ] 5. Acceptance
   - [ ] 5.1 Add a synthetic staged-scene fixture and the Playwright checks
-    - One shot, several shots with hotspots on the last, a failed layer, an unknown required Capability, a malformed Step, more than three characters, a region outside the picture, a rejected media URL; axe on each
+    - One shot, several shots with hotspots on the last, a failed layer, a failed last-shot picture (choice list), an unknown required Capability, a malformed Step, more than three characters, a region outside the picture, a rejected media URL; axe on each
     - Invented names and generated images only; no copied Player art
     - Show a test plan for approval before writing any test file
     - _Requirements: 12.1, 12.2_

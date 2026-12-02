@@ -154,7 +154,7 @@ Kiro then drafted a [staged scenes](../.kiro/specs/staged-scenes/requirements.md
 - a tap region may extend past the picture or have zero size;
 - a session that is gone when the child answers leaves the old scene on screen under an alert.
 
-The first contract leaves out keyframe motion, cue timing and 3D, and shots advance with the lines rather than on a timer. Seven decisions are listed with owners, and the two audio schema proposals stay proposals.
+The first contract leaves out keyframe motion, cue timing and 3D, and shots advance with the lines rather than on a timer. Seven decisions are listed with owners, and the two audio schema proposals stay proposals. Codex's review of the PR found that a failed shot picture could leave tap targets over a different view. A failed single picture on `dev` already behaves that way, so the spec now turns the targets into the visible choice list whenever their picture is not the one on screen.
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.

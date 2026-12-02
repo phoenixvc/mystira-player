@@ -20,6 +20,7 @@ The first contract is deliberately small. It carries what the Player already ren
 | P10 | The Player makes no media request of its own beyond the Step's URLs, keeps no state outside `mp:` `sessionStorage` keys, and stops all media on unmount. No URL scheme is checked. | `docs/tech-spec.md` section 12, "Guarantees to hosts"; `src/schema/node-base.ts` |
 | P11 | `Step.prefetch` exists in the type and the Blazor schema; nothing in the Player reads it yet. | `src/engine/types.ts` line 13 |
 | P12 | A failed `startSession` or `resumeSession` shows the error view with no scene. A failed `respond` (other than `conflict` with a current Step) keeps the current scene on screen with an alert; every answer path has already stopped media. | `src/player/Player.tsx` (start effect, `answer`) |
+| P13 | When the scene picture fails, the Player shows its "✦" fallback, but `tapHotspotsOnPicture` does not check `imageFailed`, so the tap targets stay drawn over the fallback. | `src/player/Player.tsx` (`imageFailed`, `tapHotspotsOnPicture`) |
 
 ### Stage Lab `main` at 1509a00 (prototype contract, read only)
 | # | Fact | Source |
@@ -102,7 +103,7 @@ type StepShot = {
 // On the node: media.shots?: StepShot[]  (requires 'stage.shots@1')
 // On the Step: presentation?: StepPresentation
 ```
-- A node with `media.shots` keeps `media.imageUrl` as its poster and fallback picture, so a Player that cannot render shots, or a failed shot picture, still has something true to show.
+- A node with `media.shots` keeps `media.imageUrl` as its poster and fallback picture, so a Player that cannot render shots, or a failed shot picture, still has something to show. The poster may be a different camera view, so tap regions never move onto it: whenever the picture a region belongs to is replaced, the hotspots become the labelled choice list (requirement 8.6).
 - `fromLine` must increase strictly across shots and be less than the number of lines. Without `fromLine`, shots after the first advance by an explicit Next shot control.
 - The interaction, including any hotspots, belongs to the last shot (requirement 4.5).
 
@@ -146,7 +147,7 @@ flowchart TD
   M -- no --> E
   M -- yes --> S[Render]
   S --> F{Asset fails at runtime?}
-  F -- picture --> FP[node fallback picture or the existing picture fallback]
+  F -- picture --> FP[node fallback picture or the existing picture fallback; hotspots become the choice list]
   F -- layer --> FL[omit that layer]
   F -- clip or video --> FA[Player audio spec failure rules]
 ```
@@ -186,10 +187,11 @@ flowchart TD
 - **Property 3: Shot fields fall back to the node, never to the previous shot.** For any shot sequence, the rendered layers, cast and overlays of shot *n* equal shot *n*'s own value or the node's. *Validates 4.2.*
 - **Property 4: Answers only on the last shot.** For any shot sequence, no answer is accepted before the last shot is shown. *Validates 4.5.*
 - **Property 5: Hotspots lie inside the picture.** Every accepted region satisfies `0 <= x`, `x + w <= 1`, `0 <= y`, `y + h <= 1` and has a non-zero size. *Validates 8.5.*
+- **Property 6: Tap targets sit only over their own picture.** For any shot sequence and any set of failed pictures, a tap target is drawn only while the picture its region belongs to is on screen; otherwise the hotspots are the choice list. *Validates 8.6.*
 
 ## Testing strategy
 - Property tests (fast-check) for the Step validator and shot fallback: Properties 1 to 5.
-- Component tests with mocked media for the shot sequence, cuts under reduced motion, a failed Layer, a failed shot picture, Back and resume.
+- Component tests with mocked media for the shot sequence, cuts under reduced motion, a failed Layer, a failed shot picture (hotspots become the choice list), Back and resume.
 - Playwright with axe for the Unsupported_State, a staged scene with three shots and hotspots, and the list fallback on a phone size.
 - Fixtures are synthetic, built from invented names and generated images, with no copied Player art and no real child data.
 - None of these proves published-to-Player playback; that needs a signed-in Host session on a Release and a real device.
