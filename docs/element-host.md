@@ -106,6 +106,9 @@ React hosts use the `onNarration` prop, which receives the same `{ sessionId, no
 - If the browser blocks autoplay, the player shows its own Play control and keeps the text and the Next or choice action visible. It tries again only when the child activates Play.
 - A clip that fails is silent (Silent Mode). The text and Next stay visible, the player makes no retry, and it sends `failed`. By default there is no automatic speech fallback for a failed clip. Whether browser speech is offered in an embedded Read to Me Host is open (requirement 7.6) and needs a Host and Guardian decision. A line that has no clip at all is spoken by browser speech, which `mp-narration` does not report.
 - A hidden tab, or a pause the player did not ask for, behaves as Pause. Resume is offered and nothing resumes the clip when the tab becomes visible again.
+- The same rules apply to a correct answer's explanation clip: a blocked one offers Play and keeps Next usable, and a failed one stays silent with its text. Neither is spoken instead, and neither is retried by itself.
+- A scene video that fails to load or play is replaced by the scene picture and a readable notice. The scene text, Next, the choices and Skip video stay usable, and the player does not try the video again. There is no Retry control for a failed clip or video. A video loads only its metadata until it is played.
+- When the player stops a clip, a video leaves the page or the element is removed, the player releases the media source so the download stops.
 - The player submits `continue` for auto-advance only when a recorded clip ends on the last line of a scene that has `autoAdvance` and a `continue` interaction, and narration is on. Speech finishing never advances a scene.
 
 ### Host-owned music
