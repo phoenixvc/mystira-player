@@ -319,6 +319,40 @@ describe('ForegroundArbiter store', () => {
       expect(shared.playing).toBe(true);
     });
 
+    it('delivers the pause before a listener resumes, stops or releases the same grant, so the source ends as the arbiter says', () => {
+      const cases = [
+        { reaction: 'resume', commands: ['pause'], source: 'playing', holder: 'playing' },
+        { reaction: 'resume-then-pause', commands: ['pause', 'pause'], source: 'paused', holder: 'paused' },
+        { reaction: 'stopAll', commands: ['pause', 'stop'], source: 'stopped', holder: undefined },
+        { reaction: 'release', commands: ['pause'], source: 'stopped', holder: undefined },
+      ] as const;
+      for (const c of cases) {
+        const arbiter = new ForegroundArbiter();
+        const commands: string[] = [];
+        let sourceStatus = 'stopped';
+        const outcome = arbiter.request('video', {
+          pause: () => { commands.push('pause'); sourceStatus = 'paused'; },
+          stop: () => { commands.push('stop'); sourceStatus = 'stopped'; },
+        });
+        if (!outcome.granted) throw new Error('expected a grant');
+        sourceStatus = 'playing';
+        let reacted = false;
+        arbiter.subscribe(() => {
+          if (reacted || arbiter.getSnapshot().holder?.status !== 'paused') return;
+          reacted = true;
+          if (c.reaction === 'stopAll') arbiter.stopAll();
+          else if (c.reaction === 'release') { sourceStatus = 'stopped'; arbiter.release(outcome.grant); }
+          else {
+            if (arbiter.resume(outcome.grant)) sourceStatus = 'playing';
+            if (c.reaction === 'resume-then-pause') arbiter.pauseAll();
+          }
+        });
+        arbiter.pauseAll();
+        expect({ reaction: c.reaction, commands, source: sourceStatus, holder: arbiter.getSnapshot().holder?.status })
+          .toEqual({ reaction: c.reaction, commands: [...c.commands], source: c.source, holder: c.holder });
+      }
+    });
+
     it('never pauses or stops a source after a later grant has been handed out to start, whatever the listener does', () => {
       const action = fc.constantFrom('none', 'request-video', 'request-clip', 'request-speech');
       const command = fc.constantFrom('request', 'stopAll', 'pauseAll', 'mute');
