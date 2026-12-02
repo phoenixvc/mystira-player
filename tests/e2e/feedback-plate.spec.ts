@@ -193,6 +193,19 @@ test('a small overlay in the top-left corner still leaves the top centre for the
   await expect(player.locator('[data-feedback-plate]')).toHaveAttribute('data-feedback-plate', 'top-center');
 });
 
+test('crossing the phone breakpoint with feedback showing keeps the same live region and only moves it', async ({ page }) => {
+  await openPartyTable(page, { width: 1920, height: 1080 });
+  await page.getByRole('button', { name: 'The bowl of sweets', exact: true }).click();
+  await expect(feedback(page)).toHaveAttribute('data-feedback-plate', 'top-center');
+  const region = await feedback(page).elementHandle();
+  const text = await feedback(page).textContent();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(feedback(page)).toHaveAttribute('data-feedback-plate', 'below');
+  expect(await region!.evaluate((el) => el.isConnected && el.getAttribute('data-feedback-plate'))).toBe('below');
+  expect(await feedback(page).textContent()).toBe(text);
+  expect(await page.getByRole('status').count()).toBe(1);
+});
+
 test('reduced motion removes the plate animation; without it the fade runs', async ({ page }) => {
   const animationName = () => feedbackBox(page).evaluate((el) => getComputedStyle(el).animationName);
   await openPartyTable(page, { width: 1920, height: 1080 });

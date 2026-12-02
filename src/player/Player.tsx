@@ -609,6 +609,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {step.progress && <p className={styles.progress}>{node.type === 'result' ? afrikaans ? 'Uitslag' : 'Result' : `${afrikaans ? 'Toneel' : 'Scene'} ${step.progress.done + 1} ${afrikaans ? 'van' : 'of'} ${step.progress.total}`}</p>}
     </header>
     <div className={styles.sceneFrame}>
+    <div className={styles.stageWrap}>
     <div ref={attachStage} className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && !(event.target as HTMLElement).closest('button, [data-feedback-plate]')) { setAnswerFeedback(undefined); setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); } }}>
       {node.media.video && !held?.image ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline muted={muted} onEnded={() => { if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
         : (held?.image?.imageUrl ?? node.media.imageUrl) && !imageFailed ? <img className={styles.media} src={held?.image?.imageUrl ?? node.media.imageUrl} alt={held?.image?.alt ?? node.media.alt ?? ''} onError={() => setImageFailed(true)} />
@@ -623,11 +624,12 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
       {held?.spot && <div className={styles.hotspotReveal} role="status" style={held.spot.region.shape === 'rect' ? { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` } : { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` }}>{held.spot.imageUrl && <img src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p>{held.spot.text}</p></div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
-      {answerRegion && plateOnPicture && <div className={`${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}`} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <span key={wrongTries} ref={showFeedback} className={styles.feedbackPlateText}>{answerText}</span>}</div>}
       {stagePrompt && prompt}
     </div>
-    {/* No safe place on the picture, an answer from a list, or an unmeasured stage: directly under the picture. */}
-    {answerRegion && !plateOnPicture && <div role="status" aria-atomic="true" data-feedback-plate="below">{answerText && <p key={wrongTries} ref={showFeedback} className={`${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
+    {/* One live region for the whole scene, in one place in the DOM. Only its look changes with the placement: a plate on
+        the picture (absolutely positioned over the stage) or a box directly under it. It never unmounts and remounts. */}
+    {answerRegion && <div className={plateOnPicture ? `${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}` : undefined} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <p key={wrongTries} ref={showFeedback} className={plateOnPicture ? styles.feedbackPlateText : `${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
+    </div>
     {!stagePrompt && prompt}
     <div className={styles.dialogue}>
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}

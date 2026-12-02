@@ -25,11 +25,15 @@
 .overlay { position:absolute; box-sizing:border-box; width:max-content; max-width:100%; max-height:100%; overflow:auto; pointer-events:auto; background:var(--mp-overlay); color:var(--mp-text); border:1px solid var(--mp-accent); border-radius:.8rem; padding:.45rem .7rem; line-height:1.35; box-shadow:0 2px 12px #0008; }
 .overlay:focus-visible { outline:3px solid #fff; outline-offset:-3px; }
 /* Wrong-answer feedback on the picture. Size caps match FEEDBACK_PLATE in feedbackPlacement.ts (448px or 50% wide, 88px tall, 12px inset). */
-.feedbackPlate { position:absolute; z-index:4; top:12px; box-sizing:border-box; width:max-content; max-width:min(50%,448px); pointer-events:none; }
+/* The stage and the answer-feedback region share this box, so one region can sit on the picture or directly under it. */
+.stageWrap { position:relative; width:min(100%,960px); }
+.stageWrap > .stage { width:100%; }
+.immersive .stageWrap { width:100%; }
+.feedbackPlate { position:absolute; z-index:6; top:12px; box-sizing:border-box; width:max-content; max-width:min(50%,448px); pointer-events:none; }
 .plate-top-center { left:50%; transform:translateX(-50%); }
 .plate-top-left { left:12px; }
 .plate-top-right { right:12px; }
-.feedbackPlateText { display:block; box-sizing:border-box; max-height:88px; overflow:auto; pointer-events:auto; padding:.55rem .9rem; border:1px solid var(--mp-accent); border-left:4px solid var(--mp-accent); border-radius:.9rem; background:color-mix(in srgb,var(--mp-surface) 96%,transparent); color:var(--mp-text); line-height:1.35; text-align:center; box-shadow:0 4px 16px #000a; animation:plateIn .2s ease-out; }
+.feedbackPlateText { display:block; box-sizing:border-box; margin:0; max-height:88px; overflow:auto; pointer-events:auto; padding:.55rem .9rem; border:1px solid var(--mp-accent); border-left:4px solid var(--mp-accent); border-radius:.9rem; background:color-mix(in srgb,var(--mp-surface) 96%,transparent); color:var(--mp-text); line-height:1.35; text-align:center; box-shadow:0 4px 16px #000a; animation:plateIn .2s ease-out; }
 @keyframes plateIn { from { opacity:0; transform:translateY(-4px); } to { opacity:1; transform:none; } }
 @media (prefers-reduced-motion:reduce) { .feedbackPlateText { animation:none; } }
 .feedback.feedbackBelow { margin-top:.6rem; }
