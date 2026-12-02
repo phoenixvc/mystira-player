@@ -76,6 +76,18 @@ describe('wrong-answer feedback region', () => {
     expect(region()?.textContent).toBe('');
   });
 
+  it('replaces an earlier "Nothing here" with the feedback for a later wrong answer, and the other way round', async () => {
+    await mount(hotspots({ correctId: 'crow' }));
+    fireEvent.click(screen.getByRole('img', { name: 'A room' }));
+    expect(await screen.findByText('Nothing here')).toBeTruthy();
+    await tap('The dog');
+    expect(screen.queryByText('Nothing here')).toBeNull();
+    expect(region()?.textContent).toBe('Not yet. Try again.');
+    fireEvent.click(screen.getByRole('img', { name: 'A room' }));
+    expect(await screen.findByText('Nothing here')).toBeTruthy();
+    expect(region()?.textContent).toBe('');
+  });
+
   it('adds no answer region to a sequence scene, whose feedback stays beside its widget', async () => {
     await mount({ ...base, node: { ...base.node, interaction: { type: 'sequence', items: [{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }], local: { order: ['a', 'b'] } } } });
     expect(region()).toBeNull();

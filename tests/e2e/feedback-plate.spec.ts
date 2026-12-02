@@ -125,10 +125,11 @@ test('axe finds no violations with the plate shown, and the plate text keeps at 
   expect(results.violations).toEqual([]);
 });
 
-test('the plate keeps at least 4.5:1 contrast in the Mystira light theme', async ({ page }) => {
+/** A hotspot scene in the `<mystira-player>` element, served by page.route, with optional authored overlays. */
+async function openHarness(page: Page, overlays: unknown[] = []) {
   const step = {
     sessionId: 's1', version: '1', ageGroupId: '6-9', players: [],
-    node: { type: 'scene', id: 'room', title: 'The room', media: { alt: 'A room' }, characters: [], speakers: [], lines: [], overlays: [],
+    node: { type: 'scene', id: 'room', title: 'The room', media: { alt: 'A room' }, characters: [], speakers: [], lines: [], overlays,
       interaction: { type: 'hotspots', spots: [
         { id: 'crow', label: 'The crow', region: { shape: 'rect', x: .7, y: .6, w: .15, h: .2 } },
         { id: 'dog', label: 'The dog', region: { shape: 'rect', x: .1, y: .6, w: .2, h: .25 } },
@@ -147,11 +148,49 @@ test('the plate keeps at least 4.5:1 contrast in the Mystira light theme', async
     </script></body></html>` }));
   await page.setViewportSize({ width: 1440, height: 1000 });
   await page.goto('/feedback-plate-harness.html');
-  const player = page.locator('mystira-player');
+  return page.locator('mystira-player');
+}
+
+test('the plate keeps at least 4.5:1 contrast in the Mystira light theme', async ({ page }) => {
+  const player = await openHarness(page);
   await player.getByRole('button', { name: 'The dog' }).click();
   const plate = player.locator('[data-feedback-plate]');
   await expect(plate).not.toHaveAttribute('data-feedback-plate', 'below');
   expect(await worstPlateContrast(plate.locator(':scope > *').first())).toBeGreaterThanOrEqual(4.5);
+});
+
+test('a long overlay across the top of the picture is measured, and the plate never covers its text', async ({ page }) => {
+  const longText = 'A long authored caption that runs across almost the whole width of the picture and wraps onto more than one line here.';
+  const player = await openHarness(page, [{ id: 'cap', text: longText, anchor: { x: 0, y: 0 }, align: 'start', style: 'caption' }]);
+  await player.getByRole('button', { name: 'The dog' }).click();
+  const region = player.locator('[data-feedback-plate]');
+  await expect(region).toContainText('Not yet. Try again.');
+  const overlay = await rect(player.getByText(longText));
+  const plate = await rect(region.locator(':scope > *').first());
+  const overlap = plate.left < overlay.right && overlay.left < plate.right && plate.top < overlay.bottom && overlay.top < plate.bottom;
+  expect(overlap, `placement ${await region.getAttribute('data-feedback-plate')}`).toBe(false);
+});
+
+test('a narrow, tall overlay is measured where it really reaches, so the plate does not cover its wrapped text', async ({ page }) => {
+  // An estimate of 20% height would put this caption below the plate's band; its wrapped text actually reaches up into it.
+  const tallText = 'This caption is narrow on purpose, so its words wrap onto many short lines and the box grows much taller than a fixed guess would allow, reaching up towards the top of the picture where the plate would go.';
+  const player = await openHarness(page, [{ id: 'tall', text: tallText, anchor: { x: 0.5, y: 0.3 }, align: 'center', style: 'callout', maxWidth: 0.15 }]);
+  await player.getByRole('button', { name: 'The dog' }).click();
+  const region = player.locator('[data-feedback-plate]');
+  await expect(region).toContainText('Not yet. Try again.');
+  const overlay = await rect(player.getByText(tallText));
+  const plate = await rect(region.locator(':scope > *').first());
+  const stage = await rect(player.locator('[data-overlay]').locator('xpath=ancestor::div[1]'));
+  // The overlay really does reach into the plate's band, so the old 20% estimate would have been wrong here.
+  expect(overlay.top - stage.top).toBeLessThan(100);
+  const overlap = plate.left < overlay.right && overlay.left < plate.right && plate.top < overlay.bottom && overlay.top < plate.bottom;
+  expect(overlap, `placement ${await region.getAttribute('data-feedback-plate')}`).toBe(false);
+});
+
+test('a small overlay in the top-left corner still leaves the top centre for the plate', async ({ page }) => {
+  const player = await openHarness(page, [{ id: 'tag', text: 'Hall', anchor: { x: 0, y: 0 }, align: 'start', style: 'label' }]);
+  await player.getByRole('button', { name: 'The dog' }).click();
+  await expect(player.locator('[data-feedback-plate]')).toHaveAttribute('data-feedback-plate', 'top-center');
 });
 
 test('reduced motion removes the plate animation; without it the fade runs', async ({ page }) => {
