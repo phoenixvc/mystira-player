@@ -102,7 +102,8 @@ describe('core preview', () => {
     render(React.createElement(App));
     await waitFor(() => expect(screen.getByRole('option', { name: 'Assessment · Spec 2' }).hasAttribute('disabled')).toBe(false));
     fireEvent.change(screen.getByLabelText('Entry point'), { target: { value: 'assessment' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Start preview' }));
+    // Yolandi's ruling (desktop review, PDF p. 9): the assessment entry starts with "Start assessment".
+    fireEvent.click(screen.getByRole('button', { name: 'Start assessment' }));
     await screen.findByRole('heading', { name: 'Question' });
     expect(assessmentStart).toHaveBeenCalledWith(expect.objectContaining({ activityId: 'lesson', players: [{ type: 'Profile', profileId: 'child' }], startNodeId: 'assessment' }), expect.anything());
     fireEvent.change(screen.getByLabelText('Entry point'), { target: { value: 'follow-up' } });
