@@ -78,7 +78,8 @@ function silentWav(seconds: number, sampleRate = 8000): Buffer {
 /** The step the host engine returns: the production compiler's output for the YAML above. */
 async function compiledStep() {
   const story = StoryYamlSchema.parse(parse(STORY_YAML));
-  return new LocalEngine(story).startSession({ activityId: story.title, players: [] });
+  // The scene has no authored `lines`; like the demo loader, ask for the unresolved demo narration (S8, speechIntent.ts).
+  return new LocalEngine(story, [], undefined, 'demo-narration').startSession({ activityId: story.title, players: [] });
 }
 
 function hostPage(step: unknown): string {

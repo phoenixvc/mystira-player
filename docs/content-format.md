@@ -320,4 +320,12 @@ A Kiro hook and a CI step run `scripts/check-content.py schema/story-schema-2.1.
 - any interaction the build does not support raises a warning, not a failure;
 - demo profiles hold only the fields in section 8, and every version they name exists.
 
+**This check is not a publication check.** A passing problem count says nothing about whether a story can publish, and every run says so (`publication: not checked`). Add `--publication` to count publication holds as problems. The holds come from the speech rule agreed by Story, Admin/Host and the Player (S8, staged-scenes requirement 13.13):
+
+- `lines: []` is intended silence: no dialogue line and no narration from `description`. The scene's `task`, question and feedback still speak.
+- A scene with **no `lines` key** has unresolved speech intent and cannot publish until its content owner supplies lines or approves `lines: []`. The local demo still narrates its `description` (with its clip), as labelled unresolved demo behaviour; a Host never derives speech from `description`.
+- `lines: []` beside a recorded `media.audio` clip cannot publish until the clip is classified: speech moves to authored `lines` with their own audio, and a non-speech effect becomes a Host-played cue.
+
+`python -m unittest scripts/test_check_content.py` tests these holds.
+
 The schema in this repository is the **player view**: it accepts every Mystira story, describes the fields above, and accepts engine fields as opaque values. Mystira's own importer validates against the full schema, which this repository does not carry.

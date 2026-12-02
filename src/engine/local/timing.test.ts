@@ -71,7 +71,8 @@ describe('compileScene timing wiring', () => {
   const scene = { ...source, interaction: undefined, branches: [], lines: undefined, media: { ...source.media, audio: '/line.mp3' }, narration_timestamps: timings };
 
   it('sets wordTimings only on the narrator line', () => {
-    const node = compileScene(scene, story);
+    // Absent `lines` gives a Narrator line only under the local demo's unresolved demo narration (S8).
+    const node = compileScene(scene, story, [], undefined, undefined, undefined, 'demo-narration');
     expect(node.lines).toHaveLength(1);
     expect(node.lines[0]).toMatchObject({ speakerId: 'narrator', audioUrl: '/line.mp3', wordTimings: timings });
   });

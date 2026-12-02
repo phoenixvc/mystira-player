@@ -151,7 +151,9 @@ demo:
 /** The same path the app uses: YAML text, schema parse, LocalEngine, rendered Player. The clip is the first Audio created. */
 async function mountCompiled(options: SceneOptions) {
   const story = StoryYamlSchema.parse(parse(storyYaml(options)));
-  const engine = new LocalEngine(story);
+  // The demo loader's unresolved demo narration: these scenes have no authored `lines`, so the clip and description
+  // become the Narrator line only under `demo-narration` (S8, speechIntent.ts).
+  const engine = new LocalEngine(story, [], undefined, 'demo-narration');
   const respond = vi.spyOn(engine, 'respond');
   const view = render(<Player engine={engine} startRequest={{ activityId: story.title, players: [] }} initialGesture />);
   await screen.findByRole('heading', { name: 'At the gate' });

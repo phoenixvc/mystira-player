@@ -46,7 +46,9 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - Play `question.audioUrl` for checks
     - _Requirements: 13.2, 13.3, 13.4, 13.6_
   - [ ] 3a.2 Give `LocalEngine` the same presentation from the agreed Story fields
-    - Unblocked: S8 locked 2026-12-02 (13.13). Its own slice, with its own test plan and review. Keeps the demo and Host paths equal. Fire Door demo scenes keep their current behaviour until their individual content rulings arrive; the description-based check questions stay a known demo-only limitation
+    - Unblocked: S8 locked 2026-12-02 (13.13). Keeps the demo and Host paths equal
+    - Done (S8 slice): `lines: []` compiles to no line and never plays a `media.audio` clip; absent `lines` gives no line by default, and only the local demo loader keeps its Narrator line from `description`, labelled unresolved demo behaviour (`speechIntent.ts`); `check-content.py --publication` rejects absent `lines` and `lines: []` beside a recorded clip, and the default check says publication is not checked
+    - Still open: second-wrong teaching scene, one selected result line, and the approved question field (blocked on Story's short-question field and approved q1 to q3 copy; check questions stay the scene description, a demo-only limitation). Fire Door demo scenes keep their narration until their individual content rulings arrive
     - Second-wrong teaching scene, approved question field, one selected result line, `lines: []` silent
     - _Requirements: 13.5, 13.6, 13.7, 13.8_
   - [ ]* 3a.3 Write tests for feedback, assessment and score
