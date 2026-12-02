@@ -189,14 +189,14 @@ The Player-owned fixture is [`fixtures/feedback-steps.v1.proposed.json`](fixture
 | Right practice try and object reveal | **Amended** | Same node id, new `version`, `feedback: { outcome: 'correct', answerId, lines }`, `interaction: { type: 'continue' }`. No spot `reveal` and no `interaction.local` in a Host Step. |
 | Task, question, reveal and hint speakers | **Amended** | `task.speakerId`, `question.speakerId` and feedback `lines[].speakerId`, each resolving to `node.speakers`. Reveals and hints travel as feedback lines, so they need no field of their own. |
 | Score-dependent result dialogue | **Accepted** | One selected line or sequence in `result.lines`. `correctFirstTry` and `total` stay public, as the child's own count; PROPOSAL: both optional together. |
-| `lines: []` | **Accepted** | Always present; `[]` is silent. |
+| `lines: []` | **Accepted** | Always present; `[]` is silent, even beside an authored `media.audio` clip. A Step has no scene-audio field (13.13). |
 | Scene-start effects | **Accepted, timing added** | No Step field. The Host starts the effect on `mp-node-enter`, only after a gesture, and stops it on the next node, mute, unmount and session end. `suppress_narrator_line` arrives as `lines: []`. |
 | Replay and resume | **Added** | Replay plays the whole feedback sequence while it is shown. `resumeSession` returns the last Step with the same `version`, and it is spoken again only after a gesture. |
 | Unsupported capability | **Added** | `presentation.requires` lists `feedback.lines@1` and `speakers.bound@1` whenever those fields are present. A Player without them shows the Unsupported_State and submits nothing. |
 
 Fixture changes for #5667: add `question.speakerId` and `presentation.requires` to `check-1:1`; add the three practice Steps (answerable, wrong with two speakers, correct with `continue`); add the silent start-cue scene; keep the teaching and result Steps as they are.
 
-`LocalEngine` (the demo and fixture path) must give the same presentation from the same Story fields. That is Player work once #5666 is agreed, under Open decision S8: today `lines: []` and absent `lines` both become a Narrator line made from `description`, and a check question is taken from `description`.
+`LocalEngine` (the demo and fixture path) must give the same presentation from the same Story fields (task 3a.2). Story's authoring slice merged in workspace #5666 (`28619fa5`); that merge does not make the real Fire Door YAML playable. Known divergence until 3a.2: today `lines: []` and absent `lines` both become a Narrator line made from `description`, and a check question is taken from `description`. No more playback work starts until the Host records its S8 position.
 
 ## Alternatives considered
 | Question | Options | Choice and why |
@@ -217,9 +217,8 @@ Fixture changes for #5667: add `question.speakerId` and `presentation.requires` 
 | S5 | Allowed media URL schemes and minimum URL lifetime. | App host and Admin media owners | `https:` or page-relative only; lifetime at least the Step |
 | S6 | How a takedown reaches a running session. | Admin and App owners | Next Engine response returns an error |
 | S7 | Whether `circle` regions are allowed in staged scenes (Stage Lab emits rectangles only). | Player owner | Allowed, as on `dev` |
-
-| S8 | How `LocalEngine` treats Story `lines`: explicit `[]` is silent; absent `lines` with `media.audio` keeps the Read to Me scene clip (its text is the recorded script); absent `lines` without `media.audio` gives no line. Whether Story rejects `lines: []` beside `media.audio`. | Story owner with Player owner | Current behaviour; no change |
-| S9 | Whether feedback with a speaker replaces the on-picture plate (#67) for picture taps, as Yolandi ruled for choice and order scenes. | Jurie with Yolandi | Plate for picture taps, speaker box for the rest |
+| S8 | `lines: []` beside a recorded clip, absent `lines`, unclassified clip speech, and `suppress_narrator_line`. Ruling in 13.13: `[]` is silent; an unclassified clip blocks publication; absent `lines` cannot publish; option A for `suppress_narrator_line`. Story accepted (#5666 `fd19cefe`); Player accepted (this spec); Admin/Host position not yet recorded on the joint thread. | Story, Admin/Host and Player owners | Not locked until the Host replies; `LocalEngine` keeps its current behaviour, and no more playback work starts |
+| S9 | **Decided** (Player #75, merged `eff0065`): all answer feedback, wrong and right, sits under the picture in one live region at every size; the on-picture plate (#67) is gone. | Jurie with Yolandi | — |
 | S10 | Whether the standalone demo, which has no Host, should play scene-start effects such as the smoke alarm (Player audio O4). | Jurie | No effect in the standalone demo |
 
 ## Relationship to other specs

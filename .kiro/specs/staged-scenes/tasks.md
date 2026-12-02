@@ -40,18 +40,19 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - **Property 6: Tap targets sit only over their own picture**
     - **Validates: Requirements 4.2, 4.5, 4.6, 6.4, 8.6**
 - [ ] 3a. Feedback, assessment and score presentation
-  - [ ] 3a.1 Add `speakerId` to task, check question, hotspot reveal and feedback lines; add reveal `audioUrl`; add `node.feedback`
-    - Blocked until Story #5666 and Host #5667 agree the fields, and S4 names the Capability
+  - [x] 3a.1 Add `speakerId` to task, check question, hotspot reveal and feedback lines; add reveal `audioUrl`; add `node.feedback`
+    - Done in Player #73 (`d8bbf5b`): `checkStep`, `feedback.lines@1` and `speakers.bound@1`. Fixture speakers synced with Host #5667 `e6d6078a4` (Ghost)
     - Speaker box, in-order speech through the arbiter, Replay of the whole sequence; no local selection of lines
     - Play `question.audioUrl` for checks
     - _Requirements: 13.2, 13.3, 13.4, 13.6_
   - [ ] 3a.2 Give `LocalEngine` the same presentation from the agreed Story fields
-    - Blocked until S8 and #5666 are settled; keeps the demo and Host paths equal
+    - Blocked until the Host records its S8 position (13.13); #5666 merged as `28619fa5`. Keeps the demo and Host paths equal
     - Second-wrong teaching scene, approved question field, one selected result line, `lines: []` silent
     - _Requirements: 13.5, 13.6, 13.7, 13.8_
   - [ ]* 3a.3 Write tests for feedback, assessment and score
     - The #5667 fixture Steps as Player fixtures; a Step scan for private keys; speaker mismatch rejected; second wrong never advances without Next; `lines: []` silent
-    - **Validates: Requirements 13.1 to 13.9**
+    - Partly done in #73 (the fixture Steps, speaker mismatch, unsupported capability); the rest waits for 3a.2
+    - **Validates: Requirements 13.1 to 13.9, 13.13**
 - [ ] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 - [ ] 5. Acceptance

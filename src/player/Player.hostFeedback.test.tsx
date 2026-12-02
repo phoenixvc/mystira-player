@@ -68,7 +68,7 @@ describe('speaker-bound prompts', () => {
   it('shows who asks the task, and sends the try to the Host because the Step has no answer key', async () => {
     const respond = vi.fn().mockResolvedValue(fixtureStep('practice: wrong try'));
     mount(fixtureStep('practice: first'), respond);
-    expect((await screen.findByText('Find the hazard. Tap it.')).parentElement?.textContent).toBe('Guide: Find the hazard. Tap it.');
+    expect((await screen.findByText('Find the hazard. Tap it.')).parentElement?.textContent).toBe('Ghost: Find the hazard. Tap it.');
     fireEvent.click(screen.getByRole('button', { name: 'The jar' }));
     await waitFor(() => expect(respond).toHaveBeenCalledTimes(1));
     expect(respond.mock.calls[0]![1]).toMatchObject({ nodeId: 'hazard', version: 'hazard:1', answer: { kind: 'choice', choiceId: 'jar' } });
@@ -77,7 +77,7 @@ describe('speaker-bound prompts', () => {
 
   it('shows who asks the check question', async () => {
     mount(fixtureStep('check: attempt 1'));
-    expect((await screen.findByText('Which object should move away from the heat?')).parentElement?.textContent).toBe('Guide: Which object should move away from the heat?');
+    expect((await screen.findByText('Which object should move away from the heat?')).parentElement?.textContent).toBe('Ghost: Which object should move away from the heat?');
   });
 });
 
@@ -85,7 +85,7 @@ describe('Host-selected feedback', () => {
   it('speaks wrong feedback in order, in each speaker\'s box, hides the prompt meanwhile, then brings it back', async () => {
     mount(fixtureStep('practice: wrong try'));
     await waitFor(() => expect(spoken()).toEqual(['A jar is safe.']));
-    expect(screen.getByText('Guide')).toBeDefined();
+    expect(screen.getByText('Ghost')).toBeDefined();
     expect(screen.queryByText('Find the hazard. Tap it.')).toBeNull();
     endSpeech();
     await waitFor(() => expect(spoken()).toEqual(['A jar is safe.', 'Look near the heat.']));
@@ -129,7 +129,7 @@ describe('Host-selected feedback', () => {
   it('plays a correct reveal\'s clip, then offers only Next', async () => {
     const respond = vi.fn().mockResolvedValue(fixtureStep('result:'));
     mount(fixtureStep('practice: right try'), respond);
-    await waitFor(() => expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['https://media.example/clips/guide-paper.mp3']));
+    await waitFor(() => expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['https://media.example/clips/ghost-paper.mp3']));
     expect(screen.getAllByText('Paper near heat can catch fire.').length).toBeGreaterThan(0);
     expect(screen.queryByRole('button', { name: 'The papers' })).toBeNull();
     expect(screen.queryByText('Find the hazard. Tap it.')).toBeNull();

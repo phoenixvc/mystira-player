@@ -35,7 +35,7 @@ const player = (page: Page) => page.locator('mystira-player');
 
 test('a wrong try returns Host feedback in the speaker box, with both speakers and the question still answerable', async ({ page }) => {
   await open(page, step('practice: first'), step('practice: wrong try'));
-  await expect(player(page).getByText('Guide:')).toBeVisible();
+  await expect(player(page).getByText('Ghost:')).toBeVisible();
   await player(page).getByRole('button', { name: 'The jar' }).click();
   await expect(player(page).getByText('A jar is safe.', { exact: true })).toBeVisible();
   await expect.poll(() => page.evaluate(() => (window as unknown as { answers: unknown[] }).answers)).toEqual([{ kind: 'choice', choiceId: 'jar' }]);

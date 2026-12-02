@@ -1,5 +1,5 @@
 {
-  "fixtureStatus": "Player-owned decision on workspace #5667, 2026-12-02. Synthetic wording; invented names. Fields marked PROPOSAL in requirement 13 are not in the Player schema yet.",
+  "fixtureStatus": "Player-owned decision on workspace #5667, 2026-12-02. Steps synced with the Host projection at #5667 e6d6078a4 (equal by parsed JSON): Ghost replaces the synthetic Guide under Yolandi's 2 December voice ruling. Synthetic wording; invented names.",
   "decision": "amended",
   "steps": [
     {
@@ -9,9 +9,9 @@
         "presentation": { "requires": ["speakers.bound@1"] },
         "node": {
           "id": "hazard", "type": "scene", "media": {}, "characters": [], "overlays": [],
-          "speakers": [{ "id": "guide", "name": "Guide", "colour": "#6D46C5" }, { "id": "caller", "name": "Caller", "colour": "#2F7D5B" }],
+          "speakers": [{ "id": "ghost", "name": "Ghost", "colour": "#6D46C5" }, { "id": "caller", "name": "Caller", "colour": "#2F7D5B" }],
           "lines": [],
-          "task": { "text": "Find the hazard. Tap it.", "speakerId": "guide" },
+          "task": { "text": "Find the hazard. Tap it.", "speakerId": "ghost" },
           "interaction": { "type": "choices", "options": [{ "id": "paper", "label": "The papers" }, { "id": "jar", "label": "The jar" }] }
         }
       }
@@ -23,12 +23,12 @@
         "presentation": { "requires": ["speakers.bound@1", "feedback.lines@1"] },
         "node": {
           "id": "hazard", "type": "scene", "media": {}, "characters": [], "overlays": [],
-          "speakers": [{ "id": "guide", "name": "Guide", "colour": "#6D46C5" }, { "id": "caller", "name": "Caller", "colour": "#2F7D5B" }],
+          "speakers": [{ "id": "ghost", "name": "Ghost", "colour": "#6D46C5" }, { "id": "caller", "name": "Caller", "colour": "#2F7D5B" }],
           "lines": [],
-          "task": { "text": "Find the hazard. Tap it.", "speakerId": "guide" },
+          "task": { "text": "Find the hazard. Tap it.", "speakerId": "ghost" },
           "interaction": { "type": "choices", "options": [{ "id": "paper", "label": "The papers" }, { "id": "jar", "label": "The jar" }] },
           "feedback": { "outcome": "wrong", "answerId": "jar", "lines": [
-            { "speakerId": "guide", "text": "A jar is safe." },
+            { "speakerId": "ghost", "text": "A jar is safe." },
             { "speakerId": "caller", "text": "Look near the heat." }
           ] }
         }
@@ -41,10 +41,10 @@
         "presentation": { "requires": ["speakers.bound@1", "feedback.lines@1"] },
         "node": {
           "id": "hazard", "type": "scene", "media": {}, "characters": [], "overlays": [],
-          "speakers": [{ "id": "guide", "name": "Guide", "colour": "#6D46C5" }],
+          "speakers": [{ "id": "ghost", "name": "Ghost", "colour": "#6D46C5" }],
           "lines": [],
           "interaction": { "type": "continue" },
-          "feedback": { "outcome": "correct", "answerId": "paper", "lines": [{ "speakerId": "guide", "text": "Paper near heat can catch fire.", "audioUrl": "https://media.example/clips/guide-paper.mp3" }] }
+          "feedback": { "outcome": "correct", "answerId": "paper", "lines": [{ "speakerId": "ghost", "text": "Paper near heat can catch fire.", "audioUrl": "https://media.example/clips/ghost-paper.mp3" }] }
         }
       }
     },
@@ -55,9 +55,9 @@
         "presentation": { "requires": ["speakers.bound@1"] },
         "node": {
           "id": "check-1", "type": "check", "media": {}, "characters": [], "overlays": [],
-          "speakers": [{ "id": "guide", "name": "Guide", "colour": "#6D46C5" }],
+          "speakers": [{ "id": "ghost", "name": "Ghost", "colour": "#6D46C5" }],
           "lines": [],
-          "question": { "text": "Which object should move away from the heat?", "speakerId": "guide" },
+          "question": { "text": "Which object should move away from the heat?", "speakerId": "ghost" },
           "interaction": { "type": "choices", "options": [{ "id": "paper", "label": "Paper" }, { "id": "cup", "label": "Cup" }] },
           "attempt": 1, "scored": true
         }
@@ -69,8 +69,8 @@
         "sessionId": "synthetic-session", "version": "check-1:teach", "ageGroupId": "6-9", "players": [],
         "node": {
           "id": "check-1-teach", "type": "scene", "media": {}, "characters": [], "overlays": [],
-          "speakers": [{ "id": "guide", "name": "Guide", "colour": "#6D46C5" }],
-          "lines": [{ "speakerId": "guide", "text": "Move paper away from heat because it can catch fire." }],
+          "speakers": [{ "id": "ghost", "name": "Ghost", "colour": "#6D46C5" }],
+          "lines": [{ "speakerId": "ghost", "text": "Move paper away from heat because it can catch fire." }],
           "interaction": { "type": "continue", "label": "Next" }
         }
       }
@@ -92,8 +92,8 @@
         "sessionId": "synthetic-session", "version": "result:1", "ageGroupId": "6-9", "players": [],
         "node": {
           "id": "result", "type": "result", "media": {}, "characters": [], "overlays": [],
-          "speakers": [{ "id": "guide", "name": "Guide", "colour": "#6D46C5" }],
-          "lines": [{ "speakerId": "guide", "text": "You found some answers." }],
+          "speakers": [{ "id": "ghost", "name": "Ghost", "colour": "#6D46C5" }],
+          "lines": [{ "speakerId": "ghost", "text": "You found some answers." }],
           "interaction": { "type": "continue" },
           "correctFirstTry": 2, "total": 3
         }

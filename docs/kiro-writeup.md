@@ -172,3 +172,5 @@ Moments worth showing, added as they happen:
 - A stacked pull request silently lost a file: the child merged after its parent, into a branch that no longer mattered, and showed as merged while the file was missing from `dev`.
 - Automated review caught two hook commands that looked right and would have done nothing useful.
 - The same agent rules, ported from two other agent systems, became steering files with different load behaviour (always, by file, by topic, on request).
+
+After Story's authoring slice merged (workspace #5666, `28619fa5`), Kiro recorded the Player's ruling on the joint S8 thread as requirement 13.13. Authored `lines: []` is silent even beside a recorded clip, a clip with unclassified speech blocks publication, absent `lines` cannot publish, and `suppress_narrator_line` follows option A. A Step has no scene-audio field, so the Player plays only clips bound to a line, task, question or feedback line. Kiro also synced the fixture with the Host's projection on #5667 at `e6d6078a4`: Ghost replaces the synthetic Guide, and the seven Steps now match by parsed JSON. The S8 contract stays unlocked until the Admin/Host owner replies.
