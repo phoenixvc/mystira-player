@@ -1,0 +1,72 @@
+# Implementation Plan: Staged scenes runtime contract
+## Overview
+A future plan for the Player side of staged scenes, in order: validate every Step at the Player boundary, name today's Capabilities, add shots, then run acceptance. Every task below is unchecked. No task starts until Jurie approves this spec, and the tasks marked blocked also wait for the named decision in `design.md`. Tests are written as a separate step after each implementation task, and a test plan is shown for approval before test files are written (workspace testing rule). Story import, Admin compilation, media custody, Release pinning and the Host projection are not tasks here; they belong to their owners under Baton `e84702e5`.
+
+## Tasks
+- [ ] 1. Validate Steps at the Player boundary
+  - [ ] 1.1 Validate every Step from every `Engine` before rendering it
+    - Run the node validator on the result of `startSession`, `resumeSession` and `respond`, including a Host-supplied engine (design P5)
+    - A failing Step shows the Unsupported_State or the error view, is not rendered, and submits nothing
+    - A `notFound` from `respond` replaces the scene with the error view instead of keeping it under an alert (design P12)
+    - _Requirements: 1.4, 1.5, 11.3_
+  - [ ] 1.2 Tighten regions and media URLs
+    - Reject a `rect` region outside the picture or of zero size, and a `circle` with zero radius or outside the picture
+    - Reject `data:` and `blob:` media URLs and anything that is not `https:` or page-relative (Open decision S5 may change the allowed set)
+    - Check existing content and fixtures first and list any that the tighter rules would reject before changing them
+    - _Requirements: 8.5, 10.2_
+  - [ ]* 1.3 Write property tests for the validator
+    - **Property 1: Nothing private reaches the Player** (the schema has no field for authoring data)
+    - **Property 5: Hotspots lie inside the picture**
+    - **Validates: Requirements 1.2, 1.3, 2.2, 8.5, 10.2**
+- [ ] 2. Name the Capabilities
+  - [ ] 2.1 Expose the supported Capability list and honour `requires`
+    - Blocked until Open decision S4 is settled with Spec 6
+    - `stage.picture@1`, `stage.layers@1`, `stage.cast@1`, `stage.hotspots@1`, `audio.clips@1`; `stage.shots@1` only after task 3
+    - An unknown or unsupported required Capability shows the Unsupported_State and notifies the Host with the scene ID and missing names
+    - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.6_
+  - [ ]* 2.2 Write tests for negotiation
+    - **Property 2: Unknown required capability never advances**
+    - **Validates: Requirements 3.2, 3.6**
+- [ ] 3. Shots
+  - [ ] 3.1 Add `media.shots` to the node schema and render it
+    - Blocked until Open decision S1 is settled; until then only line-bound `fromLine` and an explicit Next shot control
+    - Cut replaces picture, layers and cast at once; shot fields fall back to the node, never to the previous shot; reduced motion makes cuts instant
+    - The interaction belongs to the last shot; Back and resume start at the first shot
+    - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 6.1, 6.4_
+  - [ ]* 3.2 Write component and property tests for shots
+    - **Property 3: Shot fields fall back to the node, never to the previous shot**
+    - **Property 4: Answers only on the last shot**
+    - **Validates: Requirements 4.2, 4.5, 4.6, 6.4**
+- [ ] 4. Checkpoint - Ensure all tests pass
+  - Ensure all tests pass, ask the user if questions arise.
+- [ ] 5. Acceptance
+  - [ ] 5.1 Add a synthetic staged-scene fixture and the Playwright checks
+    - One shot, several shots with hotspots on the last, a failed layer, an unknown required Capability, a malformed Step, more than three characters, a region outside the picture, a rejected media URL; axe on each
+    - Invented names and generated images only; no copied Player art
+    - Show a test plan for approval before writing any test file
+    - _Requirements: 12.1, 12.2_
+  - [ ] 5.2 Record what this does not prove
+    - Published-to-Player playback needs a signed-in Host session on a Release and a real-device observation; record that gate as open in the PR, not as done
+    - _Requirements: 12.3_
+
+## Notes
+- Tasks marked with `*` are optional in the Kiro sense, but the workspace testing rule applies to every test task.
+- Not Player tasks: motion (`stage.motion@1`, Open decision S2), cue timing and effects (`audio.cues@1`, S3), and a live 3D renderer (`stage.3d@1`, Spec 5 requirement 5).
+- `media.video_audio` and `stop_sound_effects` stay proposals under the Player audio spec. Nothing here waits for them.
+- The Player schema mirror (`schema/story-schema-2.1.json`) is not changed by any task here.
+- Size: every task keeps the element build under 140 kB gzipped.
+
+## Task Dependency Graph
+```json
+{
+  "waves": [
+    { "id": 0, "tasks": ["1.1", "1.2"] },
+    { "id": 1, "tasks": ["1.3", "2.1"] },
+    { "id": 2, "tasks": ["2.2", "3.1"] },
+    { "id": 3, "tasks": ["3.2"] },
+    { "id": 4, "tasks": ["4"] },
+    { "id": 5, "tasks": ["5.1"] },
+    { "id": 6, "tasks": ["5.2"] }
+  ]
+}
+```

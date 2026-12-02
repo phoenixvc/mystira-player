@@ -147,6 +147,14 @@ The first audio task, a pure `planSceneAudio`, followed the spec's tests-after r
 - counting any object with `trackMode: silent` as silent;
 - narrating over a video that owns the foreground.
 
+
+Kiro then drafted a [staged scenes](../.kiro/specs/staged-scenes/requirements.md) spec, specification only, for the Player side of Baton `e84702e5`. It read Stage Lab `main` at `1509a00` and the workspace at `75f40a4` with `git show`, without touching either checkout. An earlier Kiro review of the Stage Lab to Story design had said yes to the Story authoring slice and held Player integration until a Host and `Step` contract existed. This spec is that contract. It keeps six versions apart: Stage Lab's scene v2, the timed ZIP v1, Story's private `StageCompositionV1`, Story 2.1, the Admin Release, and a Capability-named `Step`. Only the `Step` reaches the Player. A field matrix maps every Stage Lab field to a `Step` field, to a Host-owned layer, or to "never carried". Writing it surfaced four gaps on `dev` that become tasks:
+- a Step from a Host-supplied engine reaches the Player without validation;
+- an unknown node field is dropped silently;
+- a tap region may extend past the picture or have zero size;
+- a session that is gone when the child answers leaves the old scene on screen under an alert.
+
+The first contract leaves out keyframe motion, cue timing and 3D, and shots advance with the lines rather than on a timer. Seven decisions are listed with owners, and the two audio schema proposals stay proposals.
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.

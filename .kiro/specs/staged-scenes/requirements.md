@@ -1,0 +1,136 @@
+# Requirements Document
+## Introduction
+This spec defines the Player and Host runtime contract for staged scenes: shots, timing, layers, hotspots and audio that start life in Stage Lab and reach a child only through a published Story. It answers the HOLD that Kiro's Player-boundary review placed on Player integration (workspace trace `trace-2026-12-02-stage-story-embedding-architecture.md`) and task 5 of the Story embedding design (`STAGE_LAB_STORY_EMBEDDING.md`). It is the Player-owned part of Baton `e84702e5`. It is a DRAFT for review by Jurie. Nothing in it is implemented, verified or accepted by being written, and no task in `tasks.md` starts until Jurie approves it. It changes no source, test, schema, content or config file.
+
+It defines what a `Step` may carry for a staged scene, how each upstream contract version maps to it, and what the Player does with content it cannot play. It does not define how Story stores a stage, how Admin compiles an approved Story revision into a playable Scenario, or how a release is published. Those belong to the Story, Admin and App owners and are referenced, not specified. `media.video_audio` and `stop_sound_effects` stay proposals, as decided in the [Player audio](../player-audio/requirements.md) spec (O1 and O5).
+
+### Sources and status labels
+- Player `dev` at `e370490722ffa161bb1058ee3170c03404099e6c` (PR #70), read on 2026-12-02.
+- `mystira-workspace` `origin/dev` at `75f40a4a6cfb108b821f5010fe709d3e23950da1`, read only with `git show`: ADR-0097, `apps/story-generator/docs/specs/STAGE_LAB_STORY_EMBEDDING.md`, `packages/contracts/dotnet/Mystira.Contracts/Validation/stage-composition-v1.schema.json`, and the trace `.agents/traces/trace-2026-12-02-stage-story-embedding-architecture.md`.
+- `mystira-stage-lab` `origin/main` at `1509a00c8c8a8747122bc7d3ba3f8089ea2e7c60`, read only: `src/types.ts` and `docs/package-contract/README.md`.
+- Each requirement title carries a label. **Recommendation** means this draft proposes the behaviour. **Open decision** means a named owner must decide first (see `design.md`), and the criteria use WHERE clauses until then. **PROPOSAL** marks a new `Step` field or Element interface that does not exist on `dev`. No requirement below is a current fact; verified current behaviour is listed in `design.md`.
+
+## Glossary
+- **Player**: The Mystira Player renderer, as the `<mystira-player>` custom element, the React export and the standalone app.
+- **Host**: The application that embeds the Player and supplies the `Engine`. For published Mystira content this is the App host (Spec 5 profile); a third-party Host follows Spec 6.
+- **Step**: The value an `Engine` returns (`src/engine/types.ts`): one node to render, with no graph, no other child's versions and no check answers.
+- **Staged_Scene**: A Step node whose picture is composed from a background, separately placed pieces and cast, and optionally a sequence of Shots, rather than a single image or video.
+- **Shot**: One authored camera view of a Staged_Scene with its own picture, pieces, cast and tap targets. Stage Lab `Shot` is the authoring source; a Step Shot is its presentation-only projection.
+- **Cut**: The change from one Shot to the next. Nothing is interpolated across a Cut.
+- **Timeline**: Stage Lab's per-shot keyframe tracks, markers and audio cues (`Shot.timeline`).
+- **Layer**: A separately drawn picture piece placed over the background (`StageLayer` in `src/schema/node-base.ts`).
+- **Cast_Slot**: One of the Player's three fixed character positions, `left`, `center`, `right`.
+- **Hotspot**: A tap target on the picture (`hotspots` interaction spot with a `Region`).
+- **Release**: An immutable published Scenario version that a Host session is pinned to. Defined by Admin and App owners, not here.
+- **Projection**: The Host's conversion of a pinned Release plus session state into a Step. Owned by the Host.
+- **Capability**: A named, versioned presentation feature the Player can render, such as `stage.shots@1`. The negotiation mechanism is shared with Spec 6.
+- **Unsupported_State**: The Player's typed, recoverable "this scene cannot be shown" view: it names the scene, does not skip it, does not advance the session and tells the Host (Spec 5 requirement 5.5, Spec 6 requirement 1.4).
+
+## Requirements
+
+### Requirement 1: The Player consumes only a presentation-safe Step (Recommendation)
+**User Story:** As a guardian, I want the Player to receive only what a child may see, so that authoring data and answers never reach the browser.
+#### Acceptance Criteria
+1. THE Player SHALL render staged content only from a Step returned by the Host's `Engine`, and SHALL NOT read a Stage Lab `Stage`, a timed scene ZIP, a `StageCompositionV1` subdocument or a private Story 2.1 draft.
+2. THE Host SHALL remove authoring geometry (room size, 3D positions, rotations, footprints, cameras, landmarks, estimated flags, edit counters) and authoring IDs that are not also Step IDs before a Step reaches the Player.
+3. THE Step SHALL carry no check answer, no correct ID outside the existing practice `local` block, no branch rule, no score and no child profile data, as `docs/tech-spec.md` section 5 already requires.
+4. THE Player SHALL validate every Step it receives from any `Engine`, including a Host-supplied one, against the same node schema `LocalEngine` uses, before rendering it.
+5. IF a Step fails validation, THEN THE Player SHALL show the Unsupported_State or the error view, SHALL NOT render the partial node, and SHALL NOT submit an answer.
+
+### Requirement 2: Version mapping (Recommendation)
+**User Story:** As a Host developer, I want to know which upstream version reaches the Player and which never does, so that I project the right thing.
+#### Acceptance Criteria
+1. THE contract SHALL keep these versions independent: Stage Lab `Stage.schemaVersion` 2, the timed package manifest `mystira-timed-scene` version 1, `StageCompositionV1` (`composition_schema_version: 1`), Story `schema_version` "2.1", the Admin playable Scenario and Release versions, and the Step presentation contract version.
+2. THE Player SHALL accept only the Step presentation contract. It SHALL treat no upstream version number as a Step version, and SHALL treat Stage Lab `Stage.version` and Story revision numbers as having no meaning at runtime.
+3. THE Step presentation contract SHALL be versioned by Capability (`<name>@<major>`). A change that a Player of the previous major version would misrender SHALL take a new major version.
+4. WHERE the Host projects a Release for the Player, THE Host SHALL produce a Step that uses only Capabilities the Player reports as supported (requirement 3).
+5. THE `LocalEngine` SHALL remain a demo and fixture path for Story 2.1 YAML only. It SHALL NOT read Stage Lab or `StageCompositionV1` data, and `media.stage3d` SHALL stay "accepted and ignored" in the Player's schema mirror until the user asks for a mirror sync.
+
+### Requirement 3: Capability negotiation and unsupported content (Recommendation; the interface is a PROPOSAL shared with Spec 6)
+**User Story:** As a child, I want a scene the Player cannot show to stop safely and visibly, so that I am never shown something broken or skipped past part of a story.
+#### Acceptance Criteria
+1. THE Element SHALL expose the list of presentation Capabilities it supports, with their major versions, as a read-only value the Host can read before it projects (PROPOSAL, Open decision S4).
+2. WHERE a Step declares the Capabilities it requires (PROPOSAL `requires` list, Open decision S4), IF any required Capability is unknown or of an unsupported major version, THEN THE Player SHALL show the Unsupported_State, SHALL notify the Host with the scene ID and the missing Capability names, and SHALL NOT advance the session.
+3. THE Player SHALL ignore an optional presentation field it does not know only when the Step does not list it as required, and SHALL then render the scene as it would without that field.
+4. IF a staged scene has neither a usable picture nor a Capability the Player supports, THEN THE Player SHALL show the Unsupported_State rather than an empty stage.
+5. THE Unsupported_State SHALL keep the scene title and text visible, SHALL offer the Host's exit path when `exitAllowed` is set, SHALL meet WCAG 2.2 AA, and SHALL start no audio.
+6. THE Player SHALL never reinterpret an unsupported scene as `continue`, never drop the interaction and show the scene as narrative, and never guess a fallback the contract does not name.
+
+### Requirement 4: Shots and cuts (Recommendation; the field is a PROPOSAL, timing is Open decision S1)
+**User Story:** As a Story author, I want my shots to appear in order with the right picture, pieces and characters, so that the scene looks as I staged it.
+#### Acceptance Criteria
+1. WHERE a Step node carries Shots (PROPOSAL Capability `stage.shots@1`), THE Player SHALL show them in array order, one at a time, starting with the first.
+2. EACH Step Shot SHALL carry its own picture (`imageUrl` and `alt`), and MAY carry its own Layers, Cast_Slot assignments and overlays. A field a Shot omits SHALL fall back to the node's own value of that field, never to the previous Shot's.
+3. AT a Cut, THE Player SHALL replace the whole picture, Layers and cast at once, with no interpolation of position, camera or tap targets, matching Stage Lab's cut rule.
+4. WHERE Open decision S1 is unresolved, THE Player SHALL change Shot only when the displayed line changes (by the child, or by a recorded clip ending as narration does on `dev`), or with an explicit Next shot control, and SHALL NOT change Shot on a timer.
+5. THE Player SHALL keep at most one interaction per node. Hotspots and choices SHALL apply only on the node's last Shot, and the Player SHALL NOT accept an answer before that Shot is shown.
+6. WHEN the child goes Back or the session resumes, THE Player SHALL show the first Shot of the node again, and SHALL NOT require the Host to remember a Shot index.
+7. UNDER reduced motion, THE Player SHALL make every Cut an instant change, with no transition.
+
+### Requirement 5: Timelines and keyframes (Recommendation; Open decision S2)
+**User Story:** As a child, I want staged movement either to work properly or not to appear at all, so that I am not shown half an animation.
+#### Acceptance Criteria
+1. THE first Step contract SHALL NOT carry Stage Lab keyframe tracks, interpolation modes, markers or shot durations.
+2. WHERE a Shot has a Timeline upstream, THE Host SHALL project that Shot's opening state (`t = 0`) and SHALL record in its own projection report that the motion was not carried.
+3. WHERE Open decision S2 later approves a motion Capability, THE Player SHALL honour reduced motion by showing each Shot's opening state only, and SHALL NOT start motion before a user gesture.
+4. THE Player SHALL make no claim of frame-accurate synchronisation between motion, narration and video.
+
+### Requirement 6: Layers (Recommendation)
+**User Story:** As a Story author, I want separately drawn pieces to sit where I placed them, in the right order, so that the picture reads correctly.
+#### Acceptance Criteria
+1. THE Player SHALL draw a staged picture in this order, back to front: the background picture, then Layers in their array order, then Cast_Slot characters, then overlays, then Hotspots, then the feedback plate.
+2. THE Host SHALL emit Layers in paint order, because Stage Lab has no normative z-order, and SHALL NOT emit a Layer for an element already painted into the Shot's picture (Stage Lab `paintedElementIds`).
+3. THE Player SHALL place each Layer by its `left`, `bottom`, `width` and optional `height`, as percentages of the stage, as it does on `dev`.
+4. IF a Layer image fails to load, THEN THE Player SHALL leave that Layer out, keep the rest of the picture, and keep its tap target and text usable.
+5. A Layer that carries meaning (a hazard, an object the child must find) SHALL carry non-empty `alt` text. A purely decorative Layer SHALL carry `alt: ""`.
+6. THE Step SHALL carry no `parentId`, 3D position or attachment; the Host SHALL resolve attached props into placed Layers.
+
+### Requirement 7: Cast slots and poses (Recommendation)
+**User Story:** As a child, I want each character to appear in a clear place and pose, so that I can tell who is who.
+#### Acceptance Criteria
+1. THE Step SHALL place at most three characters, each in a distinct Cast_Slot, as the node validator on `dev` already enforces.
+2. THE Host SHALL map a Stage Lab `ShotCast` (`characterId`, `slot`, `pose`) to a Step character with a resolved image URL for that pose.
+3. IF a pose has no approved art, THEN THE Host SHALL send the character's base art, and THE Player SHALL show it without an error.
+4. WHERE a scene stages more than three characters, THE Host SHALL show the scene as a pre-rendered picture with the extra characters painted in, or report it as unsupported. THE Player SHALL NOT choose which characters to drop.
+
+### Requirement 8: Hotspots (Recommendation)
+**User Story:** As a child, I want to tap the thing I see, so that the place I tap matches the picture.
+#### Acceptance Criteria
+1. THE Host SHALL map a Stage Lab tap bound `[x, y, width, height]` to a Step `Region` `{ shape: 'rect', x, y, w, h }`, in fractions of the same Shot picture the child sees.
+2. A Hotspot SHALL exist in a Step only as a spot of a `hotspots` interaction, with a stable spot ID and a child-facing label. Which spot is right, and where each leads, SHALL stay in the Engine. Story's scene objects with `geometry.bounds` plus a branch `object_id` remain the authored source.
+3. THE Player SHALL keep its responsive rules: full-size targets around their authored centres when they fit without overlap, otherwise the visible list of choices, as `layoutHotspots` does on `dev`.
+4. THE Step SHALL carry no timed Hotspot, no Hotspot keyframe and no Hotspot that moves between Shots.
+5. IF a Hotspot region falls outside `[0, 1]` or has zero size, THEN THE Player SHALL reject the Step under requirement 1.5. It SHALL NOT clip or move the region.
+
+### Requirement 9: Audio channels and timing (Recommendation; follows the Player audio spec)
+**User Story:** As a child, I want one voice at a time and sound that matches the scene, so that I can follow it.
+#### Acceptance Criteria
+1. THE Host SHALL map Stage Lab `narration` cues to Step line or task clips (`audioUrl`), `music` cues to the Host-owned music layer, and `effect` cues to Host-owned scene effects. The Step SHALL carry no music or effect cue for the Player to play.
+2. THE Player SHALL play a line or task clip from its start, at its native gain, to its end. THE first Step contract SHALL carry no `start`, `sourceIn`, `sourceOut`, `gain` or `loop` for a clip.
+3. WHERE an upstream narration cue is trimmed, offset, gained or looped, THE Host SHALL send a rendered clip that already has that effect, or send the line without a clip. The Player SHALL NOT approximate the cue.
+4. THE Player SHALL apply the Player audio spec unchanged to staged scenes: one foreground source at a time, the gesture gate, failed and blocked clip rules, and no line narration over an unclassified video.
+5. THE Player SHALL use word timings only when they are marked verified for the exact clip, as `docs/element-host.md` already states.
+6. `media.video_audio` and `stop_sound_effects` SHALL remain proposals, and no requirement here depends on them.
+
+### Requirement 10: Media URLs (Recommendation; Open decision S5)
+**User Story:** As a Host operator, I want the Player to load only media I approved, so that nothing unreviewed or local reaches a child.
+#### Acceptance Criteria
+1. THE Host SHALL resolve every Step media reference (picture, Layer, cast art, clip, video, poster) to an approved media URL before projection. THE Player SHALL NOT resolve a bundled path, a Stage Lab asset ID or a Story draft reference.
+2. THE Player SHALL reject, under requirement 1.5, a Step media URL that is a `data:` or `blob:` URL, or that is not `https:` or relative to the page (PROPOSAL validator change, Open decision S5).
+3. THE Host SHALL keep each URL valid for at least the life of the Step that carries it. A URL that expires sooner follows the failed-media rules of the Player audio spec, with no retry and no refresh by the Player.
+4. THE Player SHALL make no media request beyond the URLs in the current Step and its `prefetch` list.
+
+### Requirement 11: Release pinning and takedown (Recommendation; Open decision S6)
+**User Story:** As a guardian, I want withdrawn content to stop being shown, so that a child never sees something that was taken down.
+#### Acceptance Criteria
+1. THE Host SHALL pin each session to one Release and project every Step of that session from it.
+2. THE Player SHALL keep no Step, node or media beyond the mounted session, so a remount or `resumeSession` always asks the Host.
+3. WHEN the Host returns an `EngineError` of kind `notFound` for the session (the signal for a withdrawn Release until Open decision S6 says otherwise), THE Player SHALL stop all audio, speech and video, replace the scene with the error view, and render no cached node. On `dev` a failed `respond` keeps the current scene on screen with an alert (design P12), so this is a change.
+4. WHERE Open decision S6 settles a takedown signal during a session, THE Player SHALL apply it at the next Engine response at the latest.
+
+### Requirement 12: Acceptance (Recommendation)
+**User Story:** As the Player owner, I want staged playback proved by tests and a real device, so that a contract on paper is not mistaken for working playback.
+#### Acceptance Criteria
+1. THE Player SHALL have component and Playwright tests, with axe, for: one Shot, several Shots, a failed Layer, unknown required Capability, a malformed Step, more than three characters, a Hotspot outside `[0, 1]`, and a rejected media URL.
+2. THE acceptance fixture SHALL be synthetic and invented, with no copied Player art in the Stage Lab or workspace sense and no real child data.
+3. THE project SHALL treat this spec, the Player tests and a headless check as evidence for the Player only. Published-to-Player playback SHALL need a signed-in Host session on a Release and a real-device observation.
