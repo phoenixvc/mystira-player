@@ -46,7 +46,7 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - Play `question.audioUrl` for checks
     - _Requirements: 13.2, 13.3, 13.4, 13.6_
   - [ ] 3a.2 Give `LocalEngine` the same presentation from the agreed Story fields
-    - Blocked until the Host records its S8 position (13.13); #5666 merged as `28619fa5`. Keeps the demo and Host paths equal
+    - Unblocked: S8 locked 2026-12-02 (13.13). Its own slice, with its own test plan and review. Keeps the demo and Host paths equal. Fire Door demo scenes keep their current behaviour until their individual content rulings arrive; the description-based check questions stay a known demo-only limitation
     - Second-wrong teaching scene, approved question field, one selected result line, `lines: []` silent
     - _Requirements: 13.5, 13.6, 13.7, 13.8_
   - [ ]* 3a.3 Write tests for feedback, assessment and score

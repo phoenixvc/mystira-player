@@ -196,7 +196,7 @@ The Player-owned fixture is [`fixtures/feedback-steps.v1.proposed.json`](fixture
 
 Fixture changes for #5667: add `question.speakerId` and `presentation.requires` to `check-1:1`; add the three practice Steps (answerable, wrong with two speakers, correct with `continue`); add the silent start-cue scene; keep the teaching and result Steps as they are.
 
-`LocalEngine` (the demo and fixture path) must give the same presentation from the same Story fields (task 3a.2). Story's authoring slice merged in workspace #5666 (`28619fa5`); that merge does not make the real Fire Door YAML playable. Known divergence until 3a.2: today `lines: []` and absent `lines` both become a Narrator line made from `description`, and a check question is taken from `description`. No more playback work starts until the Host records its S8 position.
+`LocalEngine` (the demo and fixture path) must give the same presentation from the same Story fields (task 3a.2). Story's authoring slice merged in workspace #5666 (`28619fa5`); that merge does not make the real Fire Door YAML playable. Known divergence until 3a.2: today `lines: []` and absent `lines` both become a Narrator line made from `description`, and a check question is taken from `description`. S8 is locked (13.13), so 3a.2 is unblocked as its own slice.
 
 ## Alternatives considered
 | Question | Options | Choice and why |
@@ -217,7 +217,7 @@ Fixture changes for #5667: add `question.speakerId` and `presentation.requires` 
 | S5 | Allowed media URL schemes and minimum URL lifetime. | App host and Admin media owners | `https:` or page-relative only; lifetime at least the Step |
 | S6 | How a takedown reaches a running session. | Admin and App owners | Next Engine response returns an error |
 | S7 | Whether `circle` regions are allowed in staged scenes (Stage Lab emits rectangles only). | Player owner | Allowed, as on `dev` |
-| S8 | `lines: []` beside a recorded clip, absent `lines`, unclassified clip speech, and `suppress_narrator_line`. Ruling in 13.13: `[]` is silent; an unclassified clip blocks publication; absent `lines` cannot publish; option A for `suppress_narrator_line`. Story accepted (#5666 `fd19cefe`); Player accepted (this spec); Admin/Host position not yet recorded on the joint thread. | Story, Admin/Host and Player owners | Not locked until the Host replies; `LocalEngine` keeps its current behaviour, and no more playback work starts |
+| S8 | `lines: []` beside a recorded clip, absent `lines`, unclassified clip speech, and `suppress_narrator_line`. Ruling in 13.13: `[]` is silent; an unclassified clip blocks publication; absent `lines` cannot publish; option A for `suppress_narrator_line`. **Locked 2026-12-02** on the joint thread (workspace #5666): Story accepted (`fd19cefe`), Player accepted (comment 7359005427, #71 `bcc738a`), Admin/Host accepted all four points with option A (comment 7359991243, #5667 `e6d6078a4`). | Story, Admin/Host and Player owners | — (task 3a.2 brings `LocalEngine` in line) |
 | S9 | **Decided** (Player #75, merged `eff0065`): all answer feedback, wrong and right, sits under the picture in one live region at every size; the on-picture plate (#67) is gone. | Jurie with Yolandi | — |
 | S10 | Whether the standalone demo, which has no Host, should play scene-start effects such as the smoke alarm (Player audio O4). | Jurie | No effect in the standalone demo |
 
