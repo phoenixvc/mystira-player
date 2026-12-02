@@ -1,5 +1,7 @@
-import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref } from 'react';
+import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, useState, type CSSProperties, type Ref, type SyntheticEvent } from 'react';
 import type { NarrationState } from '../voice/narrationMachine';
+import { planSceneAudio, type SceneAudioPlan } from '../voice/audioPlan';
+import { ForegroundArbiter, narrationControl, type ForegroundSource, type SourceControl } from '../voice/foregroundAudio';
 import { EngineError, type Answer, type Engine, type StartSessionRequest, type Step } from '../engine/types';
 import styles from './Player.module.css';
 import { manorTheme, themeStyle, type PlayerTheme } from '../theme/tokens';
@@ -62,6 +64,19 @@ function storedSecondLanguage(): SecondLanguage | undefined {
 
 const slots = ['left', 'center', 'right'] as const;
 
+/**
+ * The scene's audio plan (Player audio spec, task 3.1). No approved field classifies a video's sound yet (open decision
+ * O1, task 6.1), so every video is passed unclassified: it may carry speech, and the scene's lines are not narrated. Lines
+ * with no clip are spoken, as before; whether an embedded Host offers speech is read-to-me-pilot 7.6 and is not decided here.
+ */
+function sceneAudioPlan(node: Step['node']): SceneAudioPlan {
+  return planSceneAudio({
+    video: node.media.video ? { audio: undefined } : undefined,
+    lines: node.lines.map((line) => ({ hasClip: !!line.audioUrl })),
+    speechPermitted: true,
+  });
+}
+
 export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, secondLanguage }: Props) {
   const afrikaans = locale === 'af';
   const onStepRef = useRef(onStep);
@@ -75,6 +90,13 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [busy, setBusy] = useState(false);
   const [narration, setNarration] = useState<boolean>();
   const [hasGesture, setHasGesture] = useState(initialGesture);
+  // The same gate as automatic narration (pilot 8.1), read synchronously by media events: a gesture has happened in the Player.
+  const gesture = useRef(initialGesture);
+  const markGesture = useCallback(() => { gesture.current = true; setHasGesture(true); }, []);
+  // One foreground source at a time (Player audio spec, task 3.1): video, then a clip, then speech.
+  const [foreground] = useState(() => new ForegroundArbiter());
+  const mutedRef = useRef(muted);
+  mutedRef.current = muted;
   const [lineIndex, setLineIndex] = useState(0);
   const [second, setSecond] = useState<SecondLanguage>(() => secondLanguage ?? storedSecondLanguage() ?? 'none');
   const hostSecond = useRef(secondLanguage);
@@ -166,7 +188,48 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (audio.current === guide.clip) audio.current = undefined;
   }, []);
   const pauseNarration = narrator.pauseNarration;
-  const { playLine, stop: stopNarration } = narrator;
+  const { playLine, stop: stopNarration, subscribe: subscribeNarration, getSnapshot: narrationSnapshot, resume: resumeLine, retry: retryLine, seek: seekLine } = narrator;
+  /** Asks for the foreground. Returns the grant only when the source may start now; a grant paused by a callback before it returned is given back. */
+  const claim = useCallback((source: ForegroundSource, control: SourceControl): number | undefined => {
+    const outcome = foreground.request(source, control);
+    if (!outcome.granted) return undefined;
+    if (outcome.paused) { foreground.release(outcome.grant); return undefined; }
+    return outcome.grant;
+  }, [foreground]);
+  // The narrated line's grant and the line it was granted for. The arbiter pauses or stops the narrator through these controls.
+  const narrationGrant = useRef<{ grant: number; key: string } | undefined>(undefined);
+  const lineControl = useRef<SourceControl>(narrationControl({ pauseNarration, stop: stopNarration }));
+  const claimNarration = useCallback((key: string, source: 'clip' | 'speech'): boolean => {
+    const grant = claim(source, lineControl.current);
+    if (grant === undefined) return false;
+    narrationGrant.current = { grant, key };
+    return true;
+  }, [claim]);
+  // Keeps the arbiter in step with the narrator. A paused or blocked clip still holds the foreground (Resume or Play
+  // continues it); an ended, failed or stopped line, or another line, gives it up.
+  useEffect(() => subscribeNarration(() => {
+    const held = narrationGrant.current;
+    if (!held) return;
+    const now = narrationSnapshot();
+    if (now.key !== held.key || now.status === 'idle' || now.status === 'ended' || now.status === 'failed') {
+      narrationGrant.current = undefined;
+      foreground.release(held.grant);
+    } else if (now.status === 'paused' || now.status === 'blocked') foreground.paused(held.grant);
+  }), [subscribeNarration, narrationSnapshot, foreground]);
+  /**
+   * Resume, Play on a blocked clip and a word tap continue the narrated line. They go through the arbiter, which refuses
+   * while muted or while a higher source holds the foreground; a line that has given up the foreground asks again.
+   */
+  const continueNarration = useCallback((): boolean => {
+    const held = narrationGrant.current;
+    const holder = foreground.getSnapshot().holder;
+    if (held && holder?.grant === held.grant) return holder.status === 'playing' || foreground.resume(held.grant);
+    const now = narrationSnapshot();
+    return !!now.key && claimNarration(now.key, now.source === 'speech' ? 'speech' : 'clip');
+  }, [foreground, narrationSnapshot, claimNarration]);
+  const resumeNarration = useCallback(() => { if (continueNarration()) resumeLine(); }, [continueNarration, resumeLine]);
+  const retryNarration = useCallback(() => { if (continueNarration()) retryLine(); }, [continueNarration, retryLine]);
+  const seekNarration = useCallback((startMs: number) => { if (continueNarration()) seekLine(startMs); }, [continueNarration, seekLine]);
   const comparisonStop = useRef<(() => void) | undefined>(undefined);
   const registerComparisonStop = useCallback((stop: (() => void) | undefined) => { comparisonStop.current = stop; }, []);
   const wordToolsStop = useRef<(() => void) | undefined>(undefined);
@@ -198,7 +261,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const reactionTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
   const rollContinue = useRef<HTMLButtonElement>(null);
 
-  const stopMedia = useCallback((pauseVideo = true) => {
+  // Every Player-owned sound except the video: narration, the task clip, a held reveal, comparison replay and word tools.
+  const stopPlayerAudio = useCallback(() => {
     generation.current += 1;
     // Releases the recorded clip, clears its clock (and so the highlight) and cancels browser speech, including a held reveal's.
     stopNarration();
@@ -207,9 +271,41 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     guideClip.current = undefined;
     comparisonStop.current?.();
     wordToolsStop.current?.();
-    if (pauseVideo) (video.current ?? lastVideo.current)?.pause();
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
   }, [stopNarration]);
+
+  const stopMedia = useCallback((pauseVideo = true) => {
+    stopPlayerAudio();
+    // The foreground is given up too. On a scene change (`pauseVideo` false) the holder can only be the old scene's video,
+    // whose control pauses that element; the incoming video has not been played yet.
+    foreground.stopAll();
+    if (pauseVideo) (video.current ?? lastVideo.current)?.pause();
+  }, [stopPlayerAudio, foreground]);
+
+  // The video's sound as a foreground source. It starts only from the child playing it (the element has no autoplay).
+  const videoGrant = useRef<number | undefined>(undefined);
+  const onVideoPlay = useCallback((event: SyntheticEvent<HTMLVideoElement>) => {
+    const element = event.currentTarget;
+    // The gesture gate that narration uses (pilot 8.1) applies to video sound too (requirement 8.1), for every age group.
+    if (!gesture.current) { element.pause(); return; }
+    // While muted the picture may play. It has no sound and holds no foreground; unmuting pauses it (the mute effect below).
+    if (mutedRef.current) return;
+    const held = videoGrant.current;
+    const holder = foreground.getSnapshot().holder;
+    if (held !== undefined && holder?.grant === held) {
+      if (holder.status === 'paused' && !foreground.resume(held)) element.pause();
+      return;
+    }
+    // The video outranks every other source, so this stops narration or a clip and is refused only while muted.
+    const grant = claim('video', { pause: () => element.pause(), stop: () => element.pause() });
+    videoGrant.current = grant;
+    if (grant === undefined) element.pause();
+  }, [foreground, claim]);
+  const onVideoPause = useCallback(() => { if (videoGrant.current !== undefined) foreground.paused(videoGrant.current); }, [foreground]);
+  const onVideoEnded = useCallback(() => {
+    if (videoGrant.current !== undefined) foreground.release(videoGrant.current);
+    videoGrant.current = undefined;
+  }, [foreground]);
 
   // Host interruption of Player-owned audio outside the narration layer: comparison replay, word tools and a held reveal.
   // These are stopped, not resumable. A held reveal stays on screen and its Next becomes available, as with narration off.
@@ -226,6 +322,18 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     setHeldReady(true);
   }, []);
   useImperativeHandle(ref, () => ({ pauseNarration: () => { pauseGuide(); interruptOtherAudio(); pauseNarration(); } }), [pauseGuide, interruptOtherAudio, pauseNarration]);
+
+  // A change of story language or second language stops narration and starts nothing (requirement 7.5). It leaves a
+  // playing video, and its sound, as they are.
+  const languageKey = `${locale}:${second}`;
+  const lastLanguage = useRef(languageKey);
+  useEffect(() => {
+    if (lastLanguage.current === languageKey) return;
+    lastLanguage.current = languageKey;
+    stopPlayerAudio();
+    if (heldRef.current) setHeldReady(true);
+    if (foreground.getSnapshot().holder?.source !== 'video') foreground.stopAll();
+  }, [languageKey, stopPlayerAudio, foreground]);
 
   const beginRequest = useCallback(() => {
     inFlight.current?.abort();
@@ -251,7 +359,16 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     tone.onended = () => { void context.close(); };
   }, [muted]);
 
-  useEffect(() => { if (muted) stopMedia(); }, [muted, stopMedia]);
+  useEffect(() => {
+    // Mute pauses the video and stops every other source; while muted the arbiter refuses every request (requirements 7.7, 7.8).
+    foreground.setMuted(muted);
+    if (muted) { stopMedia(); return; }
+    // Unmuting starts nothing (7.9). A video the child played while muted holds no foreground, so it is paused rather than
+    // becoming audible; the next Play asks for the foreground.
+    const element = video.current;
+    const holder = foreground.getSnapshot().holder;
+    if (element && !element.paused && !(holder?.source === 'video' && holder.status === 'playing' && holder.grant === videoGrant.current)) element.pause();
+  }, [muted, stopMedia, foreground]);
 
   useEffect(() => {
     let active = true;
@@ -350,7 +467,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   }, [engine, startRequest, stopMedia, beginRequest]);
 
   const playLines = useCallback((from: number) => {
-    if (!step || muted || step.node.media.video) return;
+    if (!step || muted) return;
+    const plan = sceneAudioPlan(step.node);
+    // An unclassified video may carry speech, so the scene's lines are not narrated over it (requirement 3.6).
+    if (plan.narration === 'suppressed') return;
     narrationStartedFor.current = `${step.sessionId}:${step.node.id}:${step.version}`;
     stopMedia();
     const token = generation.current;
@@ -368,11 +488,16 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       const line = lines[index];
       if (!line || token !== generation.current) return;
       setLineIndex(index);
+      const key = `${step.sessionId}:${step.version}:${step.node.id}:${index}`;
+      // One voice for the line: it asks for the foreground first. Refused (muted, or a higher source holds it), the
+      // line stays as text and nothing else starts in its place.
+      const voice = plan.perLine[index];
+      if (voice === undefined || voice === 'none' || !claimNarration(key, voice)) return;
       narratedStep.current = step;
       const speaker = step.node.speakers.find((item) => item.id === line.speakerId);
       // NarrationPlayer plays the clip, or speaks the line when it has none. A failed or blocked clip stays silent.
       playLine({
-        key: `${step.sessionId}:${step.version}:${step.node.id}:${index}`,
+        key,
         text: line.text, audioUrl: line.audioUrl, locale, voice: speaker?.voice,
         onEnded: (source) => advanceLine(index, source),
       });
@@ -382,26 +507,40 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       audio.current = guide;
       let guideSettled = false;
       guideClip.current = { clip: guide, settle: () => { guideSettled = true; } };
+      // The task clip is a clip source. It cannot be resumed, so a pause from the arbiter stops it as pauseNarration does.
+      let guideGrant: number | undefined;
+      const endGuide = () => { pauseGuide(); if (guideGrant !== undefined) foreground.release(guideGrant); };
+      guideGrant = claim('clip', { pause: endGuide, stop: endGuide });
+      if (guideGrant === undefined) { guideClip.current = undefined; audio.current = undefined; return; }
       const startLines = () => {
         if (guideSettled) return;
         guideSettled = true;
         guideClip.current = undefined;
+        if (guideGrant !== undefined) foreground.release(guideGrant);
         play(0);
       };
       guide.onended = startLines;
       guide.onerror = startLines;
       void guide.play().catch(startLines);
     } else play(from);
-  }, [answer, step, stopMedia, muted, locale, playLine]);
+  }, [answer, step, stopMedia, muted, locale, playLine, claim, claimNarration, foreground, pauseGuide]);
 
   const playInstruction = useCallback(() => {
     if (!step?.node.task?.audioUrl || muted) return;
+    // The child's Replay stops everything first, a playing video included, as before; then the clip asks for the foreground.
     stopMedia();
     const guide = new Audio(step.node.task.audioUrl);
     audio.current = guide;
     guideClip.current = { clip: guide, settle: () => {} };
-    void guide.play().catch(() => {});
-  }, [step, muted, stopMedia]);
+    let grant: number | undefined;
+    const end = () => { pauseGuide(); if (grant !== undefined) foreground.release(grant); };
+    grant = claim('clip', { pause: end, stop: end });
+    if (grant === undefined) { guideClip.current = undefined; audio.current = undefined; return; }
+    const done = () => { if (guideClip.current?.clip === guide) guideClip.current = undefined; if (grant !== undefined) foreground.release(grant); };
+    guide.onended = done;
+    guide.onerror = done;
+    void guide.play().catch(done);
+  }, [step, muted, stopMedia, claim, foreground, pauseGuide]);
 
   const choose = useCallback((value: Extract<Answer, { kind: 'choice' | 'hotspot' }>) => {
     if (!step || busyRef.current || held) return;
@@ -441,20 +580,41 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       setImageFailed(false);
       setHeld({ answer: value, ...presentation });
       const narrate = narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9');
-      if (muted || !narrate) { setHeldReady(true); return; }
+      // The reveal line is not narrated over a video that stays on screen: unclassified, it may carry speech. A reveal
+      // picture replaces the video, which then leaves the page.
+      const overVideo = !!step.node.media.video && !presentation.image && sceneAudioPlan(step.node).narration === 'suppressed';
+      if (muted || !narrate || overVideo) { setHeldReady(true); return; }
       const token = generation.current;
-      const finish = () => { if (token === generation.current) setHeldReady(true); };
+      let grant: number | undefined;
+      const finish = () => {
+        if (token === generation.current) setHeldReady(true);
+        if (grant !== undefined) foreground.release(grant);
+      };
+      let sound: HTMLAudioElement | undefined;
+      let spoken: SpeechVoice | undefined;
+      // Paused or stopped by the arbiter: the line goes silent and Next becomes available, as with narration off.
+      const silence = () => {
+        generation.current += 1;
+        if (sound) sound.onerror = null;
+        sound?.pause();
+        spoken?.stop();
+        setHeldReady(true);
+        if (grant !== undefined) foreground.release(grant);
+      };
+      grant = claim(presentation.line.audioUrl ? 'clip' : 'speech', { pause: silence, stop: silence });
+      if (grant === undefined) { setHeldReady(true); return; }
       let fallbackStarted = false;
       const speak = () => {
         if (fallbackStarted || token !== generation.current) return;
         fallbackStarted = true;
         // Unavailable or failing speech reports onError, so Next is never stuck.
         const voice = new SpeechVoice();
+        spoken = voice;
         voice.load({ text: presentation.line.text, locale }, { onEnded: finish, onError: finish });
         void voice.play();
       };
       if (presentation.line.audioUrl) {
-        const sound = new Audio(presentation.line.audioUrl);
+        sound = new Audio(presentation.line.audioUrl);
         audio.current = sound;
         sound.onended = finish;
         sound.onerror = speak;
@@ -463,7 +623,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       return;
     }
     void answer(value, wrongTries);
-  }, [step, held, answer, wrongTries, narration, muted, stopMedia, playReaction, afrikaans, locale]);
+  }, [step, held, answer, wrongTries, narration, muted, stopMedia, playReaction, afrikaans, locale, claim, foreground]);
 
   const submitSequence = useCallback((itemIds: string[]) => {
     if (!step || step.node.interaction.type !== 'sequence' || busyRef.current) return;
@@ -518,16 +678,16 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const key = `${step.sessionId}:${step.node.id}:${step.version}`;
     // The one gate for every automatic start (guide clip, recorded line, speech): a user gesture first, for every age group (pilot 8.1).
     // Replay, Play and Resume are gestures themselves. A Host with no gesture waits; the standalone Start button passes initialGesture.
-    if (!muted && !step.node.media.video && (narration ?? defaultOn) && step.node.lines.length && hasGesture && narrationStartedFor.current !== key) playLines(0);
+    if (!muted && sceneAudioPlan(step.node).narration === 'allowed' && (narration ?? defaultOn) && step.node.lines.length && hasGesture && narrationStartedFor.current !== key) playLines(0);
   // Only start narration when a new step arrives; replay and toggle use explicit handlers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step?.node.id, step?.version, hasGesture]);
 
-  if (!step) return <section className={styles.player} aria-label="Story player" onPointerDownCapture={() => setHasGesture(true)} onKeyDownCapture={() => setHasGesture(true)}>{error ? <p role="alert">{error}</p> : <p role="status">Loading story…</p>}</section>;
+  if (!step) return <section className={styles.player} aria-label="Story player" onPointerDownCapture={markGesture} onKeyDownCapture={markGesture}>{error ? <p role="alert">{error}</p> : <p role="status">Loading story…</p>}</section>;
   const node = step.node;
   const inspectParts = node.interaction.type === 'inspect' ? node.interaction.document.parts : [];
   if (node.type === 'result' && node.id === 'story-end') {
-    return <section className={styles.player} aria-label={afrikaans ? 'Storie voltooi' : 'Story complete'} style={inheritTheme ? undefined : themeStyle(theme)} onPointerDownCapture={() => setHasGesture(true)} onKeyDownCapture={() => setHasGesture(true)}>
+    return <section className={styles.player} aria-label={afrikaans ? 'Storie voltooi' : 'Story complete'} style={inheritTheme ? undefined : themeStyle(theme)} onPointerDownCapture={markGesture} onKeyDownCapture={markGesture}>
       <h1>{afrikaans ? 'Die einde van die eerste les' : node.title ?? 'The End'}</h1><p>{afrikaans ? 'Jy het die eerste les voltooi.' : 'You reached the end of this path.'}</p>
       {node.total > 0 && <p>{node.correctFirstTry} of {node.total} correct on the first try</p>}
       <div className={styles.actions}>
@@ -551,7 +711,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   };
   const young = step.ageGroupId === '1-2' || step.ageGroupId === '3-5';
   const currentLine = node.lines[lineIndex];
-  const comparison = !node.media.video && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
+  // Narration, and everything that voices a line (comparison, word tools, the narration controls), follows the scene's plan.
+  const narrationAllowed = sceneAudioPlan(node).narration === 'allowed';
+  const comparison = narrationAllowed && currentLine ? languagePair?.(node.id, lineIndex, currentLine.text, currentLine.audioUrl) : undefined;
   const narrationKey = `${step.sessionId}:${step.version}:${node.id}:${lineIndex}`;
   const readalongWords = (currentLine && comparison
     ? comparison.en.text === currentLine.text && comparison.en.audioUrl === currentLine.audioUrl ? comparison.en.words
@@ -560,7 +722,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     // Ordinary dialogue: Step word timings apply only to recorded audio, where the clock comes from the clip.
     ?? (currentLine?.audioUrl ? wordsFromLineTimings(currentLine.text, currentLine.wordTimings) : undefined);
   const reading = narrator.narration.key === narrationKey ? narrator.narration : undefined;
-  const seekToWord = !muted && (narration ?? true) && reading?.seekable ? narrator.seek : undefined;
+  const seekToWord = !muted && (narration ?? true) && reading?.seekable ? seekNarration : undefined;
   const shownSecond = second === locale ? 'none' : second;
   const comparedTo = comparison && shownSecond !== 'none' && comparedLanguages(comparison, locale, shownSecond) ? shownSecond : undefined;
   // Afrikaans sound/spelling follows the Afrikaans text: inside the panel when it is open, below the dialogue when
@@ -602,7 +764,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // A repeated message on the next try must still be a change to be announced, so every second try carries a
   // zero-width space. The first try is the plain text.
   const answerText = answerFeedback ? `${answerFeedback}${wrongTries % 2 === 0 ? '\u200B' : ''}` : undefined;
-  return <section className={`${styles.player} ${young ? styles.young : ''} ${immersive ? styles.immersive : ''}`} aria-label="Story player" style={{ ...(inheritTheme ? {} : themeStyle(theme)), '--mp-min-target': `${minTarget}px` } as CSSProperties} onPointerDownCapture={() => setHasGesture(true)} onKeyDownCapture={() => setHasGesture(true)}>
+  return <section className={`${styles.player} ${young ? styles.young : ''} ${immersive ? styles.immersive : ''}`} aria-label="Story player" style={{ ...(inheritTheme ? {} : themeStyle(theme)), '--mp-min-target': `${minTarget}px` } as CSSProperties} onPointerDownCapture={markGesture} onKeyDownCapture={markGesture}>
     <header className={styles.header}>
       <p className={styles.kicker}>Mystira · The Manor</p>
       <h1>{node.title ?? 'Story scene'}</h1>
@@ -611,7 +773,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     <div className={styles.sceneFrame}>
     <div className={styles.stageWrap}>
     <div ref={attachStage} className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && !(event.target as HTMLElement).closest('button, [data-feedback-plate]')) { setAnswerFeedback(undefined); setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); } }}>
-      {node.media.video && !held?.image ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline muted={muted} onEnded={() => { if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
+      {node.media.video && !held?.image ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline muted={muted} onPlay={onVideoPlay} onPause={onVideoPause} onEnded={() => { onVideoEnded(); if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
         : (held?.image?.imageUrl ?? node.media.imageUrl) && !imageFailed ? <img className={styles.media} src={held?.image?.imageUrl ?? node.media.imageUrl} alt={held?.image?.alt ?? node.media.alt ?? ''} onError={() => setImageFailed(true)} />
           : <div className={styles.mediaFallback} role="img" aria-label={imageFailed ? held?.image?.alt ?? node.media.alt ?? 'Scene image unavailable' : 'Scene artwork'}>✦</div>}
       {!node.media.video && !held?.image && node.media.layers?.map((layer) => <img key={layer.id} className={`${styles.stageLayer} ${layer.overlay ? styles.stageOverlay : ''}`} src={layer.imageUrl} alt={layer.alt} style={{ left: `${layer.left}%`, bottom: `${layer.bottom}%`, width: `${layer.width}%`, height: layer.height ? `${layer.height}%` : undefined }} />)}
@@ -649,7 +811,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {feedback && <p role="status" className={styles.feedback}>{feedback}</p>}
     {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}</div>}
     </div>
-    {languagePair && !node.media.video && node.type !== 'check' && <div className={styles.languageBar}>
+    {languagePair && narrationAllowed && node.type !== 'check' && <div className={styles.languageBar}>
       <label>{afrikaans ? 'Tweede taal' : 'Second language'} <select value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}>
         <option value="none">{afrikaans ? 'Geen' : 'None'}</option>
         {(['en', 'af', 'de'] as const).filter((language) => language !== locale).map((language) => <option key={language} value={language}>{afrikaans ? { en: 'Engels', af: 'Afrikaans', de: 'Duits' }[language] : { en: 'English', af: 'Afrikaans', de: 'German' }[language]}</option>)}
@@ -660,9 +822,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {node.type === 'result' && <aside className={styles.feedback} aria-label="Lesson result">{node.total > 0 && <p>{node.correctFirstTry} of {node.total} correct on the first try</p>}{node.key && <div className={styles.resultKey}>{node.key.iconUrl && !keyImageFailed ? <img src={node.key.iconUrl} alt="" onError={() => setKeyImageFailed(true)} /> : <span aria-hidden="true">✦</span>}<strong>{node.key.label}</strong></div>}</aside>}
     {node.type !== 'terminal' && <div className={styles.actions}>
       <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}>{afrikaans ? 'Terug' : 'Back'}</button>
-      {!node.media.video && <button type="button" aria-pressed={narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')} onClick={() => { const next = !(narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')); setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}>{afrikaans ? narration ? 'Vertelling aan' : 'Vertelling af' : narration ? 'Narration on' : 'Narration off'}</button>}
-      {!node.media.video && <button type="button" disabled={!!held} onClick={() => playLines(lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
-      {!node.media.video && !muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={narrator.resume} onPlay={narrator.retry} />}
+      {narrationAllowed && <button type="button" aria-pressed={narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')} onClick={() => { const next = !(narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')); setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}>{afrikaans ? narration ? 'Vertelling aan' : 'Vertelling af' : narration ? 'Narration on' : 'Narration off'}</button>}
+      {narrationAllowed && <button type="button" disabled={!!held} onClick={() => playLines(lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
+      {narrationAllowed && !muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={resumeNarration} onPlay={retryNarration} />}
       {node.type === 'result' ? startRequest && <button className={styles.next} type="button" disabled={busy} onClick={() => void playAgain()}>Play again</button>
         : held ? <button className={styles.next} type="button" disabled={busy || !heldReady} onClick={() => void answer(held.answer, wrongTries)}>{afrikaans ? 'Volgende' : 'Next'}</button>
         : node.type === 'check' ? <button className={styles.next} type="button" disabled={busy || !selected} onClick={() => { if (selected) void answer(selected); }}>That's my answer</button>
