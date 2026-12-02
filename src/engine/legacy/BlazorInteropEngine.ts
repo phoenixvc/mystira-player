@@ -31,8 +31,14 @@ export class BlazorInteropEngine implements Engine {
     if (!reply.success || ('step' in reply.data && reply.data.step === undefined)) throw new EngineError('unsupported', 'The story host returned an unsupported scene.');
     if ('error' in reply.data) {
       const { kind, message, currentStep } = reply.data.error;
-      const current = currentStep === undefined ? undefined : checkStep(currentStep);
-      throw new EngineError(kind as EngineErrorKind, message, current?.ok ? current.step : undefined);
+      // A conflict's current Step is the host's authoritative scene; if the Player cannot show it, the result is
+      // unsupported, so the Player stops answering the stale scene rather than keeping it on screen.
+      if (currentStep !== undefined) {
+        const current = checkStep(currentStep);
+        if (!current.ok) throw new EngineError('unsupported', current.reason === 'unsupported' ? current.message : 'The story host returned an unsupported scene.');
+        throw new EngineError(kind as EngineErrorKind, message, current.step);
+      }
+      throw new EngineError(kind as EngineErrorKind, message);
     }
     return stepOrUnsupported(reply.data.step);
   }
