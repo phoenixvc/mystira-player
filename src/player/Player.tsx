@@ -249,10 +249,13 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const video = useRef<HTMLVideoElement>(null);
   const lastVideo = useRef<HTMLVideoElement>(null);
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
-    // A video leaving the page (scene change, a reveal picture, unmount) releases its source so the download stops.
-    if (!element) releaseMedia(video.current);
+    const previous = video.current;
     video.current = element;
     if (element) lastVideo.current = element;
+    // A video leaving the page (scene change, a reveal picture, unmount) releases its source so the download stops.
+    // StrictMode detaches and re-attaches a new ref straight away, so the release waits a microtask and skips an element
+    // that is attached again.
+    if (!element && previous) queueMicrotask(() => { if (video.current !== previous) releaseMedia(previous); });
   }, []);
   const request = useRef<{ key: string; id: string; answer: Answer } | undefined>(undefined);
   const generation = useRef(0);
@@ -610,8 +613,13 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       if (muted || !narrate || overVideo) { setHeldReady(true); return; }
       const token = generation.current;
       let grant: number | undefined;
+      // The line ended or failed: Next is available, and a Play offered for an earlier block no longer applies.
       const finish = () => {
-        if (token === generation.current) setHeldReady(true);
+        if (token === generation.current) {
+          setHeldReady(true);
+          heldPlay.current = undefined;
+          setHeldBlocked(false);
+        }
         if (grant !== undefined) foreground.release(grant);
       };
       let sound: HTMLAudioElement | undefined;
