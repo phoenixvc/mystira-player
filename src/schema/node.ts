@@ -17,6 +17,8 @@ export type ResearchNode = z.infer<typeof ResearchNodeSchema>;
 export type ResultNode = z.infer<typeof ResultNodeSchema>;
 export type TerminalNode = z.infer<typeof TerminalNodeSchema>;
 
+/** Interactions that take an answer the child can try again after wrong feedback. */
+const ANSWERABLE = new Set<InteractionType>(['choices', 'hotspots', 'sequence', 'inspect', 'pattern', 'keypad', 'count']);
 function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
   if ((node.type === 'terminal') !== (node.interaction.type === 'terminal')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'type'], message: 'Terminal interaction is only valid on a terminal node' });
   if (node.interaction.type === 'roll') {
@@ -41,7 +43,8 @@ function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
     // Feedback answers a try on this node; a check is judged by the Engine and returns a separate teaching scene.
     if (node.type === 'check') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['feedback'], message: 'Check nodes must not carry feedback' });
     if (node.feedback.outcome === 'correct' && node.interaction.type !== 'continue') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['feedback', 'outcome'], message: 'Correct feedback must leave only Next' });
-    if (node.feedback.outcome === 'wrong' && node.interaction.type === 'continue') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['feedback', 'outcome'], message: 'Wrong feedback must leave the question answerable' });
+    // Wrong feedback leaves the child an answer to try again; continue, terminal and roll offer none.
+    if (node.feedback.outcome === 'wrong' && !ANSWERABLE.has(node.interaction.type)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['feedback', 'outcome'], message: 'Wrong feedback must leave the question answerable' });
   }
   if (node.interaction.type === 'choices' || node.interaction.type === 'hotspots') {
     const items = node.interaction.type === 'choices' ? node.interaction.options : node.interaction.spots;

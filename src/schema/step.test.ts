@@ -62,6 +62,19 @@ describe('checkStep rejects instead of discarding', () => {
     expect(checkStep(wrong)).toMatchObject({ ok: false, reason: 'invalid' });
   });
 
+  it('rejects wrong feedback on every interaction that takes no answer: terminal and roll as well as continue', () => {
+    const terminal = byCase('practice: wrong try');
+    terminal.node.type = 'terminal';
+    terminal.node.interaction = { type: 'terminal' };
+    expect(checkStep(terminal)).toMatchObject({ ok: false, reason: 'invalid' });
+    const roll = byCase('practice: wrong try');
+    roll.node.interaction = { type: 'roll', state: 'ready' };
+    expect(checkStep(roll)).toMatchObject({ ok: false, reason: 'invalid' });
+    const sequence = byCase('practice: wrong try');
+    sequence.node.interaction = { type: 'sequence', items: [{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }, { id: 'c', label: 'Third' }] };
+    expect(checkStep(sequence)).toMatchObject({ ok: true });
+  });
+
   it('rejects feedback on a check node, which the Engine judges', () => {
     const check = byCase('check: attempt 1');
     check.node.feedback = { outcome: 'wrong', answerId: 'cup', lines: [{ speakerId: 'guide', text: 'Not that one.' }] };
