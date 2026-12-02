@@ -231,6 +231,16 @@ describe('unsupported capabilities', () => {
     expect(onError).toHaveBeenCalledWith('unsupported', false);
     expect(screen.queryByRole('button', { name: 'The jar' })).toBeNull();
     expect(invokeMethodAsync).toHaveBeenCalledTimes(2);
+  });  it('through the Blazor adapter: Play again that starts on an unsupported Step shows the unsupported state, not the old result', async () => {
+    const unknown = fixtureStep('practice: first');
+    unknown.presentation = { requires: ['stage.shots@1'] };
+    const invokeMethodAsync = vi.fn().mockResolvedValueOnce({ step: fixtureStep('result:') }).mockResolvedValueOnce({ step: unknown });
+    const onError = vi.fn();
+    render(<Player engine={new BlazorInteropEngine({ invokeMethodAsync })} startRequest={request} initialGesture onError={onError} />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Play again' }));
+    expect((await screen.findByRole('alert')).textContent).toContain('This part cannot be shown here yet');
+    expect(onError).toHaveBeenCalledWith('unsupported', false);
+    expect(screen.queryByText('2 of 3 correct on the first try')).toBeNull();
   });  it('replaces the current scene when the Host answers with an unsupported Step', async () => {
     const next = fixtureStep('practice: wrong try');
     next.presentation = { requires: ['stage.motion@1'] };

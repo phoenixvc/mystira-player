@@ -519,9 +519,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       if (token !== requestGeneration.current) return;
       acceptStep(next);
     } catch (cause) {
+      // An Engine that reports the new session's first Step as unsupported gets the same state as a rejected Step.
+      if (token === requestGeneration.current && cause instanceof EngineError && cause.kind === 'unsupported') { showUnsupported(undefined); return; }
       if (token === requestGeneration.current) { setError(cause instanceof Error ? cause.message : 'Could not restart the story.'); onErrorRef.current?.(cause instanceof EngineError ? cause.kind : 'server', cause instanceof EngineError && cause.kind === 'network'); }
     } finally { if (inFlight.current === controller) inFlight.current = undefined; if (token === requestGeneration.current) { busyRef.current = false; setBusy(false); } }
-  }, [engine, startRequest, stopMedia, beginRequest, acceptStep]);
+  }, [engine, startRequest, stopMedia, beginRequest, acceptStep, showUnsupported]);
 
   const playLines = useCallback((from: number) => {
     if (!step || muted) return;
