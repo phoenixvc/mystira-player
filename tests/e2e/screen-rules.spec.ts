@@ -31,7 +31,7 @@ test.describe('rule 5: a phone held upright is asked to turn sideways for pictur
   test('portrait shows the hint and keeps the object list usable', async ({ page }) => {
     await startLesson(page);
     const hint = page.getByRole('note');
-    await expect(hint).toHaveText('Turn your phone sideways to tap the picture.');
+    await expect(hint).toHaveText('Turn your phone sideways to tap the picture, or choose from the list below.');
     await expect(page.getByRole('group', { name: 'Choose an object' })).toBeVisible();
     const axe = await new AxeBuilder({ page }).analyze();
     expect(axe.violations).toEqual([]);

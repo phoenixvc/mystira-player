@@ -892,7 +892,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {answerRegion && <div className={plateOnPicture ? `${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}` : undefined} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <p key={wrongTries} ref={showFeedback} className={plateOnPicture ? styles.feedbackPlateText : `${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
     </div>
     {videoFailed && <p role="status" className={styles.feedback}>{afrikaans ? 'Die video kon nie speel nie. Lees die toneel en gaan dan voort.' : 'The video could not play. Read the scene, then carry on.'}</p>}
-    {portraitPhone && tapsOnPicture && <p className={styles.rotateHint} role="note">{afrikaans ? 'Draai jou foon dwars om op die prent te tik.' : 'Turn your phone sideways to tap the picture.'}</p>}
+    {portraitPhone && tapsOnPicture && <p className={styles.rotateHint} role="note">{afrikaans ? 'Draai jou foon dwars om op die prent te tik, of kies uit die lys hieronder.' : 'Turn your phone sideways to tap the picture, or choose from the list below.'}</p>}
     {prompt}
     <div className={styles.dialogue}>
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
