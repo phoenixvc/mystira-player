@@ -817,8 +817,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const promptText = node.feedback?.outcome === 'correct' || feedbackSpeaking ? undefined : promptSource?.text;
   const promptAudio = node.type === 'check' ? undefined : node.task?.audioUrl;
   const promptSpeaker = promptSource?.speakerId ? node.speakers.find((item) => item.id === promptSource.speakerId) : undefined;
-  const stagePrompt = immersive && !narrow && node.interaction.type === 'choices';
-  const prompt = promptText && <div className={`${styles.task} ${stagePrompt ? styles.stagePrompt : ''}`} tabIndex={stagePrompt ? 0 : undefined}>
+  // The task prompt always sits below the stage, never over the picture (Yolandi, 2 December, screen-size rule 3).
+  const prompt = promptText && <div className={styles.task}>
     {promptSpeaker && <strong>{promptSpeaker.name}: </strong>}<span>{promptText}</span>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}
   </div>;
   const assigned = new Set<string>();
@@ -872,14 +872,13 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
       {held?.spot && <div className={styles.hotspotReveal} role="status" style={held.spot.region.shape === 'rect' ? { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` } : { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` }}>{held.spot.imageUrl && <img src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p>{held.spot.text}</p></div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
-      {stagePrompt && prompt}
     </div>
     {/* One live region for the whole scene, in one place in the DOM. Only its look changes with the placement: a plate on
         the picture (absolutely positioned over the stage) or a box directly under it. It never unmounts and remounts. */}
     {answerRegion && <div className={plateOnPicture ? `${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}` : undefined} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <p key={wrongTries} ref={showFeedback} className={plateOnPicture ? styles.feedbackPlateText : `${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
     </div>
     {videoFailed && <p role="status" className={styles.feedback}>{afrikaans ? 'Die video kon nie speel nie. Lees die toneel en gaan dan voort.' : 'The video could not play. Read the scene, then carry on.'}</p>}
-    {!stagePrompt && prompt}
+    {prompt}
     <div className={styles.dialogue}>
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
       <p className={styles.announcer} aria-live="polite" aria-atomic="true">{currentLine && !(node.type === 'check' && currentLine.text === node.question.text) ? `${speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}: ${currentLine.text}` : ''}</p>
