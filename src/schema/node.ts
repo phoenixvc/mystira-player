@@ -17,6 +17,8 @@ export type ResearchNode = z.infer<typeof ResearchNodeSchema>;
 export type ResultNode = z.infer<typeof ResultNodeSchema>;
 export type TerminalNode = z.infer<typeof TerminalNodeSchema>;
 
+/** Interactions that take an answer the child can try again after wrong feedback. */
+const ANSWERABLE = new Set<InteractionType>(['choices', 'hotspots', 'sequence', 'inspect', 'pattern', 'keypad', 'count']);
 function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
   if ((node.type === 'terminal') !== (node.interaction.type === 'terminal')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'type'], message: 'Terminal interaction is only valid on a terminal node' });
   if (node.interaction.type === 'roll') {
@@ -29,6 +31,21 @@ function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
     slots.add(character.position);
   }
   if (node.characters.length > 3) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['characters'], message: 'A scene may have at most 3 characters' });
+  // Bound speakers (speakers.bound@1) and feedback lines must name one of the node's speakers.
+  const speakerIds = new Set(node.speakers.map((speaker) => speaker.id));
+  const bound: [readonly (string | number)[], string | undefined][] = [
+    [['task', 'speakerId'], node.task?.speakerId],
+    [['question', 'speakerId'], node.type === 'check' ? node.question.speakerId : undefined],
+    ...(node.feedback?.lines ?? []).map((line, index): [readonly (string | number)[], string] => [['feedback', 'lines', index, 'speakerId'], line.speakerId]),
+  ];
+  for (const [path, id] of bound) if (id !== undefined && !speakerIds.has(id)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: [...path], message: `Unknown speaker: ${id}` });
+  if (node.feedback) {
+    // Feedback answers a try on this node; a check is judged by the Engine and returns a separate teaching scene.
+    if (node.type === 'check') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['feedback'], message: 'Check nodes must not carry feedback' });
+    if (node.feedback.outcome === 'correct' && node.interaction.type !== 'continue') ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['feedback', 'outcome'], message: 'Correct feedback must leave only Next' });
+    // Wrong feedback leaves the child an answer to try again; continue, terminal and roll offer none.
+    if (node.feedback.outcome === 'wrong' && !ANSWERABLE.has(node.interaction.type)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['feedback', 'outcome'], message: 'Wrong feedback must leave the question answerable' });
+  }
   if (node.interaction.type === 'choices' || node.interaction.type === 'hotspots') {
     const items = node.interaction.type === 'choices' ? node.interaction.options : node.interaction.spots;
     const ids = items.map((item) => item.id);

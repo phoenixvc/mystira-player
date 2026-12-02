@@ -365,7 +365,7 @@ describe('Player', () => {
       removeAttribute() { /* released */ }
       load() { /* released */ }
     });
-    const practice: Step = { ...first, node: { ...first.node, lines: [], interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Read this explanation.', audioUrl: '/bad.mp3' } } } } } } } };
+    const practice: Step = { ...first, node: { ...first.node, lines: [], interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Read this explanation.', audioUrl: '/bad.mp3' } } } } } } } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(practice), resumeSession: vi.fn(), respond: vi.fn() };
     render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture />);
     fireEvent.click(await screen.findByRole('button', { name: 'Yes' }));
@@ -384,7 +384,7 @@ describe('Player', () => {
       removeAttribute() { /* released */ }
       load() { /* released */ }
     });
-    const practice: Step = { ...first, node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'First line.' }, { speakerId: 'narrator', text: 'Second line.' }], interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Explanation.', audioUrl: '/why.mp3' } } } } } } } };
+    const practice: Step = { ...first, node: { ...first.node, lines: [{ speakerId: 'narrator', text: 'First line.' }, { speakerId: 'narrator', text: 'Second line.' }], interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }], local: { correctId: 'yes', outcomes: { yes: { onCorrect: { line: { text: 'Explanation.', audioUrl: '/why.mp3' } } } } } } } };
     const engine: Engine = { startSession: vi.fn().mockResolvedValue(practice), resumeSession: vi.fn(), respond: vi.fn() };
     render(<Player engine={engine} startRequest={{ activityId: 'story', players: [] }} initialGesture />);
     const nextLine = await screen.findByRole('button', { name: 'Next sentence' });
@@ -673,7 +673,7 @@ describe('Player', () => {
 
   it.each([
     ['disabled', { type: 'continue' as const }, false],
-    ['a non-continue interaction', { type: 'choices' as const, options: [{ id: 'yes', label: 'Yes' }] }, true],
+    ['a non-continue interaction', { type: 'choices' as const, options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }] }, true],
   ])('does not auto-advance with %s', async (_case, interaction, autoAdvance) => {
     const played: Array<{ onended?: () => void }> = [];
     vi.stubGlobal('Audio', class {
