@@ -44,7 +44,7 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 2. THE Player SHALL accept only the Step presentation contract. It SHALL treat no upstream version number as a Step version, and SHALL treat Stage Lab `Stage.version` and Story revision numbers as having no meaning at runtime.
 3. THE Step presentation contract SHALL be versioned by Capability (`<name>@<major>`). A change that a Player of the previous major version would misrender SHALL take a new major version.
 4. WHERE the Host projects a Release for the Player, THE Host SHALL produce a Step that uses only Capabilities the Player reports as supported (requirement 3).
-5. THE `LocalEngine` SHALL remain a demo and fixture path for Story 2.1 YAML only. It SHALL NOT read Stage Lab or `StageCompositionV1` data, and `media.stage3d` SHALL stay "accepted and ignored" in the Player's schema mirror until the user asks for a mirror sync.
+5. THE `LocalEngine` SHALL remain a demo and fixture path for Story 2.1 YAML only. It SHALL NOT read Stage Lab or `StageCompositionV1` data, and `media.stage3d` SHALL stay "accepted and ignored" in the Player's schema mirror until the user asks for a mirror sync. A scene with `stage3d` and no image or video SHALL stay `unsupported` in `LocalEngine`, as on `dev`.
 
 ### Requirement 3: Capability negotiation and unsupported content (Recommendation; the interface is a PROPOSAL shared with Spec 6)
 **User Story:** As a child, I want a scene the Player cannot show to stop safely and visibly, so that I am never shown something broken or skipped past part of a story.

@@ -60,7 +60,7 @@ This spec owns only the `Step` box and the Player. The Host owns the projection 
 | Stage Lab scene | `Stage.schemaVersion: 2` (`Stage.version` counts edits) | Stage Lab | Never |
 | Stage Lab timed package | `manifest.json` `format: "mystira-timed-scene"`, `version: 1` | Stage Lab | Never |
 | Story private stage | `composition_schema_version: 1` (`StageCompositionV1`) | Story | Never |
-| Story document | `schema_version: "2.1"` | Story | Only as demo YAML through `LocalEngine` (P6); `stage3d` ignored |
+| Story document | `schema_version: "2.1"` | Story | Only as demo YAML through `LocalEngine` (P6). `stage3d` is ignored when the scene also has an image or video; a scene with only `stage3d` is `unsupported`. |
 | Playable Scenario and Release | Owner-defined | Admin, App | Never directly; only through the Host projection |
 | Step presentation | Capabilities `<name>@<major>` (PROPOSAL) | Player | Yes |
 
@@ -103,7 +103,7 @@ type StepShot = {
 // On the node: media.shots?: StepShot[]  (requires 'stage.shots@1')
 // On the Step: presentation?: StepPresentation
 ```
-- A node with `media.shots` keeps `media.imageUrl` as its poster and fallback picture, so a Player that cannot render shots, or a failed shot picture, still has something to show. The poster may be a different camera view, so tap regions never move onto it: whenever the picture a region belongs to is replaced, the hotspots become the labelled choice list (requirement 8.6).
+- A node with `media.shots` keeps `media.imageUrl` as its poster and fallback picture, so a failed shot picture still leaves something to show. This is a runtime fallback only. A Player without `stage.shots@1` gets the Unsupported_State (requirement 3.2), so a Host that must serve such a Player projects a single-picture Step without shots instead. The poster may be a different camera view, so tap regions never move onto it: whenever the picture a region belongs to is replaced, the hotspots become the labelled choice list (requirement 8.6).
 - `fromLine` must increase strictly across shots and be less than the number of lines. Without `fromLine`, shots after the first advance by an explicit Next shot control.
 - The interaction, including any hotspots, belongs to the last shot (requirement 4.5).
 
@@ -133,7 +133,7 @@ type StepShot = {
 | `effect` cue | none (Host scene effects) | none | Host-owned (Player audio spec 1.5) |
 | Word timing | `wordTimings` marked verified for the exact clip | highlight | Supported as on `dev` |
 | Stage Lab audio asset ID, bundled path, data URL | none | none | Host resolves approved URL or rejects (W5) |
-| Story `media.stage3d` | none | none | Accepted and ignored (P6) |
+| Story `media.stage3d` | none | the scene's image or video; with neither, `EngineError('unsupported')` | Ignored beside an image or video, unsupported alone (P6) |
 | `media.video_audio`, `stop_sound_effects` | none | none | Proposals only |
 
 ## Unsupported content
@@ -182,11 +182,11 @@ flowchart TD
 - **Workspace Baton `e84702e5`**: this is the Player-owned spec. Story import and approval, Admin compilation, media custody and Release pinning are specified by their owners.
 
 ## Correctness properties
-- **Property 1: Nothing private reaches the Player.** For any valid Step, no field holds authoring geometry, an authoring version or a check answer. *Validates 1.2, 1.3, 2.2.*
+- **Property 1: The node schema has no place for private data.** For any Step the validator accepts, the validated node holds no authoring geometry, authoring version or check answer. This is a Player-side check only: the validator drops unknown fields (P4), so it cannot show that a Host never sent them. That guarantee is tested at the Host projection boundary by its owner, on the raw response. *Validates 1.3, 2.2; requirement 1.2 is the Host's.*
 - **Property 2: Unknown required capability never advances.** For any Step whose `requires` contains an unsupported Capability, the Player renders the Unsupported_State and submits no Answer. *Validates 3.2, 3.6.*
 - **Property 3: Shot fields fall back to the node, never to the previous shot.** For any shot sequence, the rendered layers, cast and overlays of shot *n* equal shot *n*'s own value or the node's. *Validates 4.2.*
 - **Property 4: Answers only on the last shot.** For any shot sequence, no answer is accepted before the last shot is shown. *Validates 4.5.*
-- **Property 5: Hotspots lie inside the picture.** Every accepted region satisfies `0 <= x`, `x + w <= 1`, `0 <= y`, `y + h <= 1` and has a non-zero size. *Validates 8.5.*
+- **Property 5: Hotspots lie inside the picture.** Every accepted `rect` satisfies `w > 0`, `h > 0`, `x >= 0`, `y >= 0`, `x + w <= 1` and `y + h <= 1`. Every accepted `circle` satisfies `r > 0`, `x - r >= 0`, `x + r <= 1`, `y - r >= 0` and `y + r <= 1`. *Validates 8.5.*
 - **Property 6: Tap targets sit only over their own picture.** For any shot sequence and any set of failed pictures, a tap target is drawn only while the picture its region belongs to is on screen; otherwise the hotspots are the choice list. *Validates 8.6.*
 
 ## Testing strategy

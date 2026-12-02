@@ -16,9 +16,9 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - Check existing content and fixtures first and list any that the tighter rules would reject before changing them
     - _Requirements: 8.5, 10.2_
   - [ ]* 1.3 Write property tests for the validator
-    - **Property 1: Nothing private reaches the Player** (the schema has no field for authoring data)
+    - **Property 1: The node schema has no place for private data** (a Player-side check; that a Host never sends private fields is tested at the Host projection by its owner, not here)
     - **Property 5: Hotspots lie inside the picture**
-    - **Validates: Requirements 1.2, 1.3, 2.2, 8.5, 10.2**
+    - **Validates: Requirements 1.3, 2.2, 8.5, 10.2**
 - [ ] 2. Name the Capabilities
   - [ ] 2.1 Expose the supported Capability list and honour `requires`
     - Blocked until Open decision S4 is settled with Spec 6
