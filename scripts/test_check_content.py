@@ -19,7 +19,7 @@ BASE = yaml.safe_load((ROOT / "content" / "manor" / "core-preview.story.yaml").r
 ABSENT = object()
 
 
-def run(scene_lines: list, *, clip_on_first: bool = False, publication: bool = False):
+def run(scene_lines: list, *, clip_on_first: bool = False, publication: bool = False, extra: list | None = None):
     """Set the lines of the first two scenes (ABSENT removes the key) and run the checker on the result."""
     doc = copy.deepcopy(BASE)
     for scene, lines in zip(doc["scenes"], scene_lines):
@@ -32,7 +32,7 @@ def run(scene_lines: list, *, clip_on_first: bool = False, publication: bool = F
     with tempfile.TemporaryDirectory() as folder:
         path = pathlib.Path(folder) / "synthetic.story.yaml"
         path.write_text(yaml.safe_dump(doc, sort_keys=False, allow_unicode=True), encoding="utf-8")
-        args = [sys.executable, str(CHECKER), str(SCHEMA), str(path)] + (["--publication"] if publication else [])
+        args = [sys.executable, str(CHECKER), str(SCHEMA), str(path)] + (["--publication"] if publication else []) + (extra or [])
         result = subprocess.run(args, capture_output=True, text=True, encoding="utf-8")
     return result.returncode, result.stdout
 
@@ -72,6 +72,12 @@ class PublicationHolds(unittest.TestCase):
         code, out = run([[], SPOKEN], clip_on_first=True, publication=True)
         self.assertEqual(code, 1, out)
         self.assertIn(f"publication hold: scene '{BASE['scenes'][0]['id']}': lines: [] beside a recorded media.audio clip", out)
+
+    def test_a_mistyped_publication_flag_fails_instead_of_running_the_demo_check(self):
+        for flag in ("--publication=false", "--publish"):
+            code, out = run([[], ABSENT], extra=[flag])
+            self.assertEqual(code, 2, f"{flag}: {out}")
+            self.assertNotIn("0 problem(s)", out)
 
     def test_authored_lines_beside_a_clip_are_not_a_hold(self):
         code, out = run([SPOKEN, SPOKEN], clip_on_first=True, publication=True)

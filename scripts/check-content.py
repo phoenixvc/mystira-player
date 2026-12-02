@@ -1,4 +1,5 @@
 """Validate a Mystira story YAML 2.1 file: JSON Schema plus the cross-reference rules in content-format.md section 10."""
+import argparse
 import json
 import sys
 
@@ -22,9 +23,14 @@ def unique_mapping(loader, node):
 UniqueKeyLoader.add_constructor(yaml.resolver.BaseResolver.DEFAULT_MAPPING_TAG, unique_mapping)
 
 # --publication turns publication holds (below) into counted problems. Without it this is the demo content check: its
-# problem count says nothing about whether the story can publish.
-publication = "--publication" in sys.argv[1:]
-schema_path, content_path = [arg for arg in sys.argv[1:] if arg != "--publication"][:2]
+# problem count says nothing about whether the story can publish. argparse rejects an unknown or misspelled option
+# (exit 2), so a mistyped publication flag can never fall back to the demo check and pass.
+parser = argparse.ArgumentParser(description="Validate a Mystira story YAML 2.1 file.")
+parser.add_argument("schema_path")
+parser.add_argument("content_path")
+parser.add_argument("--publication", action="store_true", help="count publication holds as problems")
+arguments = parser.parse_args()
+schema_path, content_path, publication = arguments.schema_path, arguments.content_path, arguments.publication
 try:
     with open(content_path, encoding="utf-8") as content_file:
         doc = yaml.load(content_file, Loader=UniqueKeyLoader)
