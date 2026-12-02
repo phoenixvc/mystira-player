@@ -34,9 +34,9 @@ export const FOREGROUND_RANK: readonly ForegroundSource[] = ['video', 'clip', 's
 
 const rank = (source: ForegroundSource) => FOREGROUND_RANK.length - FOREGROUND_RANK.indexOf(source);
 
-export type Holder = { grant: number; source: ForegroundSource; status: 'playing' | 'paused' };
+export type Holder = { readonly grant: number; readonly source: ForegroundSource; readonly status: 'playing' | 'paused' };
 
-export type ArbiterState = { holder: Holder | undefined; muted: boolean; nextGrant: number };
+export type ArbiterState = { readonly holder: Holder | undefined; readonly muted: boolean; readonly nextGrant: number };
 
 export type ArbiterEvent =
   /** A source asks to start. */
@@ -61,7 +61,8 @@ export type RequestOutcome = { granted: true; grant: number; paused?: true } | {
 
 export type TransitionResult = { state: ArbiterState; effects: ArbiterEffect[]; outcome?: RequestOutcome; resumed?: boolean };
 
-export const initialArbiterState: ArbiterState = { holder: undefined, muted: false, nextGrant: 1 };
+/** Frozen, so no caller can change how a new arbiter starts. */
+export const initialArbiterState: ArbiterState = Object.freeze({ holder: undefined, muted: false, nextGrant: 1 });
 
 /** Pure: the next state, the effects to run on the sources' controls, and the outcome of a request or resume. */
 export function transition(state: ArbiterState, event: ArbiterEvent): TransitionResult {
@@ -111,7 +112,8 @@ export function transition(state: ArbiterState, event: ArbiterEvent): Transition
 /** What the arbiter calls on a source. Each call is a command; the source must not start itself again afterwards. */
 export type SourceControl = { pause: () => void; stop: () => void };
 
-export type ArbiterSnapshot = { holder: Readonly<Holder> | undefined; muted: boolean };
+/** Published frozen: a subscriber cannot change what the others read. */
+export type ArbiterSnapshot = { readonly holder: Holder | undefined; readonly muted: boolean };
 
 /**
  * Runs `transition` and applies its effects to the controls of the sources it granted. An external store for
@@ -119,7 +121,7 @@ export type ArbiterSnapshot = { holder: Readonly<Holder> | undefined; muted: boo
  */
 export class ForegroundArbiter {
   private state: ArbiterState = initialArbiterState;
-  private snapshot: ArbiterSnapshot = { holder: undefined, muted: false };
+  private snapshot: ArbiterSnapshot = Object.freeze({ holder: this.state.holder, muted: this.state.muted });
   private readonly controls = new Map<number, SourceControl>();
   private readonly listeners = new Set<() => void>();
 
@@ -176,15 +178,20 @@ export class ForegroundArbiter {
     const calls = result.effects.map((effect) => ({ effect, control: this.controls.get(effect.grant) }));
     // Only the current holder keeps a control, so nothing can be paused or stopped through a stale grant.
     for (const grant of [...this.controls.keys()]) if (grant !== this.state.holder?.grant) this.controls.delete(grant);
-    for (const { effect, control: target } of calls) {
-      if (effect.type === 'pause') target?.pause(); else target?.stop();
+    try {
+      for (const { effect, control: target } of calls) {
+        if (effect.type === 'pause') target?.pause(); else target?.stop();
+      }
+    } finally {
+      // Even if a source's control throws, subscribers still see the state the arbiter now holds.
+      if (this.snapshot.holder !== this.state.holder || this.snapshot.muted !== this.state.muted) this.publish();
     }
-    if (this.snapshot.holder !== this.state.holder || this.snapshot.muted !== this.state.muted) this.publish();
     return result;
   }
 
   private publish(): void {
-    this.snapshot = { holder: this.state.holder, muted: this.state.muted };
+    const { holder, muted } = this.state;
+    this.snapshot = Object.freeze({ holder: holder && Object.freeze(holder), muted });
     for (const listener of [...this.listeners]) listener();
   }
 }

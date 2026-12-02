@@ -13,7 +13,9 @@ const event: fc.Arbitrary<ArbiterEvent> = fc.oneof(
   fc.constant({ type: 'stopAll' as const }),
   fc.boolean().map((muted) => ({ type: 'mute' as const, muted })),
 );
-const rankOf = (s: ForegroundSource) => FOREGROUND_RANK.length - FOREGROUND_RANK.indexOf(s);
+/** The specified order (requirement 3.2), owned by the test so a change to the production order fails it. */
+const EXPECTED_RANK: readonly ForegroundSource[] = ['video', 'clip', 'sceneClip', 'speech'];
+const rankOf = (s: ForegroundSource) => EXPECTED_RANK.length - EXPECTED_RANK.indexOf(s);
 
 /** A model of the sources the arbiter commands: which grants are currently playing or paused on their own side. */
 function runModel(events: ArbiterEvent[]) {
@@ -168,12 +170,16 @@ describe('ForegroundArbiter transition', () => {
     });
 
     it('lets a video replace a paused video and a second speech replace the first', () => {
-      for (const s of ['video', 'speech'] as const) {
-        const first = transition(initialArbiterState, { type: 'request', source: s });
-        const second = transition(first.state, { type: 'request', source: s });
-        expect(second.effects).toEqual([{ type: 'stop', grant: 1 }]);
-        expect(second.state.holder?.grant).toBe(2);
-      }
+      const video = transition(initialArbiterState, { type: 'request', source: 'video' });
+      const paused = transition(video.state, { type: 'pauseAll' });
+      expect(paused.state.holder).toMatchObject({ grant: 1, status: 'paused' });
+      const nextVideo = transition(paused.state, { type: 'request', source: 'video' });
+      expect(nextVideo.effects).toEqual([{ type: 'stop', grant: 1 }]);
+      expect(nextVideo.state.holder).toEqual({ grant: 2, source: 'video', status: 'playing' });
+      const speech = transition(initialArbiterState, { type: 'request', source: 'speech' });
+      const nextSpeech = transition(speech.state, { type: 'request', source: 'speech' });
+      expect(nextSpeech.effects).toEqual([{ type: 'stop', grant: 1 }]);
+      expect(nextSpeech.state.holder).toEqual({ grant: 2, source: 'speech', status: 'playing' });
     });
   });
 
@@ -342,6 +348,36 @@ describe('ForegroundArbiter store', () => {
         expect(late).toEqual([]);
       }), { numRuns: 300 });
     });
+  });
+
+  it('does not publish a mute that changes nothing, so a subscriber mirroring mute does not loop', () => {
+    const arbiter = new ForegroundArbiter();
+    const listener = vi.fn(() => { if (arbiter.getSnapshot().muted) arbiter.setMuted(true); else arbiter.setMuted(false); });
+    arbiter.subscribe(listener);
+    arbiter.setMuted(false);
+    expect(listener).not.toHaveBeenCalled();
+    arbiter.setMuted(true);
+    arbiter.setMuted(true);
+    expect(listener).toHaveBeenCalledTimes(1);
+  });
+
+  it('publishes frozen snapshots and starts every arbiter from a frozen seed', () => {
+    expect(Object.isFrozen(initialArbiterState)).toBe(true);
+    const arbiter = new ForegroundArbiter();
+    expect(Object.isFrozen(arbiter.getSnapshot())).toBe(true);
+    arbiter.request('clip', { pause: vi.fn(), stop: vi.fn() });
+    const snapshot = arbiter.getSnapshot();
+    expect(Object.isFrozen(snapshot)).toBe(true);
+    expect(Object.isFrozen(snapshot.holder)).toBe(true);
+    expect(() => { (snapshot as { muted: boolean }).muted = true; }).toThrow(TypeError);
+  });
+
+  it('still publishes the new state when a source control throws', () => {
+    const arbiter = new ForegroundArbiter();
+    arbiter.request('clip', { pause: vi.fn(), stop: () => { throw new Error('player gone'); } });
+    expect(() => arbiter.stopAll()).toThrow('player gone');
+    expect(arbiter.getSnapshot().holder).toBeUndefined();
+    expect(arbiter.request('speech', { pause: vi.fn(), stop: vi.fn() })).toEqual({ granted: true, grant: 2 });
   });
 
   it('drives a NarrationPlayer through narrationControl: pause is pauseNarration, stop is stop', () => {
