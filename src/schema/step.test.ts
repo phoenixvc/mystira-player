@@ -18,8 +18,8 @@ describe('checkStep with the agreed Host fixture', () => {
 
   it('keeps the feedback and speaker fields it accepted, rather than dropping them', () => {
     const checked = checkStep(byCase('practice: wrong try'));
-    expect(checked.ok && checked.step.node.feedback).toEqual({ outcome: 'wrong', answerId: 'jar', lines: [{ speakerId: 'guide', text: 'A jar is safe.' }, { speakerId: 'caller', text: 'Look near the heat.' }] });
-    expect(checked.ok && checked.step.node.task?.speakerId).toBe('guide');
+    expect(checked.ok && checked.step.node.feedback).toEqual({ outcome: 'wrong', answerId: 'jar', lines: [{ speakerId: 'ghost', text: 'A jar is safe.' }, { speakerId: 'caller', text: 'Look near the heat.' }] });
+    expect(checked.ok && checked.step.node.task?.speakerId).toBe('ghost');
   });
 });
 
@@ -77,7 +77,7 @@ describe('checkStep rejects instead of discarding', () => {
 
   it('rejects feedback on a check node, which the Engine judges', () => {
     const check = byCase('check: attempt 1');
-    check.node.feedback = { outcome: 'wrong', answerId: 'cup', lines: [{ speakerId: 'guide', text: 'Not that one.' }] };
+    check.node.feedback = { outcome: 'wrong', answerId: 'cup', lines: [{ speakerId: 'ghost', text: 'Not that one.' }] };
     check.presentation = { requires: ['speakers.bound@1', 'feedback.lines@1'] };
     expect(checkStep(check)).toMatchObject({ ok: false, reason: 'invalid' });
   });

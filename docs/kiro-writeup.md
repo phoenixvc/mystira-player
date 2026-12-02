@@ -147,6 +147,14 @@ The first audio task, a pure `planSceneAudio`, followed the spec's tests-after r
 - counting any object with `trackMode: silent` as silent;
 - narrating over a video that owns the foreground.
 
+
+Kiro then drafted a [staged scenes](../.kiro/specs/staged-scenes/requirements.md) spec, specification only, for the Player side of Baton `e84702e5`. It read Stage Lab `main` at `1509a00` and the workspace at `75f40a4` with `git show`, without touching either checkout. An earlier Kiro review of the Stage Lab to Story design had said yes to the Story authoring slice and held Player integration until a Host and `Step` contract existed. This spec is that contract. It keeps six versions apart: Stage Lab's scene v2, the timed ZIP v1, Story's private `StageCompositionV1`, Story 2.1, the Admin Release, and a Capability-named `Step`. Only the `Step` reaches the Player. A field matrix maps every Stage Lab field to a `Step` field, to a Host-owned layer, or to "never carried". Writing it surfaced four gaps on `dev` that become tasks:
+- a Step from a Host-supplied engine reaches the Player without validation;
+- an unknown node field is dropped silently;
+- a tap region may extend past the picture or have zero size;
+- a session that is gone when the child answers leaves the old scene on screen under an alert.
+
+The first contract leaves out keyframe motion, cue timing and 3D, and shots advance with the lines rather than on a timer. The two audio schema proposals stay proposals. Codex's review of the PR found that a failed shot picture could leave tap targets over a different view. A failed single picture on `dev` already behaves that way, so the spec now turns the targets into the visible choice list whenever their picture is not the one on screen. The Story owner's draft authoring fields (workspace #5666) and the Admin to Host proposal (#5667) were then reviewed against it. The three Host Steps in #5667's fixture already pass the Player's node schema and carry no answer key. The review adds requirement 13: answer keys and score rules stay in the Host, which sends the feedback and score line it chose; feedback names its speaker; a second wrong try gets a separate teaching scene before Next; and `lines: []` is silent. Ten decisions are now listed with owners.
 ## MCP
 
 - **context7** and **playwright** (committed in `.kiro/settings/mcp.json`, launched with `cmd /c npx` because Windows cannot run `npx` directly): current library documentation, and browser control so the agent can open and inspect the running player.
@@ -164,3 +172,7 @@ Moments worth showing, added as they happen:
 - A stacked pull request silently lost a file: the child merged after its parent, into a branch that no longer mattered, and showed as merged while the file was missing from `dev`.
 - Automated review caught two hook commands that looked right and would have done nothing useful.
 - The same agent rules, ported from two other agent systems, became steering files with different load behaviour (always, by file, by topic, on request).
+
+After Story's authoring slice merged (workspace #5666, `28619fa5`), Kiro recorded the Player's ruling on the joint S8 thread as requirement 13.13. Authored `lines: []` is silent even beside a recorded clip, a clip with unclassified speech blocks publication, absent `lines` cannot publish, and `suppress_narrator_line` follows option A. A Step has no scene-audio field, so the Player plays only clips bound to a line, task, question or feedback line. Kiro also synced the fixture with the Host's projection on #5667 at `e6d6078a4`: Ghost replaces the synthetic Guide, and the seven Steps now match by parsed JSON. The S8 contract stays unlocked until the Admin/Host owner replies.
+
+The Admin/Host owner then accepted all four S8 points with option A (workspace #5666 comment 7359991243, #5667 `e6d6078a4`), so the spec records S8 as locked. Locking it published nothing; the content, media, rights and field-loss gates stay open.

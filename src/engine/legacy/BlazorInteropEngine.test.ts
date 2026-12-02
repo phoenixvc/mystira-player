@@ -24,7 +24,7 @@ describe('BlazorInteropEngine', () => {
     const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: hostStep }) });
     const result = await engine.resumeSession('synthetic-session');
     expect(result.presentation).toEqual({ requires: ['speakers.bound@1', 'feedback.lines@1'] });
-    expect(result.node.feedback?.lines.map((line) => line.speakerId)).toEqual(['guide', 'caller']);
+    expect(result.node.feedback?.lines.map((line) => line.speakerId)).toEqual(['ghost', 'caller']);
   });
   it('rejects a host Step that requires an unsupported capability even when it carries no capability field', async () => {
     const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: { ...step, presentation: { requires: ['stage.shots@1'] } } }) });

@@ -17,6 +17,7 @@ Pattern, keypad and count are the approved post-core product target under [PRD 0
 - [Third-party scenarios](third-party-scenarios/requirements.md) covers portability and host integration.
 - [Read to Me pilot](read-to-me-pilot/requirements.md) covers the Player side of the embedded Read to Me pilot: timing compilation, the audio-clock highlight, tap-to-seek, pause and interruptions, silent Next and the host narration interface. Product and approval rules stay in `mystira-workspace`.
 - [Player audio](player-audio/requirements.md) (draft, awaiting review) covers every audio layer in a scene: video sound, recorded lines, scene narration, browser speech, music, scene effects and interaction tones, with host ownership and a Story authoring change request.
+- [Staged scenes](staged-scenes/requirements.md) (draft, awaiting review) is the Player and Host runtime contract for content staged in Stage Lab: which shot, layer, cast, hotspot and audio fields a `Step` may carry, how each upstream version maps to it, and what the Player does with content it cannot show. Story import, Admin compilation and Release publishing stay with their owners.
 
 ## Cross-spec rules
 
