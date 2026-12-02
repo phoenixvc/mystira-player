@@ -20,6 +20,11 @@
  * - Mute: while muted every request and every resume is refused. Turning mute on pauses a video and stops any other
  *   source (requirement 7.7: stop narration and speech, pause the video). Turning mute off starts nothing (7.9).
  * - Stale grants (an earlier holder, or a grant from before a stop) are ignored by `paused`, `resume` and `release`.
+ * - Callbacks: listeners and source controls may call back into the arbiter synchronously (a Host pausing as soon as
+ *   it hears a source start). `request` and `resume` report the state after those calls: a grant that was stopped or
+ *   replaced comes back `superseded`, and one that was paused comes back `granted` with `paused: true`, to be started
+ *   only by `resume`. This is the same guarantee `NarrationPlayer` gives a Host that calls `pauseNarration()` from a
+ *   synchronous `started` callback.
  */
 
 export type ForegroundSource = 'video' | 'clip' | 'sceneClip' | 'speech';
@@ -48,7 +53,11 @@ export type ArbiterEvent =
 
 export type ArbiterEffect = { type: 'pause' | 'stop'; grant: number };
 
-export type RequestOutcome = { granted: true; grant: number } | { granted: false; reason: 'muted' | 'outranked' };
+/**
+ * `paused: true`: granted, but a callback paused it before the request returned. Hold the grant and do not start; only
+ * `resume(grant)` may start it. `superseded`: a callback stopped or replaced it before the request returned.
+ */
+export type RequestOutcome = { granted: true; grant: number; paused?: true } | { granted: false; reason: 'muted' | 'outranked' | 'superseded' };
 
 export type TransitionResult = { state: ArbiterState; effects: ArbiterEffect[]; outcome?: RequestOutcome; resumed?: boolean };
 
@@ -121,18 +130,28 @@ export class ForegroundArbiter {
 
   getSnapshot = (): ArbiterSnapshot => this.snapshot;
 
-  /** Asks for the foreground. On `granted`, start playback and keep the grant for `paused`, `resume` and `release`. */
+  /**
+   * Asks for the foreground. On `granted` without `paused`, start playback and keep the grant for `paused`, `resume`
+   * and `release`. Listeners and source controls may call back into the arbiter synchronously; the outcome is checked
+   * against the state after those calls, so permission to start is never returned for a grant that no longer plays.
+   */
   request = (source: ForegroundSource, control: SourceControl): RequestOutcome => {
-    const result = this.apply({ type: 'request', source });
-    if (result.outcome?.granted) this.controls.set(result.outcome.grant, control);
-    return result.outcome!;
+    const outcome = this.apply({ type: 'request', source }, control).outcome!;
+    if (!outcome.granted) return outcome;
+    const holder = this.state.holder;
+    if (!holder || holder.grant !== outcome.grant) return { granted: false, reason: 'superseded' };
+    return holder.status === 'paused' ? { granted: true, grant: outcome.grant, paused: true } : outcome;
   };
 
   /** The source paused itself. */
   paused = (grant: number): void => { this.apply({ type: 'paused', grant }); };
 
   /** An explicit, child-initiated resume. Returns false (and the source must stay paused) when it is refused. */
-  resume = (grant: number): boolean => this.apply({ type: 'resume', grant }).resumed === true;
+  resume = (grant: number): boolean => {
+    const resumed = this.apply({ type: 'resume', grant }).resumed === true;
+    // A callback may have paused, stopped or replaced it before this returns.
+    return resumed && this.state.holder?.grant === grant && this.state.holder.status === 'playing';
+  };
 
   /** The source ended, failed or stopped itself. */
   release = (grant: number): void => { this.apply({ type: 'release', grant }); };
@@ -143,22 +162,29 @@ export class ForegroundArbiter {
 
   setMuted = (muted: boolean): void => { this.apply({ type: 'mute', muted }); };
 
-  private apply(event: ArbiterEvent): TransitionResult {
+  /**
+   * Applies one event. Ordering matters because listeners and source controls may call back into the arbiter
+   * synchronously: the new state and the new holder's control are in place before any callback runs, the controls the
+   * effects need are captured first, and the snapshot is always taken from the current state.
+   */
+  private apply(event: ArbiterEvent, control?: SourceControl): TransitionResult {
     const previous = this.state;
     const result = transition(previous, event);
     this.state = result.state;
-    for (const effect of result.effects) {
-      const control = this.controls.get(effect.grant);
-      if (effect.type === 'stop') this.controls.delete(effect.grant);
-      if (effect.type === 'pause') control?.pause(); else control?.stop();
-    }
-    // A holder that is gone keeps no control: nothing can be paused or stopped through a stale grant.
-    if (previous.holder && previous.holder.grant !== result.state.holder?.grant) this.controls.delete(previous.holder.grant);
-    if (result.state !== previous) {
-      this.snapshot = { holder: result.state.holder, muted: result.state.muted };
-      for (const listener of this.listeners) listener();
+    if (control && result.outcome?.granted) this.controls.set(result.outcome.grant, control);
+    const calls = result.effects.map((effect) => ({ effect, control: this.controls.get(effect.grant) }));
+    // Only the current holder keeps a control, so nothing can be paused or stopped through a stale grant.
+    for (const grant of [...this.controls.keys()]) if (grant !== this.state.holder?.grant) this.controls.delete(grant);
+    if (result.state !== previous) this.publish();
+    for (const { effect, control: target } of calls) {
+      if (effect.type === 'pause') target?.pause(); else target?.stop();
     }
     return result;
+  }
+
+  private publish(): void {
+    this.snapshot = { holder: this.state.holder, muted: this.state.muted };
+    for (const listener of [...this.listeners]) listener();
   }
 }
 

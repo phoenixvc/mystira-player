@@ -221,6 +221,82 @@ describe('ForegroundArbiter store', () => {
     expect(listener).toHaveBeenCalledTimes(3);
   });
 
+  describe('synchronous callbacks', () => {
+    it('returns superseded, and stops the new source, when a listener calls stopAll as the grant is published', () => {
+      const arbiter = new ForegroundArbiter();
+      arbiter.subscribe(() => { if (arbiter.getSnapshot().holder) arbiter.stopAll(); });
+      const control = { pause: vi.fn(), stop: vi.fn() };
+      expect(arbiter.request('clip', control)).toEqual({ granted: false, reason: 'superseded' });
+      expect(control.stop).toHaveBeenCalledTimes(1);
+      expect(arbiter.getSnapshot().holder).toBeUndefined();
+    });
+
+    it('returns granted but paused, so the source holds without starting, when a listener calls pauseAll', () => {
+      const arbiter = new ForegroundArbiter();
+      let pauseOnce = true;
+      arbiter.subscribe(() => { if (pauseOnce && arbiter.getSnapshot().holder?.status === 'playing') { pauseOnce = false; arbiter.pauseAll(); } });
+      const control = { pause: vi.fn(), stop: vi.fn() };
+      const outcome = arbiter.request('clip', control);
+      expect(outcome).toEqual({ granted: true, grant: 1, paused: true });
+      expect(control.pause).toHaveBeenCalledTimes(1);
+      expect(arbiter.getSnapshot().holder).toEqual({ grant: 1, source: 'clip', status: 'paused' });
+      expect(arbiter.resume(1)).toBe(true);
+    });
+
+    it('returns superseded for a clip and paused for a video when a listener mutes on the grant', () => {
+      for (const [source, expected] of [['clip', { granted: false, reason: 'superseded' }], ['video', { granted: true, grant: 1, paused: true }]] as const) {
+        const arbiter = new ForegroundArbiter();
+        arbiter.subscribe(() => { if (!arbiter.getSnapshot().muted && arbiter.getSnapshot().holder) arbiter.setMuted(true); });
+        expect(arbiter.request(source, { pause: vi.fn(), stop: vi.fn() })).toEqual(expected);
+      }
+    });
+
+    it('returns superseded when the preempted source stops everything from inside its own stop', () => {
+      const arbiter = new ForegroundArbiter();
+      arbiter.request('speech', { pause: vi.fn(), stop: () => arbiter.stopAll() });
+      const video = { pause: vi.fn(), stop: vi.fn() };
+      expect(arbiter.request('video', video)).toEqual({ granted: false, reason: 'superseded' });
+      expect(video.stop).toHaveBeenCalledTimes(1);
+      expect(arbiter.getSnapshot().holder).toBeUndefined();
+    });
+
+    it('returns false from resume when a listener pauses the source again before it returns', () => {
+      const arbiter = new ForegroundArbiter();
+      const { grant } = arbiter.request('clip', { pause: vi.fn(), stop: vi.fn() }) as { grant: number };
+      arbiter.paused(grant);
+      arbiter.subscribe(() => { if (arbiter.getSnapshot().holder?.status === 'playing') arbiter.pauseAll(); });
+      expect(arbiter.resume(grant)).toBe(false);
+      expect(arbiter.getSnapshot().holder?.status).toBe('paused');
+    });
+
+    it('never reports permission to start for a grant that is not the playing holder, whatever the listener does', () => {
+      const action = fc.constantFrom('none', 'stopAll', 'pauseAll', 'mute', 'request-video', 'request-speech');
+      fc.assert(fc.property(fc.array(fc.tuple(fc.constantFrom<ForegroundSource>(...FOREGROUND_RANK), action), { minLength: 1, maxLength: 12 }), (script) => {
+        const arbiter = new ForegroundArbiter();
+        let reaction: string = 'none';
+        let depth = 0;
+        arbiter.subscribe(() => {
+          if (depth > 0 || reaction === 'none') return;
+          depth += 1;
+          const r = reaction; reaction = 'none';
+          if (r === 'stopAll') arbiter.stopAll();
+          else if (r === 'pauseAll') arbiter.pauseAll();
+          else if (r === 'mute') arbiter.setMuted(true);
+          else arbiter.request(r === 'request-video' ? 'video' : 'speech', { pause: () => {}, stop: () => {} });
+          depth -= 1;
+        });
+        for (const [s, r] of script) {
+          reaction = r;
+          const outcome = arbiter.request(s, { pause: () => {}, stop: () => {} });
+          const holder = arbiter.getSnapshot().holder;
+          if (outcome.granted && !outcome.paused) expect(holder).toEqual({ grant: outcome.grant, source: s, status: 'playing' });
+          if (outcome.granted && outcome.paused) expect(holder).toMatchObject({ grant: outcome.grant, status: 'paused' });
+          if (arbiter.getSnapshot().muted) arbiter.setMuted(false);
+        }
+      }), { numRuns: 300 });
+    });
+  });
+
   it('drives a NarrationPlayer through narrationControl: pause is pauseNarration, stop is stop', () => {
     const player = { pauseNarration: vi.fn(), stop: vi.fn() };
     const arbiter = new ForegroundArbiter();
