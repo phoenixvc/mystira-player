@@ -2,6 +2,7 @@ import { useCallback, useEffect, useImperativeHandle, useLayoutEffect, useRef, u
 import type { NarrationState } from '../voice/narrationMachine';
 import { planSceneAudio, type SceneAudioPlan } from '../voice/audioPlan';
 import { ForegroundArbiter, narrationControl, type ForegroundSource, type SourceControl } from '../voice/foregroundAudio';
+import { releaseMedia } from '../voice/releaseMedia';
 import { EngineError, type Answer, type Engine, type StartSessionRequest, type Step } from '../engine/types';
 import styles from './Player.module.css';
 import { manorTheme, themeStyle, type PlayerTheme } from '../theme/tokens';
@@ -145,6 +146,11 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [held, setHeld] = useState<{ answer: Answer; image?: { imageUrl: string; alt: string }; line: { text: string; audioUrl?: string }; spot?: { region: Region; text: string; imageUrl?: string; alt?: string } }>();
   const [heldReady, setHeldReady] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  // The scene video failed to load or play: it is replaced by the scene picture and a notice, and never tried again.
+  const [videoFailed, setVideoFailed] = useState(false);
+  // The reveal line's clip was blocked (NotAllowedError): Play tries it again, once per activation.
+  const [heldBlocked, setHeldBlocked] = useState(false);
+  const heldPlay = useRef<(() => void) | undefined>(undefined);
   // The rendered boxes of the scene's authored overlays, as fractions of the stage, so the feedback plate can keep
   // clear of their text. `undefined` when they cannot be measured (no layout yet, or a zero-size box): the plate then
   // goes below the picture. Keyed by scene and stage size, so a stale measurement is never used.
@@ -182,9 +188,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (!guide) return;
     guideClip.current = undefined;
     guide.settle();
-    guide.clip.onended = null;
-    guide.clip.onerror = null;
-    guide.clip.pause();
+    releaseMedia(guide.clip);
     if (audio.current === guide.clip) audio.current = undefined;
   }, []);
   const pauseNarration = narrator.pauseNarration;
@@ -245,6 +249,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const video = useRef<HTMLVideoElement>(null);
   const lastVideo = useRef<HTMLVideoElement>(null);
   const attachVideo = useCallback((element: HTMLVideoElement | null) => {
+    // A video leaving the page (scene change, a reveal picture, unmount) releases its source so the download stops.
+    if (!element) releaseMedia(video.current);
     video.current = element;
     if (element) lastVideo.current = element;
   }, []);
@@ -266,9 +272,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     generation.current += 1;
     // Releases the recorded clip, clears its clock (and so the highlight) and cancels browser speech, including a held reveal's.
     stopNarration();
-    audio.current?.pause();
+    releaseMedia(audio.current);
     audio.current = undefined;
     guideClip.current = undefined;
+    heldPlay.current = undefined;
     comparisonStop.current?.();
     wordToolsStop.current?.();
     if (reactionTimer.current) clearTimeout(reactionTimer.current);
@@ -306,6 +313,12 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (videoGrant.current !== undefined) foreground.release(videoGrant.current);
     videoGrant.current = undefined;
   }, [foreground]);
+  // A video that fails to load or play is ailed: it gives up the foreground, the scene picture and a notice take its
+  // place, and Next, the choices and Skip stay usable. Nothing tries it again (requirement 8.4; no Retry while O10 is open).
+  const onVideoError = useCallback(() => {
+    onVideoEnded();
+    setVideoFailed(true);
+  }, [onVideoEnded]);
 
   // Host interruption of Player-owned audio outside the narration layer: comparison replay, word tools and a held reveal.
   // These are stopped, not resumable. A held reveal stays on screen and its Next becomes available, as with narration off.
@@ -316,8 +329,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     wordToolsStop.current?.();
     if (!heldRef.current) return;
     generation.current += 1;
-    audio.current?.pause();
+    releaseMedia(audio.current);
     audio.current = undefined;
+    heldPlay.current = undefined;
+    setHeldBlocked(false);
     if (typeof speechSynthesis !== 'undefined') speechSynthesis.cancel();
     setHeldReady(true);
   }, []);
@@ -342,11 +357,17 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     return controller;
   }, []);
 
+  // One Web Audio context for every interaction tone, created on the first tone (requirement 9.6). Tones play only from the
+  // child's tap, so a suspended context is resumed from that gesture. Closed when the Player unmounts.
+  const toneContext = useRef<AudioContext | undefined>(undefined);
+  useEffect(() => () => { void toneContext.current?.close(); toneContext.current = undefined; }, []);
   const playReaction = useCallback((frequency = 520) => {
     if (muted) return;
     const AudioContextType = window.AudioContext;
     if (!AudioContextType) return;
-    const context = new AudioContextType();
+    const context = toneContext.current ?? new AudioContextType();
+    toneContext.current = context;
+    if (context.state === 'suspended') void context.resume();
     const tone = context.createOscillator();
     const gain = context.createGain();
     tone.type = 'sine';
@@ -356,7 +377,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     tone.connect(gain).connect(context.destination);
     tone.start();
     tone.stop(context.currentTime + 0.12);
-    tone.onended = () => { void context.close(); };
+    tone.onended = () => { tone.disconnect(); gain.disconnect(); };
   }, [muted]);
 
   useEffect(() => {
@@ -406,6 +427,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     setWrongMotion(false);
     setHeld(undefined);
     setHeldReady(false);
+    setHeldBlocked(false);
+    heldPlay.current = undefined;
+    setVideoFailed(false);
     setImageFailed(false);
     setKeyImageFailed(false);
     autoAdvanced.current = undefined;
@@ -595,31 +619,45 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       // Paused or stopped by the arbiter: the line goes silent and Next becomes available, as with narration off.
       const silence = () => {
         generation.current += 1;
-        if (sound) sound.onerror = null;
-        sound?.pause();
+        releaseMedia(sound);
         spoken?.stop();
+        heldPlay.current = undefined;
+        setHeldBlocked(false);
         setHeldReady(true);
         if (grant !== undefined) foreground.release(grant);
       };
       grant = claim(presentation.line.audioUrl ? 'clip' : 'speech', { pause: silence, stop: silence });
       if (grant === undefined) { setHeldReady(true); return; }
-      let fallbackStarted = false;
-      const speak = () => {
-        if (fallbackStarted || token !== generation.current) return;
-        fallbackStarted = true;
-        // Unavailable or failing speech reports onError, so Next is never stuck.
+      if (presentation.line.audioUrl) {
+        const clip = new Audio(presentation.line.audioUrl);
+        sound = clip;
+        audio.current = clip;
+        clip.onended = finish;
+        // A failed clip leaves the line silent with its text: nothing speaks it instead and nothing retries (requirement 3.5, pilot 8.3).
+        clip.onerror = finish;
+        const start = () => {
+          void clip.play().catch((reason: unknown) => {
+            if (token !== generation.current) return;
+            if (!(reason instanceof DOMException && reason.name === 'NotAllowedError')) { finish(); return; }
+            // Blocked is not failed (pilot 8.4): the text and Next stay usable, and Play tries again only when the child presses it.
+            if (grant !== undefined) foreground.paused(grant);
+            heldPlay.current = () => {
+              if (token !== generation.current || grant === undefined || !foreground.resume(grant)) return;
+              setHeldBlocked(false);
+              start();
+            };
+            setHeldBlocked(true);
+            setHeldReady(true);
+          });
+        };
+        start();
+      } else {
+        // A line with no clip is spoken. Unavailable or failing speech reports onError, so Next is never stuck.
         const voice = new SpeechVoice();
         spoken = voice;
         voice.load({ text: presentation.line.text, locale }, { onEnded: finish, onError: finish });
         void voice.play();
-      };
-      if (presentation.line.audioUrl) {
-        sound = new Audio(presentation.line.audioUrl);
-        audio.current = sound;
-        sound.onended = finish;
-        sound.onerror = speak;
-        void sound.play().catch(speak);
-      } else speak();
+      }
       return;
     }
     void answer(value, wrongTries);
@@ -773,10 +811,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     <div className={styles.sceneFrame}>
     <div className={styles.stageWrap}>
     <div ref={attachStage} className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && !(event.target as HTMLElement).closest('button, [data-feedback-plate]')) { setAnswerFeedback(undefined); setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); } }}>
-      {node.media.video && !held?.image ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline muted={muted} onPlay={onVideoPlay} onPause={onVideoPause} onEnded={() => { onVideoEnded(); if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
+      {node.media.video && !held?.image && !videoFailed ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline preload="metadata" muted={muted} onError={onVideoError} onPlay={onVideoPlay} onPause={onVideoPause} onEnded={() => { onVideoEnded(); if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
         : (held?.image?.imageUrl ?? node.media.imageUrl) && !imageFailed ? <img className={styles.media} src={held?.image?.imageUrl ?? node.media.imageUrl} alt={held?.image?.alt ?? node.media.alt ?? ''} onError={() => setImageFailed(true)} />
           : <div className={styles.mediaFallback} role="img" aria-label={imageFailed ? held?.image?.alt ?? node.media.alt ?? 'Scene image unavailable' : 'Scene artwork'}>✦</div>}
-      {!node.media.video && !held?.image && node.media.layers?.map((layer) => <img key={layer.id} className={`${styles.stageLayer} ${layer.overlay ? styles.stageOverlay : ''}`} src={layer.imageUrl} alt={layer.alt} style={{ left: `${layer.left}%`, bottom: `${layer.bottom}%`, width: `${layer.width}%`, height: layer.height ? `${layer.height}%` : undefined }} />)}
+      {(!node.media.video || videoFailed) && !held?.image && node.media.layers?.map((layer) => <img key={layer.id} className={`${styles.stageLayer} ${layer.overlay ? styles.stageOverlay : ''}`} src={layer.imageUrl} alt={layer.alt} style={{ left: `${layer.left}%`, bottom: `${layer.bottom}%`, width: `${layer.width}%`, height: layer.height ? `${layer.height}%` : undefined }} />)}
       {characters.map((character) => <button className={`${styles.character} ${styles[character.position]} ${reaction === character.id ? styles.reaction : ''}`} key={character.id} type="button" disabled={!character.reactions?.length} aria-label={`${character.alt}${character.reactions?.length ? ', react' : ''}`} onClick={() => { setReaction(character.id); playReaction(); if (reactionTimer.current) clearTimeout(reactionTimer.current); reactionTimer.current = setTimeout(() => setReaction(undefined), 450); }}><img src={character.imageUrl} alt="" /></button>)}
       {node.interaction.type === 'roll' && <div className={`${styles.rollPanel} ${node.interaction.state === 'resolved' ? styles.rollResolved : ''}`} role="region" aria-label="Roll challenge" tabIndex={0}>
         {node.interaction.state === 'ready' ? <><p>Time to test your luck!</p>{node.interaction.target && <p>Roll target <strong>{node.interaction.target}</strong> or higher</p>}<button type="button" disabled={busy} onClick={() => void answer({ kind: 'roll' })}>Roll</button></>
@@ -792,6 +830,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
         the picture (absolutely positioned over the stage) or a box directly under it. It never unmounts and remounts. */}
     {answerRegion && <div className={plateOnPicture ? `${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}` : undefined} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <p key={wrongTries} ref={showFeedback} className={plateOnPicture ? styles.feedbackPlateText : `${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
     </div>
+    {videoFailed && <p role="status" className={styles.feedback}>{afrikaans ? 'Die video kon nie speel nie. Lees die toneel en gaan dan voort.' : 'The video could not play. Read the scene, then carry on.'}</p>}
     {!stagePrompt && prompt}
     <div className={styles.dialogue}>
       {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
@@ -809,7 +848,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {sequenceRevealId && node.interaction.type === 'sequence' && <p role="status" className={styles.feedback}>Look at {node.interaction.items.find((item) => item.id === sequenceRevealId)?.label} and try that position again.</p>}
     {inspectRevealIds.length > 0 && node.interaction.type === 'inspect' && <p role="status" className={styles.feedback}>Look again at {inspectRevealIds.map((id) => inspectParts.find((part) => part.id === id)?.text).join(', ')}.</p>}
     {feedback && <p role="status" className={styles.feedback}>{feedback}</p>}
-    {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}</div>}
+    {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}{heldBlocked && !muted && <button type="button" onClick={() => heldPlay.current?.()}>{afrikaans ? 'Speel' : 'Play'}</button>}</div>}
     </div>
     {languagePair && narrationAllowed && node.type !== 'check' && <div className={styles.languageBar}>
       <label>{afrikaans ? 'Tweede taal' : 'Second language'} <select value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}>
