@@ -845,6 +845,15 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // Overlays that could not be measured are of unknown size, so they also give `below`.
   const platePlacement = tapHotspotsOnPicture && placedSpots && measuredOverlays ? placeFeedback({ stage: stageSize, narrow, targets: plateTargets }) : 'below';
   const plateOnPicture = platePlacement !== 'below';
+  // The right answer's reveal follows the same rule. Tapped on the picture, it goes on a plate that keeps clear of the
+  // object the child just picked (and of reacting characters and overlays); answered from a list, or with a picture in
+  // the reveal (its height is not known in advance), it goes directly under the picture. It is never drawn at the
+  // object's own position, which covered the object and could run off the right edge.
+  const pickedSpot = held?.spot && held.answer.kind === 'hotspot' ? placedSpots?.find((spot) => spot.id === (held.answer as { hotspotId: string }).hotspotId) : undefined;
+  const revealFromPicture = node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !hotspotList;
+  const revealPlacement = held?.spot && !held.spot.imageUrl && revealFromPicture && pickedSpot && measuredOverlays
+    ? placeFeedback({ stage: stageSize, narrow, targets: [pickedSpot, ...plateTargets] })
+    : 'below';
   // The answer-feedback live region exists while a choice or tap can be answered, empty until there is something to say.
   const answerRegion = (node.interaction.type === 'choices' || node.interaction.type === 'hotspots') && !held;
   // A repeated message on the next try must still be a change to be announced, so every second try carries a
@@ -870,12 +879,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       </div>}
       {node.overlays.map((overlay) => <span className={styles.overlayRegion} key={overlay.id}><span className={styles.overlay} data-overlay tabIndex={0} style={{ left: `${overlay.anchor.x * 100}%`, top: `${overlay.anchor.y * 100}%`, transform: `translate(-${overlay.anchor.x * 100}%, -${overlay.anchor.y * 100}%)`, maxWidth: overlay.maxWidth ? `${overlay.maxWidth * 100}%` : undefined }}>{overlay.text}</span></span>)}
       {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
-      {held?.spot && <div className={styles.hotspotReveal} role="status" style={held.spot.region.shape === 'rect' ? { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` } : { left: `${held.spot.region.x * 100}%`, top: `${held.spot.region.y * 100}%` }}>{held.spot.imageUrl && <img src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p>{held.spot.text}</p></div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
     </div>
     {/* One live region for the whole scene, in one place in the DOM. Only its look changes with the placement: a plate on
         the picture (absolutely positioned over the stage) or a box directly under it. It never unmounts and remounts. */}
     {answerRegion && <div className={plateOnPicture ? `${styles.feedbackPlate} ${styles[`plate-${platePlacement}`]}` : undefined} role="status" aria-atomic="true" data-feedback-plate={platePlacement}>{answerText && <p key={wrongTries} ref={showFeedback} className={plateOnPicture ? styles.feedbackPlateText : `${styles.feedback} ${styles.feedbackBelow}`}>{answerText}</p>}</div>}
+    {held?.spot && <div className={revealPlacement === 'below' ? undefined : `${styles.feedbackPlate} ${styles[`plate-${revealPlacement}`]}`} role="status" aria-atomic="true" data-reveal-plate={revealPlacement}>
+      <div ref={showFeedback} className={revealPlacement === 'below' ? `${styles.feedback} ${styles.feedbackBelow}` : styles.feedbackPlateText}>{held.spot.imageUrl && <img className={styles.revealImage} src={held.spot.imageUrl} alt={held.spot.alt ?? held.spot.text} />}<p className={styles.revealText}>{held.spot.text}</p></div>
+    </div>}
     </div>
     {videoFailed && <p role="status" className={styles.feedback}>{afrikaans ? 'Die video kon nie speel nie. Lees die toneel en gaan dan voort.' : 'The video could not play. Read the scene, then carry on.'}</p>}
     {prompt}
