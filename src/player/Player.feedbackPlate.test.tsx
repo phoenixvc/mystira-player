@@ -22,7 +22,9 @@ async function mount(step: Step) {
   await screen.findByRole('heading', { name: 'The room' });
   return { respond, view };
 }
-const region = () => document.querySelector<HTMLElement>('[data-feedback-plate]');
+const region = () => document.querySelector<HTMLElement>('[data-answer-feedback]');
+// The picture's stage box: answer feedback must never be inside it (Yolandi, 2 December, screen-size rule 3).
+const stageOf = () => screen.queryByRole('img', { name: 'A room' })?.parentElement;
 const tap = async (name: string) => {
   const button = await screen.findByRole('button', { name });
   await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
@@ -63,7 +65,7 @@ describe('wrong-answer feedback region', () => {
   it('puts the feedback for a choice answered from the list in the same single region', async () => {
     await mount({ ...base, node: { ...base.node, interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }], local: { correctId: 'yes' } } } });
     await tap('No');
-    expect(region()?.getAttribute('data-feedback-plate')).toBe('below');
+    expect(stageOf()?.contains(region())).toBe(false);
     expect(region()?.textContent).toBe('Not yet. Try again.');
     expect(screen.getAllByRole('status')).toHaveLength(1);
   });
@@ -72,7 +74,7 @@ describe('wrong-answer feedback region', () => {
     await mount(hotspots({ correctId: 'crow' }));
     fireEvent.click(screen.getByRole('img', { name: 'A room' }));
     const nothing = await screen.findByText('Nothing here');
-    expect(nothing.closest('[data-feedback-plate]')).toBeNull();
+    expect(nothing.closest('[data-answer-feedback]')).toBeNull();
     expect(region()?.textContent).toBe('');
   });
 
@@ -88,6 +90,27 @@ describe('wrong-answer feedback region', () => {
     expect(region()?.textContent).toBe('');
   });
 
+  it('shows a picture tap\'s wrong answer under the picture, never on it', async () => {
+    await mount(hotspots({ correctId: 'crow' }));
+    await tap('The dog');
+    expect(region()?.textContent).toBe('Not yet. Try again.');
+    expect(stageOf()?.contains(region())).toBe(false);
+  });
+
+  it('shows the right answer\'s reveal in the same region under the picture, and keeps the picture', async () => {
+    const step = hotspots({ correctId: 'crow' });
+    if (step.node.interaction.type === 'hotspots') step.node.interaction.spots[0]!.reveal = { text: 'The crow is on the hot lamp!' };
+    await mount(step);
+    const live = region();
+    await tap('The dog');
+    await tap('The crow');
+    expect(await screen.findByText('The crow is on the hot lamp!')).toBeTruthy();
+    expect(region()).toBe(live);
+    expect(region()?.textContent).toBe('The crow is on the hot lamp!');
+    expect(screen.getAllByRole('status')).toHaveLength(1);
+    expect(screen.getByRole('img', { name: 'A room' })).toBeTruthy();
+    expect(stageOf()?.contains(region())).toBe(false);
+  });
   it('adds no answer region to a sequence scene, whose feedback stays beside its widget', async () => {
     await mount({ ...base, node: { ...base.node, interaction: { type: 'sequence', items: [{ id: 'a', label: 'First' }, { id: 'b', label: 'Second' }, { id: 'c', label: 'Third' }], local: { order: ['a', 'b', 'c'] } } } });
     expect(region()).toBeNull();
