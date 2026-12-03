@@ -78,6 +78,14 @@ type SpokenLine = { speakerId: string; text: string; audioUrl?: string; wordTimi
 function spokenLines(node: Step['node']): SpokenLine[] {
   return node.feedback?.lines ?? node.lines;
 }
+/**
+ * Whether the node's task clip would start the automatic sequence (Player audio O16, decided 3 December 2026): a recorded
+ * task clip, outside Host-selected feedback. `playLines` starts that clip first, exactly as it does before a scene's lines.
+ * A scene `media.audio` clip is never a task clip; the Step carries none (staged-scenes 13.13).
+ */
+function hasOwnTaskClip(node: Step['node']): boolean {
+  return !!node.task?.audioUrl && !node.feedback;
+}
 function sceneAudioPlan(node: Step['node']): SceneAudioPlan {
   return planSceneAudio({
     video: node.media.video ? { audio: undefined } : undefined,
@@ -737,7 +745,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const key = `${step.sessionId}:${step.node.id}:${step.version}`;
     // The one gate for every automatic start (guide clip, recorded line, speech): a user gesture first, for every age group (pilot 8.1).
     // Replay, Play and Resume are gestures themselves. A Host with no gesture waits; the standalone Start button passes initialGesture.
-    if (!muted && sceneAudioPlan(step.node).narration === 'allowed' && (narration ?? defaultOn) && spokenLines(step.node).length && hasGesture && narrationStartedFor.current !== key) playLines(0);
+    // A scene with lines starts them (after its task clip, if any). A `lines: []` scene starts only its own task clip, when it
+    // has one (audio decision O16): nothing else plays, and a task with no clip stays silent text.
+    const autoAudio = spokenLines(step.node).length > 0 || hasOwnTaskClip(step.node);
+    if (!muted && sceneAudioPlan(step.node).narration === 'allowed' && (narration ?? defaultOn) && autoAudio && hasGesture && narrationStartedFor.current !== key) playLines(0);
   // Only start narration when a new step arrives; replay and toggle use explicit handlers.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [step?.node.id, step?.version, hasGesture]);

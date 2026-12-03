@@ -64,12 +64,11 @@ it('lines: [] renders no dialogue and never plays the scene clip, while the task
   await settle();
 
   expect(screen.getByText('Which one gives light?')).toBeDefined();
-  expect(FakeAudio.all.map((clip) => clip.src)).not.toContain('/scene-clip.mp3');
-  // A scene with no lines starts no narration sequence, so the task clip is not auto-played (Player.tsx, as on dev for
-  // Host Steps too). The task's own speech stays available from its Replay instruction button.
+  // Audio decision O16: the task clip plays automatically after the gesture, and it is the only audio; the scene clip never plays.
+  expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['/task.mp3']);
   fireEvent.click(screen.getByRole('button', { name: 'Replay instruction' }));
   await settle();
-  expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['/task.mp3']);
+  expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['/task.mp3', '/task.mp3']);
   expect(screen.queryByText('A long description that must never be spoken.')).toBeNull();
   expect(screen.queryByText('Narrator')).toBeNull();
   expect(screen.queryByRole('button', { name: 'Replay line' })).toBeNull();
