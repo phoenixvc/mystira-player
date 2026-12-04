@@ -4,6 +4,7 @@ import type { StoryYaml } from '../../schema/story-yaml';
 import { StoryYamlSchema } from '../../schema/story-yaml';
 import { parse } from 'yaml';
 import type { Answer } from '../types';
+import { shotsStaging, shotsStep } from '../../schema/fixtures/staged-shots.fixture';
 import pumpkinGate from '../../../content/manor/pumpkin-gate.story.yaml?raw';
 
 const story = {
@@ -381,5 +382,29 @@ describe('LocalEngine', () => {
     expect(firstNext.node.id).toBe('opening');
     const firstEnd = await engine.respond(firstNext.sessionId, { answerRequestId: 'first-end', version: firstNext.version, nodeId: firstNext.node.id, answer: { kind: 'continue' } });
     expect(firstEnd.node.type).toBe('result');
+  });
+});
+
+describe('LocalEngine staged shots', () => {
+  const staging = (scene: { id: string }) => shotsStaging(scene.id === 'opening' ? shotsStep.node.id : scene.id);
+  const shotsEngine = () => new LocalEngine({ ...story, scenes: story.scenes.map((scene) => scene.id === 'opening' ? { ...scene, id: shotsStep.node.id, next_scene: 'choice', lines: shotsStep.node.lines.map((line) => ({ speaker: line.speakerId, text: line.text })) } : scene), lesson: { ...story.lesson, pieces: [{ id: 'piece', title: 'Piece', versions: [{ id: 'base', scenes: [shotsStep.node.id, 'choice'] }, { id: 'alternate', scenes: ['alternate'] }] }] } }, ['choices'], staging);
+  it('carries the staged shots and asks for stage.shots@1', async () => {
+    const step = await start(shotsEngine(), 'base-profile');
+    expect(step.node.media.shots?.map((shot) => shot.id)).toEqual(['shot-gate', 'shot-path', 'shot-patch']);
+    expect(step.presentation).toEqual({ requires: ['stage.shots@1'] });
+  });
+  it('sends nothing answer-bearing with the shots', async () => {
+    const step = await start(shotsEngine(), 'base-profile');
+    const text = JSON.stringify(step);
+    for (const key of ['"answer"', '"local"', 'correctId']) expect(text).not.toContain(key);
+  });
+  it('leaves a scene with no staged shots without media.shots or presentation', async () => {
+    const step = await start(new LocalEngine(story, ['choices']), 'base-profile');
+    expect(step.node.media.shots).toBeUndefined();
+    expect(step.presentation).toBeUndefined();
+  });
+  it('rejects invalid staged shots as a server error, never repairing them', async () => {
+    const bad = new LocalEngine(story, ['choices'], () => ({ shots: [{ id: 'a', imageUrl: '/a.png', alt: 'A' }, { id: 'a', imageUrl: '/b.png', alt: 'B' }] }));
+    await expect(start(bad, 'base-profile')).rejects.toMatchObject({ kind: 'server' });
   });
 });

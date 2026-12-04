@@ -19,18 +19,51 @@ export type TerminalNode = z.infer<typeof TerminalNodeSchema>;
 
 /** Interactions that take an answer the child can try again after wrong feedback. */
 const ANSWERABLE = new Set<InteractionType>(['choices', 'hotspots', 'sequence', 'inspect', 'pattern', 'keypad', 'count']);
-function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
+function castIssues(characters: readonly { position: string }[], path: (string | number)[], ctx: z.RefinementCtx): void {
+  const slots = new Set<string>();
+  for (const character of characters) {
+    if (slots.has(character.position)) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `Duplicate character slot: ${character.position}` });
+    slots.add(character.position);
+  }
+  if (characters.length > 3) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: 'A scene may have at most 3 characters' });
+}
+/** Cross-field rules for `media.shots` (staged scenes, shots). Nothing is clipped, sorted or repaired. */
+function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
+  const shots = node.media.shots;
+  if (!shots) return;
+  const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['media', 'shots', ...path], message });
+  if (node.media.video) issue([], 'A node with shots must not have a video');
+  const ids = new Set<string>();
+  let previous = 0;
+  shots.forEach((shot, i) => {
+    if (ids.has(shot.id)) issue([i, 'id'], `Duplicate shot id: ${shot.id}`);
+    ids.add(shot.id);
+    if (shot.characters) castIssues(shot.characters, ['media', 'shots', i, 'characters'], ctx);
+    if (shot.fromLine !== undefined) {
+      if (i === 0) {
+        if (shot.fromLine !== 0) issue([i, 'fromLine'], 'The first shot may only start at line 0');
+      } else if (shot.fromLine <= previous) issue([i, 'fromLine'], 'fromLine must be greater than every earlier shot');
+      else if (shot.fromLine >= node.lines.length) issue([i, 'fromLine'], 'fromLine must be below the number of lines');
+      else previous = shot.fromLine;
+    }
+    // Ids inside one shot must be unique per kind: failure tracking and rendering key on them.
+    for (const [kind, items] of [['layers', shot.layers], ['characters', shot.characters], ['overlays', shot.overlays]] as const) {
+      const seen = new Set<string>();
+      (items ?? []).forEach((item, j) => { if (seen.has(item.id)) issue([i, kind, j, 'id'], `Duplicate ${kind.slice(0, -1)} id in shot ${shot.id}: ${item.id}`); seen.add(item.id); });
+    }
+    // Media URL policy (staged-scenes task 1.2, decision S5) is not applied here: Player #86 adds the shared
+    // MediaUrlSchema, and these shot fields adopt it before stage.shots@1 is reported.
+  });
+}
+
+function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
   if ((node.type === 'terminal') !== (node.interaction.type === 'terminal')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'type'], message: 'Terminal interaction is only valid on a terminal node' });
   if (node.interaction.type === 'roll') {
     if (node.interaction.state === 'resolved' && !node.interaction.result) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'result'], message: 'Resolved roll needs a result' });
     if (node.interaction.state === 'ready' && node.interaction.result) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'result'], message: 'Ready roll cannot carry a result' });
   }
-  const slots = new Set<string>();
-  for (const character of node.characters) {
-    if (slots.has(character.position)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['characters'], message: `Duplicate character slot: ${character.position}` });
-    slots.add(character.position);
-  }
-  if (node.characters.length > 3) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['characters'], message: 'A scene may have at most 3 characters' });
+  castIssues(node.characters, ['characters'], ctx);
+  addShotInvariants(node, ctx);
   // Bound speakers (speakers.bound@1) and feedback lines must name one of the node's speakers.
   const speakerIds = new Set(node.speakers.map((speaker) => speaker.id));
   const bound: [readonly (string | number)[], string | undefined][] = [

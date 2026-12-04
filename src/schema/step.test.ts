@@ -91,3 +91,35 @@ describe('checkStep rejects instead of discarding', () => {
     expect(checkStep(node)).toMatchObject({ ok: false, reason: 'invalid', sceneId: 'result' });
   });
 });
+
+describe('checkStep with media.shots', () => {
+  const shots = [{ id: 'a', imageUrl: 'https://assets.example/a.png', alt: 'A' }, { id: 'b', imageUrl: 'https://assets.example/b.png', alt: 'B' }];
+  const step = (media: Record<string, unknown>, requires?: string[]) => ({
+    sessionId: 's1', version: '1', ageGroupId: '6-9', players: [],
+    ...(requires ? { presentation: { requires } } : {}),
+    node: { type: 'scene', id: 'staged', media, characters: [], speakers: [], lines: [], overlays: [], interaction: { type: 'continue' } },
+  });
+  const withShots = [...PLAYER_CAPABILITIES, 'stage.shots@1'];
+  it('is invalid when shots are sent without listing stage.shots@1', () => {
+    const checked = checkStep(step({ shots }), undefined);
+    expect(checked).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(!checked.ok && checked.message).toContain('stage.shots@1');
+  });
+  it('is unsupported when the Player does not report stage.shots@1 (today\'s default)', () => {
+    expect(checkStep(step({ shots }, ['stage.shots@1']))).toMatchObject({ ok: false, reason: 'unsupported', missing: ['stage.shots@1'] });
+  });
+  it('is accepted when listed and supported', () => {
+    const checked = checkStep(step({ shots }, ['stage.shots@1']), withShots);
+    expect(checked.ok && checked.step.node.media.shots).toHaveLength(2);
+  });
+  it('does not report stage.shots@1 yet', () => {
+    expect(PLAYER_CAPABILITIES as readonly string[]).not.toContain('stage.shots@1');
+  });
+  it('demands nothing for `shots: undefined` and for no shots', () => {
+    expect(checkStep(step({ shots: undefined }))).toMatchObject({ ok: true });
+    expect(checkStep(step({}))).toMatchObject({ ok: true });
+  });
+  it('rejects bad shot data as invalid even when listed and supported', () => {
+    expect(checkStep(step({ shots: [] }, ['stage.shots@1']), withShots)).toMatchObject({ ok: false, reason: 'invalid' });
+  });
+});
