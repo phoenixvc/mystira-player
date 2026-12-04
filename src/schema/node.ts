@@ -50,7 +50,9 @@ function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
     (shot.layers ?? []).forEach((layer, j) => { if (isForbiddenMediaScheme(layer.imageUrl)) issue([i, 'layers', j, 'imageUrl'], 'Shot layers may not be data: or blob: URLs'); });
     (shot.characters ?? []).forEach((character, j) => { if (isForbiddenMediaScheme(character.imageUrl)) issue([i, 'characters', j, 'imageUrl'], 'Shot characters may not be data: or blob: URLs'); });
   });
-}function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
+}
+
+function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
   if ((node.type === 'terminal') !== (node.interaction.type === 'terminal')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'type'], message: 'Terminal interaction is only valid on a terminal node' });
   if (node.interaction.type === 'roll') {
     if (node.interaction.state === 'resolved' && !node.interaction.result) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'result'], message: 'Resolved roll needs a result' });

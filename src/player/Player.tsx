@@ -919,7 +919,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // zero-width space. The first try is the plain text.
   const nextPicture = () => {
     if (shotIndex + 1 >= lastShot) focusAfterCut.current = true;
-    setShotState((current) => (current && current.index < lastShot ? { ...current, index: current.index + 1, cause: 'cut' } : current));
+    setShotState((current) => (current && current.index < lastShot ? { ...current, index: current.index + 1, cause: 'cut', consumedLine: lineIndex } : current));
   };
   // The child moved focus while the cut waited for the picture to load: focus stays where the child put it.
   const releaseDeferredFocus = (event: SyntheticEvent) => {

@@ -112,6 +112,18 @@ describe('shots: line-bound cuts and Next picture', () => {
     expect(picture()?.getAttribute('src')).toContain('patch.png');
     expect(nextPicture()).toBeNull();
   });
+  it('shows an unbound middle shot before a line-bound one when Next picture is pressed on its line', async () => {
+    const step = clone();
+    const [gate, path, patch] = step.node.media.shots!;
+    step.node.media.shots = [gate!, patch!, path!];
+    await mount(step);
+    nextSentence(); nextSentence();
+    expect(picture()?.getAttribute('src')).toContain('gate.png');
+    fireEvent.click(nextPicture()!);
+    expect(picture()?.getAttribute('src')).toContain('patch.png');
+    nextSentence();
+    expect(picture()?.getAttribute('src')).toContain('path.png');
+  });
   it('never cuts on a timer', async () => {
     await mount(clone());
     vi.useFakeTimers();

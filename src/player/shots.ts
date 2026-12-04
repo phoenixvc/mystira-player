@@ -5,7 +5,7 @@ import type { StepShot } from '../schema/node-base';
  * UI-local state for a staged node's current shot (not content, so no Zod schema). The index only rises within a visit.
  * `cause` says why it last moved: `land` is the child arriving on a shot, `cut` is a real cut within a visit.
  */
-export type ShotState = { key: string; version: string; index: number; armed: boolean; cause: 'cut' | 'land' };
+export type ShotState = { key: string; version: string; index: number; armed: boolean; cause: 'cut' | 'land'; consumedLine?: number };
 
 export type ShotInput = {
   shots: readonly StepShot[] | undefined;
@@ -32,7 +32,7 @@ export function advanceByLine(shots: readonly StepShot[], from: number, lineInde
 /**
  * Works out the current shot state. Pure; returns the same reference when nothing changes. Rules, in order:
  * 1 no shots: undefined. 2 new visit (first visit, Back, Resume): first shot, or last when the node carries Host
- * feedback. 3 same node, new version: last shot. 4 Host feedback: last shot. 5 armed: follow the line.
+ * feedback. 3 same node, new version: last shot. 4 Host feedback: last shot. 5 armed: follow the line, unless a Next picture press already consumed this line (consumedLine).
  */
 export function reconcileShots(prev: ShotState | undefined, input: ShotInput): ShotState | undefined {
   const { shots, sessionId, nodeId, version, hasFeedback, lineIndex } = input;
@@ -42,7 +42,7 @@ export function reconcileShots(prev: ShotState | undefined, input: ShotInput): S
   if (!prev || prev.key !== key) return { key, version, index: hasFeedback ? last : 0, armed: false, cause: 'land' };
   if (prev.version !== version) return { key, version, index: last, armed: false, cause: 'land' };
   if (hasFeedback) return prev.index === last ? prev : { ...prev, index: last, cause: 'land' };
-  if (prev.armed) {
+  if (prev.armed && prev.consumedLine !== lineIndex) {
     const index = advanceByLine(shots, prev.index, lineIndex);
     return index === prev.index ? prev : { ...prev, index, cause: 'cut' };
   }

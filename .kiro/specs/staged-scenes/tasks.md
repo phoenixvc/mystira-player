@@ -34,7 +34,7 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - Cut replaces picture, layers and cast at once; shot fields fall back to the node, never to the previous shot; reduced motion makes cuts instant
     - The interaction belongs to the last shot; Back and resume start at the first shot
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 6.1, 6.4_
-  - [ ]* 3.2 Write component and property tests for shots
+  - [x]* 3.2 Write component and property tests for shots
     - **Property 3: Shot fields fall back to the node, never to the previous shot**
     - **Property 4: Answers only on the last shot**
     - **Property 6: Tap targets sit only over their own picture**
