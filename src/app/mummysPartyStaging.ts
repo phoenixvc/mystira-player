@@ -65,6 +65,7 @@ export type StagedScene = {
 /** Temporary staging for this supplied demo. The authored story still needs structured piece placements. */
 export function stageMummysParty(scene: StagedScene): SceneStaging {
   if (scene.media.video) return { layers: [], imageForCast };
+  if (/\/mummys-party\/layouts\/[^/]+\.jpg$/.test(scene.media.image ?? '')) return { layers: [], imageForCast };
   const instruction = scene.metadata && typeof scene.metadata === 'object' && 'creative_instruction' in scene.metadata
     ? String(scene.metadata.creative_instruction ?? '') : '';
   const pieces = instruction.split('Pieces:')[1] ?? '';
