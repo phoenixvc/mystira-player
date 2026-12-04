@@ -6,6 +6,23 @@ import schemaText from '../../schema/story-schema-2.1.json?raw';
 import { CharacterYamlSchema, SceneYamlSchema, StoryYamlSchema } from './story-yaml';
 
 describe('Story YAML foundation schema', () => {
+  it('keeps JSON and YAML assessment wording nonblank', () => {
+    const json = JSON.parse(schemaText);
+    const fields = json.properties.scenes.items.properties.assessment.properties;
+    for (const kind of ['question', 'second_try_wrong'] as const) {
+      for (const field of ['speaker', 'text'] as const) {
+        const rule = fields[kind].properties[field];
+        expect(rule.minLength).toBe(1);
+        expect(new RegExp(rule.pattern).test('   ')).toBe(false);
+        expect(new RegExp(rule.pattern).test('Ghost')).toBe(true);
+      }
+      const story = parse(pumpkinGate);
+      story.scenes[0].assessment = kind === 'question'
+        ? { question: { speaker: '   ', text: 'Question?' } }
+        : { second_try_wrong: { speaker: 'Ghost', text: '   ', advance: 'next_button' } };
+      expect(StoryYamlSchema.safeParse(story).success).toBe(false);
+    }
+  });
   it('declares every top-level, scene and character field in the JSON schema', () => {
     const json = JSON.parse(schemaText);
     const keys = (value: Record<string, unknown>) => Object.keys(value).sort();

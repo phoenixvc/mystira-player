@@ -12,7 +12,7 @@ function fixture(): StoryYaml {
   const question = gate.lesson!.checks![0]!.questions[0]!;
   SPEAKER = gate.characters[0]!.id;
   const original = gate.scenes.find((scene) => scene.id === question.scene)!;
-  const q1 = { ...original, assessment: { question: { speaker: gate.characters[0]!.id, text: 'Which one is a hazard?' }, second_try_wrong: { speaker: gate.characters[0]!.id, text: TEACH, advance: 'next_button' as const } } };
+  const q1 = { ...original, next_scene: question.research?.[0] ?? original.next_scene, assessment: { question: { speaker: gate.characters[0]!.id, text: 'Which one is a hazard?' }, second_try_wrong: { speaker: gate.characters[0]!.id, text: TEACH, advance: 'next_button' as const } } };
   const q2 = { ...original, id: 'q2_free_coins' };
   return { ...gate, scenes: [...gate.scenes.map((scene) => (scene.id === q1.id ? q1 : scene)), q2], lesson: { ...gate.lesson!, checks: [{ ...gate.lesson!.checks![0]!, questions: [question, { ...question, id: 'q2', scene: q2.id, research: [] }] }] } };
 }

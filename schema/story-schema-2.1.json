@@ -1262,8 +1262,8 @@
                 "additionalProperties": false,
                 "required": ["speaker", "text"],
                 "properties": {
-                  "speaker": { "type": "string" },
-                  "text": { "type": "string", "minLength": 1 }
+                  "speaker": { "type": "string", "minLength": 1, "pattern": "\\S" },
+                  "text": { "type": "string", "minLength": 1, "pattern": "\\S" }
                 }
               },
               "second_try_wrong": {
@@ -1272,8 +1272,8 @@
                 "required": ["speaker", "text", "advance"],
                 "description": "Teaching line after a wrong second try; the child taps Next",
                 "properties": {
-                  "speaker": { "type": "string" },
-                  "text": { "type": "string", "minLength": 1 },
+                  "speaker": { "type": "string", "minLength": 1, "pattern": "\\S" },
+                  "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
                   "advance": { "enum": ["next_button"] }
                 }
               }

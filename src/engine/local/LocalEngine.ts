@@ -159,7 +159,10 @@ export class LocalEngine implements Engine {
         return current;
       }
       const check = this.checkQuestions().find((question) => question.scene === current.node.id);
-      if (current.node.type === 'check' && check) {
+      if (session.teaching) {
+        // A teaching Step is a check outcome, not a second visit to the check scene's authored edge.
+        nextIndex = this.indexAfterCheck(session.sceneIds, session.teaching);
+      } else if (current.node.type === 'check' && check) {
         const correct = this.checkAnswerMatches(check.answer, submission.answer);
         if (current.node.attempt === 1 && !scoredChecks.has(check.scene)) {
           scoredChecks.add(check.scene);
