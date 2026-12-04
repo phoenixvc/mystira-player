@@ -71,7 +71,7 @@ describe('mystira-player host element', () => {
     await act(async () => { element.setAttribute('theme', 'mystira-dark'); element.muted = true; });
     expect(engine.startSession).toHaveBeenCalledTimes(1);
     expect(events.find((event) => event.name === 'mp-node-enter')?.detail).toEqual({ sessionId: 'session-1', nodeId: 'door', nodeType: 'scene', music: 'quiet', exitAllowed: false });
-    fireEvent.click(shadow.querySelector('button:last-of-type')!);
+    fireEvent.click(Array.from(shadow.querySelectorAll('button')).find((button) => button.textContent === 'Next')!);
     await waitFor(() => expect(shadow.querySelector('h1')?.textContent).toBe('Done'));
     expect(events.find((event) => event.name === 'mp-answer')?.detail).toEqual({ sessionId: 'session-1', nodeId: 'door', answerKind: 'continue' });
     expect(events.find((event) => event.name === 'mp-complete')?.detail).toEqual({ sessionId: 'session-1' });
