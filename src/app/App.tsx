@@ -4,6 +4,7 @@ import type { Engine, Profile, StartSessionRequest, Step } from '../engine/types
 import { loadLocalDemo } from './localDemo';
 import styles from './App.module.css';
 import type { LanguagePairLookup } from './mummysPartyLanguageStudy';
+import { mummysPartyTaskTranslation } from './mummysPartyTaskTranslations';
 
 const textChoiceScenes = new Set(['zoe_s2_05', 'q3_where', 'q3_verify']);
 const afrikaansPlateChoiceScenes = new Set(['q1_where', 'q1_find']);
@@ -67,6 +68,6 @@ export function App() {
       {afrikaans && <p>Hierdie voorskou dek die eerste les. Die openingsvideo se klank is nog Engels; die Afrikaanse onderskrif wys hieronder.</p>}
       <button type="button" disabled={!demo || (pieceChoices.length > 0 && !startNodeId && !mummyParty)} onClick={() => setStarted(true)}>{afrikaans ? 'Begin die les' : entryPoint === 'assessment' && assessmentMode ? 'Start assessment' : demo?.fullLesson ? 'Start lesson' : 'Start preview'}</button>
       {error && <p role="alert">{error}</p>}
-    </section> : demo && activeEngine && startRequest && <Player key={sessionKey} engine={activeEngine} startRequest={startRequest} locale={locale} languagePair={demo.languagePair} secondLanguage={secondLanguage} notesEnabled={notesEnabled} isDemoMode={demo.isDemoMode} initialGesture slotGuide={mummyParty} immersive={mummyParty} hotspotAsChoices={mummyParty ? (sceneId) => textChoiceScenes.has(sceneId) || (afrikaans && afrikaansPlateChoiceScenes.has(sceneId)) : undefined} onStep={(step) => { setCurrentStep(step); if (entryPoint === 'lesson' && step.node.id === 'story-end' && startNodeId) { const piece = pieceChoices.find((item) => item.startSceneId === startNodeId); if (piece) setCompletedPieces((done) => done.includes(piece.id) ? done : [...done, piece.id]); } }} />}
+    </section> : demo && activeEngine && startRequest && <Player key={sessionKey} engine={activeEngine} startRequest={startRequest} locale={locale} languagePair={demo.languagePair} taskTranslation={mummyParty ? mummysPartyTaskTranslation : undefined} secondLanguage={secondLanguage} notesEnabled={notesEnabled} isDemoMode={demo.isDemoMode} initialGesture slotGuide={mummyParty} immersive={mummyParty} hotspotAsChoices={mummyParty ? (sceneId) => textChoiceScenes.has(sceneId) || (afrikaans && afrikaansPlateChoiceScenes.has(sceneId)) : undefined} onStep={(step) => { setCurrentStep(step); if (entryPoint === 'lesson' && step.node.id === 'story-end' && startNodeId) { const piece = pieceChoices.find((item) => item.startSceneId === startNodeId); if (piece) setCompletedPieces((done) => done.includes(piece.id) ? done : [...done, piece.id]); } }} />}
   </main>;
 }

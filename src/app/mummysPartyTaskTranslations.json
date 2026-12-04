@@ -1,0 +1,82 @@
+{
+  "spot_table": {
+    "en": "Find the hazard on the table. Tap it.",
+    "translations": {
+      "af": "Soek die brandgevaar op die tafel. Tik daarop.",
+      "de": "Finde die Brandgefahr auf dem Tisch. Tippe darauf.",
+      "es-MX": "Encuentra el peligro de incendio en la mesa. Tócalo.",
+      "fr": "Trouve le risque d'incendie sur la table. Touche-le.",
+      "zu": "Thola ingozi etafuleni. Yithinte."
+    }
+  },
+  "zoe_s3_07": {
+    "en": "What do you do first?",
+    "translations": {
+      "af": "Wat doen jy eerste?",
+      "de": "Was machst du zuerst?",
+      "es-MX": "¿Qué haces primero?",
+      "fr": "Qu'est-ce que tu fais d'abord ?",
+      "zu": "Yini oyenzayo kuqala?"
+    }
+  },
+  "zoe_s3_08": {
+    "en": "How do you move?",
+    "translations": {
+      "af": "Hoe beweeg jy?",
+      "de": "Wie bewegst du dich?",
+      "es-MX": "¿Cómo te mueves?",
+      "fr": "Comment te déplaces-tu ?",
+      "zu": "Uhamba kanjani?"
+    }
+  },
+  "zoe_s3_09": {
+    "en": "Which way out?",
+    "translations": {
+      "af": "Watter pad neem jy om uit te kom?",
+      "de": "Welchen Ausgang nimmst du?",
+      "es-MX": "¿Por dónde sales?",
+      "fr": "Par où sortir ?",
+      "zu": "Uphuma ngayiphi indlela?"
+    }
+  },
+  "zoe_s3_10": {
+    "en": "What do you tell him?",
+    "translations": {
+      "af": "Wat sê jy vir hom?",
+      "de": "Was sagst du ihm?",
+      "es-MX": "¿Qué le dices?",
+      "fr": "Qu'est-ce que tu lui dis ?",
+      "zu": "Umtshelani?"
+    }
+  },
+  "zoe_s3_11": {
+    "en": "Here in Europe, which emergency number? Tap one.",
+    "translations": {
+      "af": "Hier in Europa, watter noodnommer bel ons? Tik op een.",
+      "de": "Hier in Europa: Welche Notrufnummer wählen wir? Tippe auf eine.",
+      "es-MX": "Aquí en Europa, ¿cuál es el número de emergencias? Toca uno.",
+      "fr": "Ici, en Europe, quel est le numéro d'urgence ? Touche une réponse.",
+      "zu": "Lapha eYurophu, iyiphi inombolo yezimo eziphuthumayo? Thinta eyodwa."
+    }
+  },
+  "zoe_s3_12": {
+    "en": "What do you tell them?",
+    "translations": {
+      "af": "Wat sê jy vir hulle?",
+      "de": "Was sagst du ihnen?",
+      "es-MX": "¿Qué les dices?",
+      "fr": "Que leur dis-tu ?",
+      "zu": "Ubatshelani?"
+    }
+  },
+  "q1_where": {
+    "en": "Tap where to look.",
+    "translations": {
+      "af": "Tik op die plek waar jy moet kyk.",
+      "de": "Tippe auf die Stelle, an der du nachsehen kannst.",
+      "es-MX": "Toca dónde buscar.",
+      "fr": "Touche l'endroit où chercher.",
+      "zu": "Thinta lapho ongabheka khona."
+    }
+  }
+}
