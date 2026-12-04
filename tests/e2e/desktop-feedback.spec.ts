@@ -18,9 +18,15 @@ test('characters with no reaction keep solid art, and every demo form field has 
   await page.getByRole('button', { name: 'Skip video' }).click();
   await expect(page.getByRole('heading', { name: 'The party table' })).toBeVisible();
   const opacities = await page.locator('[class*="character"]').evaluateAll((elements) => elements.filter((element) => element.tagName === 'BUTTON').map((element) => ({ disabled: (element as HTMLButtonElement).disabled, opacity: getComputedStyle(element).opacity })));
-  expect(opacities.length).toBeGreaterThan(0);
-  expect(opacities.some((item) => item.disabled)).toBe(true);
-  expect(opacities.every((item) => item.opacity === '1')).toBe(true);
+  if (await page.locator('img[src*="/mummys-party/layouts/"]').count()) {
+    // The selected composite paints the cast: the old character buttons would duplicate it.
+    expect(opacities).toHaveLength(0);
+    await expect(page.locator('img[src$="/mummys-party/layouts/spot_table.jpg"]')).toBeVisible();
+  } else {
+    expect(opacities.length).toBeGreaterThan(0);
+    expect(opacities.some((item) => item.disabled)).toBe(true);
+    expect(opacities.every((item) => item.opacity === '1')).toBe(true);
+  }
 });
 
 test('sequence progress is announced but not shown on screen', async ({ page }) => {

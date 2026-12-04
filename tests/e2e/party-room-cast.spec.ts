@@ -38,6 +38,14 @@ async function cast(page: Page) {
 async function expectGhostClear(page: Page, scene: string) {
   const heading = page.getByRole('region', { name: 'Story player' }).getByRole('heading', { level: 1 });
   await expect(heading).toHaveText(scene);
+  const composite = page.locator('[aria-label="Story player"] img[src*="/mummys-party/layouts/"]');
+  if (await composite.count()) {
+    await expect(composite).toBeVisible();
+    expect(await composite.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1376);
+    // In the selected demo plates the ghost and hazards are painted. A second cast or piece would duplicate them.
+    await expect(page.locator('[aria-label="Story player"] button[class*="character"], [aria-label="Story player"] img[src*="/pieces/"]')).toHaveCount(0);
+    return;
+  }
   const { ghost, keepVisible } = await cast(page);
   expect(ghost, `${scene}: ghost on stage`).toBeDefined();
   for (const item of keepVisible) expect(overlaps(ghost!, item), `${scene}: ghost over ${item.label}`).toBe(false);

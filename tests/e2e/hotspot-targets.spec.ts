@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
 import { parse } from 'yaml';
+import { demoHitRects } from '../../src/app/mummysPartyDemoHitRects';
 
 // Tap targets on the Fire Door's party-room scenes, in the built standalone app. Each target is at least the age
 // minimum (48 px for 6-9) around its authored centre; when the full-size targets cannot all fit without
@@ -12,14 +13,15 @@ type Box = { x: number; y: number; w: number; h: number };
 type Scene = { id: string; objects?: { id: string; label: string; geometry?: { bounds?: number[] } }[] };
 const story = parse(readFileSync(resolve(process.cwd(), 'content/manor/fire-door.story.yaml'), 'utf8')) as { scenes: Scene[] };
 const authored = (sceneId: string, label: string) => {
-  const [x, y, w, h] = story.scenes.find((scene) => scene.id === sceneId)!.objects!.find((object) => object.label === label)!.geometry!.bounds!;
+  const object = story.scenes.find((scene) => scene.id === sceneId)!.objects!.find((candidate) => candidate.label === label)!;
+  const [x, y, w, h] = demoHitRects[sceneId]?.[object.id] ?? object.geometry!.bounds!;
   return { x: x!, y: y!, w: w!, h: h! };
 };
 
 /** The stage's inner size and every rendered tap target, in stage pixels; `list` is true when the choice list shows instead. */
 async function targets(page: Page) {
   return page.evaluate(() => {
-    const stage = document.querySelector<HTMLElement>('[aria-label="Story player"] img[src*="party-room"]')!.parentElement!;
+    const stage = document.querySelector<HTMLElement>('[aria-label="Story player"] img[src*="/mummys-party/layouts/"], [aria-label="Story player"] img[src*="party-room"]')!.parentElement!;
     const S = stage.getBoundingClientRect();
     const boxes = [...stage.querySelectorAll<HTMLButtonElement>('button[class*="hotspot"]')].map((button) => {
       const r = button.getBoundingClientRect();
@@ -91,7 +93,7 @@ test('laptop 1280x720 (the live failure size): the umbrella/sofa and sweets/cook
   const top = Math.max(brolly.y * door.H, sofa.y * door.H), bottom = Math.min(brolly.y * door.H + Math.max(brolly.h * door.H, MIN_TARGET), (sofa.y + sofa.h) * door.H);
   expect(right - left).toBeGreaterThan(0);
   expect(bottom - top).toBeGreaterThan(0);
-  const stage = await page.locator('[aria-label="Story player"] img[src*="party-room"]').evaluate((img) => { const s = img.parentElement!; const r = s.getBoundingClientRect(); return { x: r.left + s.clientLeft, y: r.top + s.clientTop }; });
+  const stage = await page.locator('[aria-label="Story player"] img[src*="/mummys-party/layouts/"], [aria-label="Story player"] img[src*="party-room"]').evaluate((img) => { const s = img.parentElement!; const r = s.getBoundingClientRect(); return { x: r.left + s.clientLeft, y: r.top + s.clientTop }; });
   await page.mouse.click(stage.x + (left + right) / 2, stage.y + (top + bottom) / 2);
   await expect(page.getByText('The sofa is blocking the door!')).toHaveCount(0);
   await page.getByRole('group', { name: 'Choose an object' }).getByRole('button', { name: 'The umbrella stand' }).click();

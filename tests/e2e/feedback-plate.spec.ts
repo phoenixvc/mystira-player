@@ -9,7 +9,7 @@ type Rect = { left: number; top: number; right: number; bottom: number };
 const rect = (locator: Locator) => locator.evaluate((el) => { const r = el.getBoundingClientRect(); return { left: r.left, top: r.top, right: r.right, bottom: r.bottom }; });
 const inViewport = (r: Rect, page: Page) => r.top >= 0 && r.bottom <= (page.viewportSize()?.height ?? 0);
 const visibleIn = (r: Rect, page: Page) => r.bottom > 0 && r.top < (page.viewportSize()?.height ?? 0);
-const stageOf = (page: Page) => page.locator('[aria-label="Story player"] img[src*="party-room"]').first().locator('..');
+const stageOf = (page: Page) => page.locator('[aria-label="Story player"] img[src*="/mummys-party/layouts/"], [aria-label="Story player"] img[src*="party-room"]').first().locator('..');
 const region = (page: Page) => page.locator('[data-answer-feedback]');
 const text = (page: Page) => region(page).locator(':scope > *').first();
 
