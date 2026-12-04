@@ -9,6 +9,7 @@ import { LocalEngine } from '../engine/local/LocalEngine';
 import { StoryYamlSchema } from '../schema/story-yaml';
 import type { Engine, Step } from '../engine/types';
 import type { LanguagePair } from './LanguageExplorer';
+import { checkStep } from '../schema/step';
 
 // Read to Me pilot, task 8.1 (Player side). Observable behaviour only: what the child sees and what the Engine and Host are told.
 
@@ -466,6 +467,41 @@ describe('Read to Me acceptance: interruptions', () => {
       expect(cancel).toHaveBeenCalled();
       expect(last().src).toBe('/w.mp3');
     });
+  });
+});
+
+describe('Fire Door typed recorded prompts', () => {
+  it('plays the Witch line before the Ghost question, then suppresses the question on feedback', async () => {
+    const check: Step = { ...sceneStep([{ speakerId: 'witch', text: 'My shop.', audioUrl: '/witch.mp3' }]), presentation: { requires: ['speakers.bound@1'] }, node: {
+      ...sceneStep([]).node, type: 'check', task: undefined, speakers: [{ id: 'witch', name: 'Witch', colour: '#555555' }, { id: 'ghost', name: 'Ghost', colour: '#AAAAAA' }], question: { speakerId: 'ghost', text: 'Which one?', audioUrl: '/question.mp3' }, attempt: 1, scored: true,
+      lines: [{ speakerId: 'witch', text: 'My shop.', audioUrl: '/witch.mp3' }],
+      interaction: { type: 'choices', options: [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }] },
+    } };
+    expect(checkStep(check)).toMatchObject({ ok: true });
+    await mount(check);
+    await waitFor(() => expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['/witch.mp3']));
+    act(() => { last().finish(); });
+    await waitFor(() => expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['/witch.mp3', '/question.mp3']));
+    expect(screen.getAllByText('Which one?')).toHaveLength(1);
+    act(() => { last().finish(); });
+    expect(FakeAudio.all).toHaveLength(2);
+  });
+
+  it('starts a reveal clip only after the correct picture tap and stops it when muted', async () => {
+    const step = sceneStep([], { interaction: { type: 'hotspots', spots: [
+      { id: 'poster', label: 'Poster', region: { shape: 'rect', x: .1, y: .1, w: .2, h: .2 }, reveal: { text: 'Look here.', audioUrl: '/poster.mp3' } },
+      { id: 'cat', label: 'Cat', region: { shape: 'rect', x: .5, y: .1, w: .2, h: .2 } },
+    ], local: { correctId: 'poster' } } });
+    await mount(step);
+    expect(FakeAudio.all).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Cat' }));
+    expect(FakeAudio.all).toHaveLength(0);
+    fireEvent.click(screen.getByRole('button', { name: 'Poster' }));
+    await waitFor(() => expect(FakeAudio.all.map((clip) => clip.src)).toEqual(['/poster.mp3']));
+    expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(true);
+    fireEvent.click(screen.getByRole('button', { name: 'Narration on' }));
+    expect(last().pause).toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Next' }).hasAttribute('disabled')).toBe(false);
   });
 });
 

@@ -336,7 +336,7 @@ export class LocalEngine implements Engine {
       const attempt = session.checkAttempts.get(scene.id) ?? 1;
       const authored = scene.assessment?.question;
       // Without an authored assessment.question the text is the scene description (demo-only stand-in, not a delivery v1 question).
-      node = createNodeValidator(this.enabled).parse({ ...base, type: 'check', question: authored ? { speakerId: authored.speaker, text: authored.text } : { text: scene.description }, attempt, scored: attempt === 1, task: undefined });
+      node = createNodeValidator(this.enabled).parse({ ...base, type: 'check', question: authored ? { speakerId: authored.speaker, text: authored.text, ...(authored.audio ? { audioUrl: authored.audio } : {}) } : { text: scene.description }, attempt, scored: attempt === 1, task: undefined });
     } else if (scene.research) {
       node = createNodeValidator(this.enabled).parse({ ...base, type: 'research', step: scene.research.step, ...(scene.research.source ? { source: scene.research.source } : {}), ...(session.researchAnswer ? { yourAnswer: session.researchAnswer } : {}) });
     } else if (this.story.lesson?.result?.scene === scene.id) {

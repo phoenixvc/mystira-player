@@ -102,7 +102,13 @@ const slots = ['left', 'center', 'right'] as const;
  */
 type SpokenLine = { speakerId: string; text: string; audioUrl?: string; wordTimings?: { word: string; startMs: number; endMs: number }[] };
 function spokenLines(node: Step['node']): SpokenLine[] {
-  return node.feedback?.lines ?? node.lines;
+  if (node.feedback) return node.feedback.lines;
+  // A recorded check question follows the scene's authored lines (for Q1, Witch then Ghost).
+  // The printed question remains the prompt; it is not added a second time when already a line.
+  if (node.type === 'check' && node.question.audioUrl && node.question.speakerId && !node.lines.some((line) => line.text === node.question.text && line.speakerId === node.question.speakerId)) {
+    return [...node.lines, { speakerId: node.question.speakerId, text: node.question.text, audioUrl: node.question.audioUrl }];
+  }
+  return node.lines;
 }
 /**
  * Whether the node's task clip would start the automatic sequence (Player audio O16, decided 3 December 2026): a recorded
@@ -771,19 +777,17 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     }
     setFeedback(undefined);
     setAnswerFeedback(undefined);
-    if (interaction.type === 'hotspots') {
-      const spot = interaction.spots.find((item) => item.id === id);
-      if (spot?.reveal) {
-        setHeld({ answer: value, line: { text: spot.reveal.text }, spot: { region: spot.region, ...spot.reveal } });
-        setHeldReady(true);
-        return;
-      }
-    }
+    const spot = interaction.type === 'hotspots' ? interaction.spots.find((item) => item.id === id) : undefined;
     const outcome = interaction.type === 'choices' ? interaction.local.outcomes?.[id] : undefined;
-    if (outcome && 'onCorrect' in outcome) {
-      const presentation = outcome.onCorrect;
+    const presentation: { line: { text: string; audioUrl?: string }; image?: { imageUrl: string; alt: string }; spot?: { region: Region; text: string; imageUrl?: string; audioUrl?: string; alt?: string } } | undefined = spot?.reveal
+      ? { line: { text: spot.reveal.text, ...(spot.reveal.audioUrl ? { audioUrl: spot.reveal.audioUrl } : {}) }, spot: { region: spot.region, ...spot.reveal } }
+      : outcome && 'onCorrect' in outcome ? outcome.onCorrect : undefined;
+    if (presentation) {
       setImageFailed(false);
       setHeld({ answer: value, ...presentation });
+      setHeldReady(false);
+      // An unrecorded picture reveal remains text only; it must not acquire a synthetic voice.
+      if (spot?.reveal && !presentation.line.audioUrl) { setHeldReady(true); return; }
       const narrate = narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9');
       // The reveal line is not narrated over a video that stays on screen: unclassified, it may carry speech. A reveal
       // picture replaces the video, which then leaves the page.

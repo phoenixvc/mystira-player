@@ -398,6 +398,12 @@
                         "string",
                         "null"
                       ]
+                    },
+                    "audio": {
+                      "type": [
+                        "string",
+                        "null"
+                      ]
                     }
                   }
                 }
@@ -1263,7 +1269,8 @@
                 "required": ["speaker", "text"],
                 "properties": {
                   "speaker": { "type": "string", "minLength": 1, "pattern": "\\S" },
-                  "text": { "type": "string", "minLength": 1, "pattern": "\\S" }
+                  "text": { "type": "string", "minLength": 1, "pattern": "\\S" },
+                  "audio": { "type": ["string", "null"] }
                 }
               },
               "second_try_wrong": {
