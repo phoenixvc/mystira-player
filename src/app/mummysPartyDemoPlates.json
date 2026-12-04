@@ -367,6 +367,42 @@
       "sha256": "19ECC8885F63C23D36AD0CDAD0986401E2F16D5D3A5AF3AC54B0E2BC70781372",
       "width": 1376,
       "height": 768
+    },
+    "q1_verify": {
+      "zipEntry": "layouts/q1_verify.jpg",
+      "sha256": "39842ED25CFF9B11DB7FD611F613EAD66E33D8142287CD0AA9D82F5233E5492B",
+      "width": 1376,
+      "height": 768
+    },
+    "q2_where": {
+      "zipEntry": "layouts/q2_where.jpg",
+      "sha256": "3B6919F630D19889F805FA9707E935D2EFEF4099D00859984A28159986431E03",
+      "width": 1376,
+      "height": 768
+    },
+    "q2_verify": {
+      "zipEntry": "layouts/q2_verify.jpg",
+      "sha256": "240F5B5A9658B135B67409A0845BA5B140DED63921735B790A8C434B9C9A3355",
+      "width": 1376,
+      "height": 768
+    },
+    "q3_where": {
+      "zipEntry": "layouts/q3_where.jpg",
+      "sha256": "D3123286C26728C025C974F882BEC3CDAAFDB177CA3985CE3D866BAAE5349522",
+      "width": 1376,
+      "height": 768
+    },
+    "q3_find": {
+      "zipEntry": "layouts/q3_find.jpg",
+      "sha256": "53380188F3C385C4D0D4D60F78F9EF1A47F27030A36D01F0F2CE3CA771F95960",
+      "width": 1376,
+      "height": 768
+    },
+    "q3_verify": {
+      "zipEntry": "layouts/q3_verify.jpg",
+      "sha256": "0678A6223AD5818EFF1168F7282F43DC1987859237F86A941B37B80BB1452EDD",
+      "width": 1376,
+      "height": 768
     }
   }
 }

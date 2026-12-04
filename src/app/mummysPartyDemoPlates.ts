@@ -1,6 +1,6 @@
 import type { StoryYaml } from '../schema/story-yaml';
 import demoPlateManifest from './mummysPartyDemoPlates.json';
-import { demoHitRects } from './mummysPartyDemoHitRects';
+import { assessmentDemoPlateHashes, demoHitRects } from './mummysPartyDemoHitRects';
 
 /** Owner-approved labelled ZIP JPGs for the immediate dev demo. Story media and Release pins are separate. */
 const plates = demoPlateManifest.plates as Record<string, { zipEntry: string; sha256: string; width: number; height: number }>;
@@ -10,6 +10,10 @@ export function applyMummysPartyDemoPlates(story: StoryYaml): StoryYaml {
     ...story,
     scenes: story.scenes.map((scene) => {
       if (!Object.hasOwn(plates, scene.id)) return scene;
+      const approvedHash = assessmentDemoPlateHashes[scene.id];
+      if (approvedHash && plates[scene.id]?.sha256 !== approvedHash) {
+        throw new Error(`Assessment demo geometry is not bound to the approved JPG for ${scene.id}.`);
+      }
       const rectangles = demoHitRects[scene.id];
       return {
         ...scene,

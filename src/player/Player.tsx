@@ -62,6 +62,8 @@ type Props = {
   slotGuide?: boolean;
   immersive?: boolean;
   hotspotAsChoices?: (sceneId: string) => boolean;
+  /** Demo plate answers whose picture boxes are withheld; keep them as visible semantic choices. */
+  hotspotAsChoiceIds?: (sceneId: string) => readonly string[];
   locale?: 'en' | 'af';
   languagePair?: (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
   /** Reviewed or explicitly provisional demo task text, keyed to the exact source task. Never supplies audio. */
@@ -118,7 +120,7 @@ function sceneAudioPlan(node: Step['node']): SceneAudioPlan {
   });
 }
 
-export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, taskTranslation, idleHint, secondLanguage }: Props) {
+export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, hotspotAsChoiceIds, locale = 'en', languagePair, taskTranslation, idleHint, secondLanguage }: Props) {
   const afrikaans = locale === 'af';
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
@@ -191,6 +193,15 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (!element || typeof element.scrollIntoView !== 'function' || typeof window === 'undefined') return;
     const box = element.getBoundingClientRect();
     if (box.bottom <= 0 || box.top >= window.innerHeight) element.scrollIntoView({ block: 'nearest' });
+    // On short landscape screens, adding feedback above a focused list option can push that option below the fold.
+    // Keep the child's last target visible without changing the authored hit region or moving feedback away.
+    if (window.innerHeight <= 450) {
+      const target = document.activeElement;
+      if (target instanceof HTMLElement && target.isConnected && target.closest('[data-answer-group]')) {
+        const below = target.getBoundingClientRect().bottom - window.innerHeight;
+        if (below > 0) window.scrollBy(0, below + 8);
+      }
+    }
   }, []);
   const [reveal, setReveal] = useState(false);
   const [sequenceRevealId, setSequenceRevealId] = useState<string>();
@@ -718,13 +729,21 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const approvedHint = idleHint?.(step.node.id, step.node.task.text)?.trim();
     const hintTimer = approvedHint ? window.setTimeout(() => setIdleHintVisible(true), 12_000) : undefined;
     const narrationOn = narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9');
-    const reminderTimer = step.node.task.audioUrl && narrationOn && !muted && hasGesture && !remindedVisits.current.has(visitKey)
-      ? window.setTimeout(() => {
+    let reminderTimer: number | undefined;
+    if (step.node.task.audioUrl && narrationOn && !muted && hasGesture && !remindedVisits.current.has(visitKey)) {
+      const tryReminder = () => {
+        if (document.visibilityState === 'hidden' || busyRef.current || heldRef.current || remindedVisits.current.has(visitKey)) return;
         const status = narrationSnapshot().status;
-        if (document.visibilityState === 'hidden' || busyRef.current || heldRef.current || guideClip.current || foreground.getSnapshot().holder || status === 'playing' || status === 'speaking' || (video.current && !video.current.paused)) return;
+        if (guideClip.current || foreground.getSnapshot().holder || status === 'playing' || status === 'speaking' || (video.current && !video.current.paused)) {
+          // Keep waiting for active media to finish; an idle visit still deserves its one reminder.
+          reminderTimer = window.setTimeout(tryReminder, 1_000);
+          return;
+        }
         remindedVisits.current.add(visitKey);
         playInstruction();
-      }, 25_000) : undefined;
+      };
+      reminderTimer = window.setTimeout(tryReminder, 25_000);
+    }
     return () => { if (hintTimer !== undefined) clearTimeout(hintTimer); if (reminderTimer !== undefined) clearTimeout(reminderTimer); };
   }, [step, busy, held, selected, wrongTries, pageVisible, idleEpoch, idleHint, narration, muted, hasGesture, foreground, narrationSnapshot, playInstruction]);
 
@@ -921,7 +940,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const tapBox = stageSize ? pictureBox(stageSize, plateSize) : undefined;
   // Full-size targets around their authored centres. When they cannot all fit without overlapping, or the screen is
   // narrow, the scene uses the visible choice list. A stage with no measured size yet keeps the authored boxes.
-  const placedSpots = node.interaction.type === 'hotspots' && !narrow && tapBox ? layoutHotspots(node.interaction.spots, tapBox, minTarget) : undefined;
+  const semanticSpotIds = new Set(node.interaction.type === 'hotspots' ? hotspotAsChoiceIds?.(node.id) ?? [] : []);
+  const pictureSpots = node.interaction.type === 'hotspots' ? node.interaction.spots.filter((spot) => !semanticSpotIds.has(spot.id)) : [];
+  const placedSpots = node.interaction.type === 'hotspots' && !narrow && tapBox ? layoutHotspots(pictureSpots, tapBox, minTarget) : undefined;
   const hotspotList = narrow || (node.interaction.type === 'hotspots' && !!tapBox && tapBox.width > 0 && !placedSpots) || (!!staged && (hotspotsHold || pictureReplaced));
   const hotspotStyle = (spot: { id: string; region: Region }): CSSProperties => {
     const placed = placedSpots?.find((item) => item.id === spot.id);
@@ -966,7 +987,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // The task prompt always sits below the stage, never over the picture (Yolandi, 2 December, screen-size rule 3).
   const prompt = promptText && <div className={styles.task}>
     <span className={styles.taskLead}>{afrikaans ? 'Jou beurt' : 'Your turn'}</span>
-    <div className={styles.taskMain}><div><p className={styles.taskText}>{promptSpeaker && <strong>{promptSpeaker.name}: </strong>}{promptText}</p></div>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel taak weer' : 'Replay task'}</span></button>}</div>
+    <div className={styles.taskMain}><div><p className={styles.taskText}>{promptSpeaker && <strong>{promptSpeaker.name}: </strong>}{promptText}</p></div>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}</span></button>}</div>
     {idleHintVisible && approvedHintText && <p className={styles.idleHint} role="status"><strong>{afrikaans ? 'Wenk:' : 'Hint:'}</strong> {approvedHintText}</p>}
     {availableTaskLanguages.length > 0 && <div className={styles.taskLanguage}><label><span aria-hidden="true">🌐</span> {afrikaans ? 'Tweede taal' : 'Second language'} <select value={availableTaskLanguages.includes(taskLanguage as TaskLanguage) ? taskLanguage : 'none'} onChange={(event) => setTaskLanguage(event.target.value as TaskLanguage | 'none')}><option value="none">{afrikaans ? 'Geen' : 'None'}</option>{availableTaskLanguages.map((language) => <option key={language} value={language}>{taskLanguageNames[language]}</option>)}</select></label>{translatedTask && <p><small>Demo translation · review pending</small><span lang={taskLanguage}>{translatedTask}</span></p>}</div>}
   </div>;
@@ -1015,7 +1036,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
           : node.interaction.result && <div role="status"><p>You rolled <strong>{node.interaction.result.value}</strong>{node.interaction.target && <> vs {node.interaction.target}</>}</p><p>{node.interaction.result.message}</p></div>}
       </div>}
       {(staged ? staged.overlays : node.overlays).map((overlay) => <span className={styles.overlayRegion} key={JSON.stringify(['overlay', staged?.id ?? null, overlay.id])}><span className={styles.overlay} data-overlay tabIndex={0} style={{ left: `${overlay.anchor.x * 100}%`, top: `${overlay.anchor.y * 100}%`, transform: `translate(-${overlay.anchor.x * 100}%, -${overlay.anchor.y * 100}%)`, maxWidth: overlay.maxWidth ? `${overlay.maxWidth * 100}%` : undefined }}>{overlay.text}</span></span>)}
-      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && answerable && <div className={styles.tapLayer} data-tap-layer="" style={tapBox && stageSize ? { left: `${tapBox.left / stageSize.width * 100}%`, top: `${tapBox.top / stageSize.height * 100}%`, width: `${tapBox.width / stageSize.width * 100}%`, height: `${tapBox.height / stageSize.height * 100}%` } : undefined}>{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${shownSrc?.includes('/mummys-party/layouts/') ? styles.demoPlateHotspot : ''} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} data-spot={spot.id} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}</div>}
+      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && answerable && <div className={styles.tapLayer} data-tap-layer="" style={tapBox && stageSize ? { left: `${tapBox.left / stageSize.width * 100}%`, top: `${tapBox.top / stageSize.height * 100}%`, width: `${tapBox.width / stageSize.width * 100}%`, height: `${tapBox.height / stageSize.height * 100}%` } : undefined}>{pictureSpots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${shownSrc?.includes('/mummys-party/layouts/') ? styles.demoPlateHotspot : ''} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} data-spot={spot.id} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}</div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
     </div>
     {/* The scene's one answer live region, directly under the picture. It never unmounts while the scene shows, so a
@@ -1046,6 +1067,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {node.type === 'research' && node.yourAnswer && <p role="status" className={styles.banner}>You chose: {node.yourAnswer}</p>}
     {node.interaction.type === 'choices' && answerable && !held && <div data-answer-group="" className={`${styles.choices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label="Choices">{node.interaction.options.map((option) => <button key={option.id} type="button" className={reveal && node.interaction.type === 'choices' && node.interaction.local?.correctId === option.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'choice' && selected.choiceId === option.id} disabled={busy} onClick={() => choose({ kind: 'choice', choiceId: option.id })}>{option.label}</button>)}</div>}
     {node.interaction.type === 'hotspots' && hotspotAsChoices?.(node.id) && answerable && !held && <div data-answer-group="" className={`${styles.choices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label="Choices">{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
+    {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !hotspotList && answerable && !held && semanticSpotIds.size > 0 && <div data-answer-group="" className={styles.choices} role="group" aria-label="Choose an object">{node.interaction.spots.filter((spot) => semanticSpotIds.has(spot.id)).map((spot) => <button key={spot.id} data-spot={spot.id} type="button" aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
     {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && hotspotList && answerable && <div data-answer-group="" className={`${styles.choices} ${styles.mobileHotspotChoices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label={afrikaans ? 'Kies ’n voorwerp' : 'Choose an object'}>{node.interaction.spots.map((spot) => <button key={spot.id} data-spot={spot.id} type="button" className={reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
     {node.interaction.type === 'sequence' && answerable && <div data-answer-group="" tabIndex={-1} className={wrongMotion ? styles.wrongMotion : undefined}><SequenceView key={`${step.sessionId}:${node.id}:${step.version}`} items={node.interaction.items} disabled={busy} revealId={sequenceRevealId} onEdit={() => { stopMedia(); setSelected(undefined); setFeedback(undefined); setSequenceRevealId(undefined); }} onDone={submitSequence} /></div>}
     {node.interaction.type === 'inspect' && answerable && <div data-answer-group="" tabIndex={-1} className={wrongMotion ? styles.wrongMotion : undefined}><InspectView key={`${step.sessionId}:${node.id}:${step.version}`} document={node.interaction.document} minMarks={node.interaction.minMarks ?? 1} disabled={busy} revealIds={inspectRevealIds} onEdit={() => { stopMedia(); setSelected(undefined); setFeedback(undefined); setInspectRevealIds([]); }} onDone={submitInspect} /></div>}
