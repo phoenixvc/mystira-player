@@ -59,37 +59,6 @@
       ],
       "servedPlatesChecked": 29,
       "servedPlateMismatches": [],
-      "servedPlateSha256MatchesPin": {
-        "max_end": true,
-        "max_s1_01": true,
-        "max_s1_01_after": true,
-        "max_s1_02": true,
-        "max_s1_02_after": true,
-        "max_s1_03": true,
-        "max_s1_03_after": true,
-        "max_s1_04": true,
-        "max_s1_04_after": true,
-        "max_s1_05": true,
-        "max_s2_06": true,
-        "max_s2_06_after": true,
-        "max_s2_07": true,
-        "max_s2_07_after": true,
-        "max_s2_08": true,
-        "max_s2_08_after": true,
-        "max_s2_09": true,
-        "max_s2_09_after": true,
-        "max_s2_10": true,
-        "max_s3_11": true,
-        "max_s3_11_after": true,
-        "max_s3_12": true,
-        "max_s3_12_after": true,
-        "max_s3_13": true,
-        "max_s3_13_after": true,
-        "max_s3_14": true,
-        "max_s3_14_after": true,
-        "max_s3_15": true,
-        "max_s3_15_after": true
-      },
       "distinctPictureBoxes": [
         [
           1096.19,
@@ -149,37 +118,6 @@
       ],
       "servedPlatesChecked": 29,
       "servedPlateMismatches": [],
-      "servedPlateSha256MatchesPin": {
-        "max_end": true,
-        "max_s1_01": true,
-        "max_s1_01_after": true,
-        "max_s1_02": true,
-        "max_s1_02_after": true,
-        "max_s1_03": true,
-        "max_s1_03_after": true,
-        "max_s1_04": true,
-        "max_s1_04_after": true,
-        "max_s1_05": true,
-        "max_s2_06": true,
-        "max_s2_06_after": true,
-        "max_s2_07": true,
-        "max_s2_07_after": true,
-        "max_s2_08": true,
-        "max_s2_08_after": true,
-        "max_s2_09": true,
-        "max_s2_09_after": true,
-        "max_s2_10": true,
-        "max_s3_11": true,
-        "max_s3_11_after": true,
-        "max_s3_12": true,
-        "max_s3_12_after": true,
-        "max_s3_13": true,
-        "max_s3_13_after": true,
-        "max_s3_14": true,
-        "max_s3_14_after": true,
-        "max_s3_15": true,
-        "max_s3_15_after": true
-      },
       "distinctPictureBoxes": [
         [
           876.95,
@@ -239,37 +177,6 @@
       ],
       "servedPlatesChecked": 29,
       "servedPlateMismatches": [],
-      "servedPlateSha256MatchesPin": {
-        "max_end": true,
-        "max_s1_01": true,
-        "max_s1_01_after": true,
-        "max_s1_02": true,
-        "max_s1_02_after": true,
-        "max_s1_03": true,
-        "max_s1_03_after": true,
-        "max_s1_04": true,
-        "max_s1_04_after": true,
-        "max_s1_05": true,
-        "max_s2_06": true,
-        "max_s2_06_after": true,
-        "max_s2_07": true,
-        "max_s2_07_after": true,
-        "max_s2_08": true,
-        "max_s2_08_after": true,
-        "max_s2_09": true,
-        "max_s2_09_after": true,
-        "max_s2_10": true,
-        "max_s3_11": true,
-        "max_s3_11_after": true,
-        "max_s3_12": true,
-        "max_s3_12_after": true,
-        "max_s3_13": true,
-        "max_s3_13_after": true,
-        "max_s3_14": true,
-        "max_s3_14_after": true,
-        "max_s3_15": true,
-        "max_s3_15_after": true
-      },
       "distinctPictureBoxes": [
         [
           374,
@@ -277,5 +184,121 @@
         ]
       ]
     }
-  }
+  },
+  "answerRowsAt390": {
+    "scenesMeasured": [
+      "max_s1_01",
+      "max_s1_02",
+      "max_s1_03",
+      "max_s1_04",
+      "max_s2_07",
+      "max_s2_08",
+      "max_s2_09",
+      "max_s3_12",
+      "max_s3_13",
+      "max_s3_14",
+      "max_s3_15"
+    ],
+    "rowsMeasured": 32,
+    "minHeightPx": 48,
+    "maxHeightPx": 70,
+    "rowsUnder48px": [],
+    "fontSizePx": [
+      17.6
+    ],
+    "perScene": {
+      "max_s1_01": [
+        48,
+        48,
+        48
+      ],
+      "max_s1_02": [
+        48,
+        48,
+        48
+      ],
+      "max_s1_03": [
+        48,
+        48,
+        48
+      ],
+      "max_s1_04": [
+        48,
+        48,
+        48
+      ],
+      "max_s2_07": [
+        48,
+        48,
+        48
+      ],
+      "max_s2_08": [
+        48,
+        48,
+        48
+      ],
+      "max_s2_09": [
+        48,
+        48
+      ],
+      "max_s3_12": [
+        48,
+        70,
+        48
+      ],
+      "max_s3_13": [
+        48,
+        48,
+        48
+      ],
+      "max_s3_14": [
+        48,
+        48,
+        48
+      ],
+      "max_s3_15": [
+        48,
+        48,
+        48
+      ]
+    },
+    "note": "Stage #5759 item 4 asks for ordered list rows of at least 48px at 390. Met: every row 48px or more."
+  },
+  "failedRequests": {
+    "total": 12,
+    "onLayoutsJpg": [],
+    "byTarget": {
+      "opening_video.mp4": 5,
+      "end_video.mp4": 7
+    },
+    "errorKinds": [
+      "net::ERR_ABORTED"
+    ],
+    "note": "All aborted MP4 loads from skip/navigation, the behaviour the 2026-12-04 baseline trace already recorded. None on a layout JPG. Earlier runs counted only HTTP 4xx/5xx; this run adds a requestfailed listener, which is what surfaced them."
+  },
+  "visuallyConfirmedAgainstStageRowText": {
+    "stageSliceRowsConfirmed": [
+      "max_s2_07",
+      "max_s2_08",
+      "max_s2_09",
+      "max_s3_14",
+      "max_s3_14_after",
+      "max_s3_15",
+      "max_s3_15_after"
+    ],
+    "stageSliceRowsNotViewed": [
+      "max_s2_06",
+      "max_s2_06_after",
+      "max_s2_07_after",
+      "max_s2_08_after",
+      "max_s2_09_after",
+      "max_s2_10"
+    ],
+    "otherPlatesViewed": [
+      "max_s3_12_after",
+      "max_end"
+    ],
+    "note": "The six not viewed were already served by #91 and are unchanged here; their bytes are re-proved by hash, not by eye."
+  },
+  "sceneStateDistinctness": "Each scene served its own pinned bytes and no scene id repeated out of authored order. Byte-distinctness between consecutive states is NOT evidence of a distinct visual state: every plate carries a unique burned-in scene label, so consecutive plates always differ in bytes. Distinct states were established by eye on the plates listed in visuallyConfirmedAgainstStageRowText."
 }
