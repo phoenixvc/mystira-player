@@ -5,7 +5,7 @@ import { loadLocalDemo } from './localDemo';
 import styles from './App.module.css';
 import type { LanguagePairLookup } from './mummysPartyLanguageStudy';
 
-const textChoiceScenes = new Set(['zoe_s2_05', 'q1_find', 'q3_where', 'q3_verify']);
+const textChoiceScenes = new Set(['zoe_s2_05', 'q3_where', 'q3_verify']);
 
 export function App() {
   const search = new URLSearchParams(window.location.search);
