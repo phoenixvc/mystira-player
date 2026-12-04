@@ -95,7 +95,7 @@ While the governing clip runs, the existing narration controls are the sequence'
 - English labels proposed: "Play pictures", "Pause pictures", "Resume pictures", "Watch again", "Carry on without voice". Afrikaans wording comes from the locale owner; this design does not invent it.
 - Every control is a real `<button>` with a visible label, reachable by keyboard and meeting WCAG 2.2 AA (requirement 5.8).
 - **Next shot ends the clocked run.** Stepping by hand while a clock position exists would put the picture out of step with any later resume. So Next shot is offered only when the clock is not moving forward: before the run starts, and while held. Pressing it switches the node to manual stepping for that run. The clock emits no further events for the run, and Watch again starts a new run from position 0.
-- **Watch again** (Replay) starts a new run at position 0 and Shot 0. With a held clip it calls `NarrationPlayer.seek(0)` through the foreground arbiter. After a failure it never requests the clip: the run starts as a Silent_Sequence and waits for Play.
+- **Watch again** (Replay) starts a new run at position 0 and Shot 0. With narration on, the Player unmuted and the clip held and not failed, it calls `NarrationPlayer.seek(0)` through the foreground arbiter. Otherwise (narration off, muted, or the clip failed) it never requests the clip: the run starts as a Silent_Sequence and waits for Play.
 - **Task and question clips** on a clocked node wait until the Decision_Point Shot is shown, by clock or by hand. Auto-play under O16 then applies unchanged.
 
 ## State machine
