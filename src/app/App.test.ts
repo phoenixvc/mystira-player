@@ -15,7 +15,7 @@ describe('core preview', () => {
     try {
       const children = [{ profileId: 'zoe', displayName: 'Zoe' }, { profileId: 'max', displayName: 'Max' }];
       const engine: Engine = { listProfiles: vi.fn().mockResolvedValue(children), startSession: vi.fn(), resumeSession: vi.fn(), respond: vi.fn() };
-      vi.mocked(loadLocalDemo).mockResolvedValue({ engine, activityId: 'lesson', isDemoMode: true, assessment: { engine, activityId: 'assessment', profiles: children, sequenceProfiles: [], inspectProfiles: [], entries: { assessment: 'q1' } } });
+      vi.mocked(loadLocalDemo).mockResolvedValue({ engine, activityId: 'lesson', isDemoMode: true, sceneForProfile: (id) => id, piecesForProfile: () => [], assessment: { engine, activityId: 'assessment', profiles: children, sequenceProfiles: [], inspectProfiles: [], entries: { assessment: 'q1' } } });
       render(React.createElement(App));
       const max = await screen.findByRole('button', { name: 'Max' });
       expect(screen.getByRole('button', { name: 'Zoe' }).getAttribute('aria-pressed')).toBe('true');
