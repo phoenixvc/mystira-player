@@ -8,7 +8,8 @@ import type { Step } from '../engine/types';
  * five are what the Player has always rendered; the next two are the Host feedback contract (requirement 13); `stage.shots@1`
  * (staged shots, `media.shots`) is reported since its gates passed: shared media URLs (#86) and browser and axe checks (#88).
  */
-export const PLAYER_CAPABILITIES = ['stage.picture@1', 'stage.layers@1', 'stage.cast@1', 'stage.hotspots@1', 'audio.clips@1', 'feedback.lines@1', 'speakers.bound@1', 'stage.shots@1'] as const;
+// Frozen at runtime as well as typed readonly: it is the single source of what this Player supports, and no caller can widen it.
+export const PLAYER_CAPABILITIES = Object.freeze(['stage.picture@1', 'stage.layers@1', 'stage.cast@1', 'stage.hotspots@1', 'audio.clips@1', 'feedback.lines@1', 'speakers.bound@1', 'stage.shots@1'] as const);
 export type Capability = `${string}@${number}`;
 
 const CapabilitySchema = z.string().regex(/^[a-z][a-z0-9.-]*@[1-9][0-9]*$/, 'Capabilities are named <name>@<major>');

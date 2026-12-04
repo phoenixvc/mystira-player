@@ -21,7 +21,7 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - **Validates: Requirements 1.3, 2.2, 8.5, 10.2**
 - [ ] 2. Name the Capabilities
   - [ ] 2.1 Expose the supported Capability list and honour `requires`
-    - Blocked until Open decision S4 is settled with Spec 6
+    - S4 is partly decided: the read-only list (`capabilities` on the element and its class, and the `mp-ready` detail) is done with the `stage.shots@1` capability PR. The unsupported notification with scene ID and missing names (requirement 3.2) is still open, so this task stays unticked
     - `stage.picture@1`, `stage.layers@1`, `stage.cast@1`, `stage.hotspots@1`, `audio.clips@1`; `stage.shots@1` only after task 3
     - **Gates before `stage.shots@1` is added to `PLAYER_CAPABILITIES`** (recorded 2026-12-04). **Both met**, and `stage.shots@1` is reported by the capability PR that followed them (exact head reviewed by Jurie before merge):
       - **F3, media URLs: met.** Player #86, merged as `2d4640f` on top of staged shots (#87, `1b616c1`), applies the shared `MediaUrlSchema` (posters included) to `media.shots[].imageUrl`, shot `layers`, `characters` and overlay narration, with an integration test in `src/schema/media-url.test.ts`.

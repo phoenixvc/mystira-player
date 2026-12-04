@@ -37,6 +37,23 @@ German is an optional, additive `de: { text, clipUrl? }` entry inside version 1;
 
 The element emits bubbling, composed `mp-ready`, `mp-node-enter`, `mp-answer`, `mp-complete` and `mp-error` events. `mp-answer` contains the answer **kind** only, never values or participant identity. Treat `mp-complete` as a notification and read authoritative completion and awards from the host session; repeated completion after Back is possible. The current element supports host-owned music (`music="host"`) and English UI chrome (`locale="en"`). Self-owned music, locale packs, typed unsupported-node details and the Blazor bridge remain in later integration work. The element also emits `mp-narration`, described under [Read to Me narration](#read-to-me-narration).
 
+### Capabilities
+A Host reads which presentation capabilities this Player build supports before it projects a Step, and sends only Steps whose `presentation.requires` the list covers.
+
+```js
+await customElements.whenDefined('mystira-player');
+const Player = customElements.get('mystira-player');
+Player.capabilities;                 // on the class: no element needed
+document.querySelector('mystira-player').capabilities;   // on an element, before or after start()
+player.addEventListener('mp-ready', ({ detail }) => detail.capabilities);   // the same list, on connect
+```
+
+- **Value:** a frozen array of `<name>@<major>` strings, for example `['stage.picture@1', 'stage.layers@1', 'stage.cast@1', 'stage.hotspots@1', 'audio.clips@1', 'feedback.lines@1', 'speakers.bound@1', 'stage.shots@1']`. Read it rather than copy this example; it changes when the Player adds a capability.
+- **Read-only:** the property has no setter, and the array is frozen, so pushing to it, writing an index or assigning the property throws in strict code. Nothing a Host does to it changes what the Player accepts. It is a snapshot of the same `PLAYER_CAPABILITIES` list that validates every Step.
+- **`mp-ready`:** fires once when the element is connected, with `detail.capabilities` set to the same frozen list. It fires during `customElements.define` for elements already in the page, so a Host that needs the event must add its listener before the element is defined or connected. The property works at any time.
+- **Not reported:** a capability missing from the list, for example `stage.clock@1` today, means a Step that requires it shows the Unsupported_State and is never answered. A Step that uses a capability's fields without listing it in `requires` is invalid on every Player.
+- **Unsupported notification:** today this is `mp-error` with `{ kind: 'unsupported', retryable: false }`. It does not yet name the scene or the missing capabilities; that payload is still open (staged-scenes S4, requirement 3.2).
+
 The four built-in themes are `manor`, `mystira-light`, `mystira-dark` and `mystira-bright`. The host can override `--mp-bg`, `--mp-surface`, `--mp-text`, `--mp-muted`, `--mp-accent`, `--mp-overlay`, `--mp-radius` and `--mp-glow` on the element. Size the element in host CSS. The player does not change the host URL or install global event listeners.
 
 For the legacy Blazor story bridge and host-owned roll protocol, see [Blazor interop](./blazor-interop.md). Roll is an opt-in host capability; the bundled local demo does not author or resolve rolls.

@@ -49,7 +49,7 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 ### Requirement 3: Capability negotiation and unsupported content (Recommendation; the interface is a PROPOSAL shared with Spec 6)
 **User Story:** As a child, I want a scene the Player cannot show to stop safely and visibly, so that I am never shown something broken or skipped past part of a story.
 #### Acceptance Criteria
-1. THE Element SHALL expose the list of presentation Capabilities it supports, with their major versions, as a read-only value the Host can read before it projects (PROPOSAL, Open decision S4).
+1. THE Element SHALL expose the list of presentation Capabilities it supports, with their major versions, as a read-only value the Host can read before it projects. Implemented as the frozen `capabilities` property (on the element and its class) and the `mp-ready` detail, both from `PLAYER_CAPABILITIES` (S4: the list shape is decided; see `docs/element-host.md`).
 2. WHERE a Step declares the Capabilities it requires (PROPOSAL `requires` list, Open decision S4), IF any required Capability is unknown or of an unsupported major version, THEN THE Player SHALL show the Unsupported_State, SHALL notify the Host with the scene ID and the missing Capability names, and SHALL NOT advance the session.
 3. THE Player SHALL ignore an optional presentation field it does not know only when the Step does not list it as required, and SHALL then render the scene as it would without that field.
 4. IF a staged scene has neither a usable picture nor a Capability the Player supports, THEN THE Player SHALL show the Unsupported_State rather than an empty stage.
