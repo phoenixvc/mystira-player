@@ -541,7 +541,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (heldListFocus.current && !tapLayerPendingRef.current) {
       const id = heldListFocus.current;
       heldListFocus.current = undefined;
-      if (root && focusIsFree(root)) [...root.querySelectorAll<HTMLElement>('[data-tap-layer] [data-spot]')].find((element) => element.getAttribute('data-spot') === id)?.focus();
+      if (root && focusIsFree(root)) [...(stageElement.current?.closest('section') ?? root).querySelectorAll<HTMLElement>('[data-tap-layer] [data-spot]')].find((element) => element.getAttribute('data-spot') === id)?.focus();
     }
     if (!focusAfterCut.current) return;
     if (tapLayerPendingRef.current) { focusDeferred.current = true; return; }
@@ -550,8 +550,10 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     focusDeferred.current = false;
     if (!root) return;
     if (deferred && !focusIsFree(root)) return;
+    // Search only this Player: two Players in one document share `root`. `root` still decides whether focus is free.
+    const own = stageElement.current?.closest('section') ?? root;
     const target = ['[data-tap-layer] button', '[data-answer-group] button:not(:disabled)', '[data-answer-next]:not(:disabled)', '[data-answer-group]']
-      .map((selector) => root.querySelector<HTMLElement>(selector)).find((element) => element);
+      .map((selector) => own.querySelector<HTMLElement>(selector)).find((element) => element);
     target?.focus();
   });
 

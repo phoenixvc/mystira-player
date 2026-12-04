@@ -17,16 +17,15 @@ export type ShotInput = {
   lineIndex: number;
 };
 
-/** The next shot is reached only when its `fromLine` is reached; a shot is never skipped. */
+/**
+ * One line-driven step: the next shot becomes current only when its `fromLine` has been reached, and never more than
+ * one shot per call. A shot is never skipped: if the lines ran ahead (the child was held on a shot without `fromLine`),
+ * each later shot still shows in order, one per line change or "Next picture" press (requirement 4.1).
+ */
 export function advanceByLine(shots: readonly StepShot[], from: number, lineIndex: number): number {
-  const last = shots.length - 1;
-  let i = from;
-  while (i < last) {
-    const next = shots[i + 1]!.fromLine;
-    if (next === undefined || next > lineIndex) break;
-    i += 1;
-  }
-  return i;
+  if (from >= shots.length - 1) return from;
+  const next = shots[from + 1]!.fromLine;
+  return next !== undefined && next <= lineIndex ? from + 1 : from;
 }
 
 /**
@@ -45,7 +44,8 @@ export function reconcileShots(prev: ShotState | undefined, input: ShotInput): S
   if (hasFeedback) return prev.index === last ? prev : { ...prev, index: last, cause: 'land' };
   if (prev.armed && prev.consumedLine !== lineIndex) {
     const index = advanceByLine(shots, prev.index, lineIndex);
-    return index === prev.index ? prev : { ...prev, index, cause: 'cut' };
+    // The line is used up by this cut, so a further pending shot waits for the next line change or a Next picture press.
+    return index === prev.index ? prev : { ...prev, index, cause: 'cut', consumedLine: lineIndex };
   }
   return prev;
 }

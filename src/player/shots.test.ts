@@ -38,7 +38,7 @@ describe('reconcileShots', () => {
     expect(reconcileShots(last, input({ hasFeedback: true }))).toBe(last);
   });
   it('rule 5: an armed state follows the line and records a cut', () => {
-    expect(reconcileShots(state(), input({ lineIndex: 2 }))).toEqual(state({ index: 1, cause: 'cut' }));
+    expect(reconcileShots(state(), input({ lineIndex: 2 }))).toEqual(state({ index: 1, cause: 'cut', consumedLine: 2 }));
   });
   it('rule 5: a disarmed state ignores a stale line index', () => {
     const waiting = state({ armed: false });
@@ -59,10 +59,22 @@ describe('advanceByLine', () => {
     expect(advanceByLine(three, 0, 1)).toBe(0);
     expect(advanceByLine(three, 0, 2)).toBe(1);
   });
-  it('never skips a shot, even when two fromLine values are passed at once', () => {
+  it('never skips a shot: when two fromLine values are passed at once it moves one shot per call', () => {
     const shots = [shot('a'), shot('b', 1), shot('c', 2)];
-    expect(advanceByLine(shots, 0, 3)).toBe(2);
+    expect(advanceByLine(shots, 0, 3)).toBe(1);
+    expect(advanceByLine(shots, 1, 3)).toBe(2);
     expect(advanceByLine(shots, 0, 1)).toBe(1);
+  });
+  it('catch-up shows each line-bound shot in order, one per line change (A, B none, C 1, D 2)', () => {
+    const shots = [shot('a'), shot('b'), shot('c', 1), shot('d', 2)];
+    const at = (over: Partial<ShotInput>) => input({ shots, ...over });
+    // The child pressed Next picture on B at line 2; C and D are both due.
+    const onB = state({ index: 1, consumedLine: 2 });
+    expect(reconcileShots(onB, at({ lineIndex: 2 }))).toBe(onB);
+    const onC = reconcileShots(onB, at({ lineIndex: 3 }))!;
+    expect(onC).toMatchObject({ index: 2, cause: 'cut', consumedLine: 3 });
+    expect(reconcileShots(onC, at({ lineIndex: 3 }))).toBe(onC);
+    expect(reconcileShots(onC, at({ lineIndex: 4 }))?.index).toBe(3);
   });
   it('[A, B(none), C(2)]: reaching line 2 leaves B showing, because B blocks later line cuts', () => {
     const shots = [shot('a'), shot('b'), shot('c', 2)];

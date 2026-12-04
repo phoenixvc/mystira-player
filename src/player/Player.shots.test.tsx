@@ -453,6 +453,21 @@ describe('shots: review regressions (Kiro pass)', () => {
     expect(nextPicture()).toBeNull();
     expect(screen.getByRole('button', { name: 'Play again' })).toBeTruthy();
   });
+  it('with two Players in one document, the final cut focuses this Player\'s Next, never the other one\'s', async () => {
+    const make = (step: Step): Engine => ({ startSession: vi.fn().mockResolvedValue(step), resumeSession: vi.fn().mockResolvedValue(step), respond: vi.fn().mockResolvedValue(other) });
+    const first = render(<Player engine={make(continueStep({ title: 'First' }))} startRequest={request} />);
+    const second = render(<Player engine={make(continueStep({ title: 'Second' }))} startRequest={request} />);
+    await waitFor(() => expect(first.container.querySelector('h1')?.textContent).toBe('First'));
+    await waitFor(() => expect(second.container.querySelector('h1')?.textContent).toBe('Second'));
+    // Bring the first Player to its last shot, so it has an answerable Next.
+    const press = (container: HTMLElement) => fireEvent.click([...container.querySelectorAll('button')].find((button) => button.textContent === 'Next picture')!);
+    press(first.container); press(first.container);
+    await settle();
+    act(() => { (document.activeElement as HTMLElement | null)?.blur(); });
+    press(second.container); press(second.container);
+    await waitFor(() => expect(second.container.contains(document.activeElement)).toBe(true));
+    expect(document.activeElement?.textContent).toBe('Next');
+  });
   it('embedded: the last picture loading never takes focus from a Host control outside the shadow root', async () => {
     vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
     vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
