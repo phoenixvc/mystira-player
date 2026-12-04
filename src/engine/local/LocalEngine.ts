@@ -325,10 +325,10 @@ export class LocalEngine implements Engine {
     const question = this.checkQuestions().find((item) => item.scene === scene.id);
     let node: Node = base;
     if (question && session.teaching === scene.id && scene.assessment?.second_try_wrong) {
-      // Teaching step after a wrong second try: the scene's own line, then Next. It is not a check, so it carries
-      // feedback and no answer controls. correct is the only outcome the node schema allows with a Next-only step.
+      // Teaching step after a wrong second try: a separate scene (agreed Step contract, node id distinct from the
+      // check's) that speaks the scene's own line, then offers only Next. No answer controls, no feedback block.
       const teach = scene.assessment.second_try_wrong;
-      node = createNodeValidator(this.enabled).parse({ ...base, type: 'scene', interaction: { type: 'continue' }, task: undefined, feedback: { outcome: 'correct', lines: [{ speakerId: teach.speaker, text: teach.text }] } });
+      node = createNodeValidator(this.enabled).parse({ ...base, id: `${scene.id}-teach`, type: 'scene', interaction: { type: 'continue', label: 'Next' }, task: undefined, lines: [{ speakerId: teach.speaker, text: teach.text }] });
     } else if (question) {
       const attempt = session.checkAttempts.get(scene.id) ?? 1;
       const authored = scene.assessment?.question;

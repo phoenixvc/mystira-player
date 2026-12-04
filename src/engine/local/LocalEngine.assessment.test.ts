@@ -47,7 +47,7 @@ describe('LocalEngine assessment wording', () => {
     const engine = new LocalEngine(fixture(), ['choices', 'hotspots']);
     const second = await toSecondTry(engine, await begin(engine));
     const teaching = await send(engine, second, { kind: 'choice', choiceId: 'likes' });
-    expect(teaching.node).toMatchObject({ type: 'scene', id: second.node.id, interaction: { type: 'continue' }, feedback: { lines: [{ speakerId: SPEAKER, text: TEACH }] } });
+    expect(teaching.node).toMatchObject({ type: 'scene', id: `${second.node.id}-teach`, interaction: { type: 'continue', label: 'Next' }, lines: [{ speakerId: SPEAKER, text: TEACH }] });
     expect(teaching.canGoBack).toBe(false);
     expect(JSON.stringify(teaching.node)).not.toContain('correctId');
     await expect(send(engine, teaching, { kind: 'back' })).rejects.toThrow('Back navigation is not allowed');
