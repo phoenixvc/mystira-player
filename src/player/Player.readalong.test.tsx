@@ -170,6 +170,12 @@ describe('seek', () => {
   }
 
   // Property 5: Seek never produces an Answer. Validates: Requirements 4.1, 4.3
+  // 30 property runs each mount the whole Player, which costs ~7s locally — over Vitest's 5s default
+  // on a loaded machine. Vitest cannot cancel fast-check's loop on timeout, so orphaned runs keep
+  // rendering into the shared document and break the later tests in this block too. Two guards:
+  // budget the time the property needs, and have fast-check interrupt itself first, so the loop is
+  // always stopped by something that can actually stop it. Measured with both lowered to force the
+  // timeout: 1 failure instead of 5.
   it('never answers or changes the node, line or interaction for any clicks and key presses', async () => {
     const action = fc.oneof(
       fc.record({ kind: fc.constant('click' as const), word: fc.integer({ min: 0, max: 2 }) }),
@@ -186,11 +192,15 @@ describe('seek', () => {
         if (step.kind === 'click') fireEvent.click(target);
         else { fireEvent.keyDown(target, { key: step.key }); if (step.key === ' ') fireEvent.keyUp(target, { key: ' ' }); }
       }
-      expect(engine.respond).not.toHaveBeenCalled();
-      expect(snapshot()).toEqual(before);
-      view.unmount();
-    }), { numRuns: 30 });
-  }, 15_000);
+      try {
+        expect(engine.respond).not.toHaveBeenCalled();
+        expect(snapshot()).toEqual(before);
+      } finally {
+        // Unmount even when the assertion fails, so one bad run cannot pollute the next.
+        view.unmount();
+      }
+    }), { numRuns: 30, interruptAfterTimeLimit: 15_000, markInterruptAsFailure: true });
+  }, 20_000);
 
   it('does not expose seek buttons after the clip ends when its timing does not fit the clip duration', async () => {
     const { sound } = await renderPlaying();
