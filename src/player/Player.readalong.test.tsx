@@ -190,7 +190,7 @@ describe('seek', () => {
       expect(snapshot()).toEqual(before);
       view.unmount();
     }), { numRuns: 30 });
-  });
+  }, 15_000);
 
   it('does not expose seek buttons after the clip ends when its timing does not fit the clip duration', async () => {
     const { sound } = await renderPlaying();

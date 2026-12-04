@@ -66,8 +66,8 @@ type Props = {
   languagePair?: (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
   /** Reviewed or explicitly provisional demo task text, keyed to the exact source task. Never supplies audio. */
   taskTranslation?: (sceneId: string, exactTaskText: string) => Partial<Record<TaskLanguage, string>> | undefined;
-  /** Host approval for showing this exact authored hint before a wrong answer. Without approval it stays hidden. */
-  approvedIdleHint?: (sceneId: string, exactHintText: string) => boolean;
+  /** Story-reviewed idle copy for an exact task; wrong-answer hints never feed this surface. */
+  idleHint?: (sceneId: string, exactTaskText: string) => string | undefined;
   /**
    * The host's starting second language. An explicit value (including 'none') wins when the player starts;
    * when the host gives none, the child's choice from this browser session is restored, else none.
@@ -110,12 +110,6 @@ function spokenLines(node: Step['node']): SpokenLine[] {
 function hasOwnTaskClip(node: Step['node']): boolean {
   return !!node.task?.audioUrl && !node.feedback;
 }
-/** The Player may display only an authored interaction hint, never a description or an answer key. */
-function authoredHint(node: Step['node']): string | undefined {
-  const interaction = node.interaction;
-  if (!('local' in interaction) || !interaction.local || !('feedback' in interaction.local)) return undefined;
-  return interaction.local.feedback?.hint?.text;
-}
 function sceneAudioPlan(node: Step['node']): SceneAudioPlan {
   return planSceneAudio({
     video: node.media.video ? { audio: undefined } : undefined,
@@ -124,7 +118,7 @@ function sceneAudioPlan(node: Step['node']): SceneAudioPlan {
   });
 }
 
-export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, taskTranslation, approvedIdleHint, secondLanguage }: Props) {
+export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, taskTranslation, idleHint, secondLanguage }: Props) {
   const afrikaans = locale === 'af';
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
@@ -721,8 +715,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   useEffect(() => {
     if (!step || busy || held || selected || wrongTries > 0 || !pageVisible || !step.node.task?.text || step.node.feedback || step.node.media.video) return;
     const visitKey = JSON.stringify([step.sessionId, step.node.id, step.version]);
-    const hint = authoredHint(step.node);
-    const approvedHint = hint && approvedIdleHint?.(step.node.id, hint);
+    const approvedHint = idleHint?.(step.node.id, step.node.task.text)?.trim();
     const hintTimer = approvedHint ? window.setTimeout(() => setIdleHintVisible(true), 12_000) : undefined;
     const narrationOn = narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9');
     const reminderTimer = step.node.task.audioUrl && narrationOn && !muted && hasGesture && !remindedVisits.current.has(visitKey)
@@ -733,7 +726,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
         playInstruction();
       }, 25_000) : undefined;
     return () => { if (hintTimer !== undefined) clearTimeout(hintTimer); if (reminderTimer !== undefined) clearTimeout(reminderTimer); };
-  }, [step, busy, held, selected, wrongTries, pageVisible, idleEpoch, approvedIdleHint, narration, muted, hasGesture, foreground, narrationSnapshot, playInstruction]);
+  }, [step, busy, held, selected, wrongTries, pageVisible, idleEpoch, idleHint, narration, muted, hasGesture, foreground, narrationSnapshot, playInstruction]);
 
   const choose = useCallback((value: Extract<Answer, { kind: 'choice' | 'hotspot' }>) => {
     if (!step || busyRef.current || held) return;
@@ -966,14 +959,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const promptText = node.feedback?.outcome === 'correct' || feedbackSpeaking ? undefined : promptSource?.text;
   const promptAudio = node.type === 'check' ? undefined : node.task?.audioUrl;
   const promptSpeaker = promptSource?.speakerId ? node.speakers.find((item) => item.id === promptSource.speakerId) : undefined;
-  const authoredHintText = authoredHint(node);
-  const approvedHintText = authoredHintText && approvedIdleHint?.(node.id, authoredHintText) ? authoredHintText : undefined;
+  const approvedHintText = node.task?.text ? idleHint?.(node.id, node.task.text)?.trim() : undefined;
   const taskTranslations = node.type !== 'check' && promptText ? taskTranslation?.(node.id, promptText) : undefined;
   const availableTaskLanguages = (Object.keys(taskLanguageNames) as TaskLanguage[]).filter((language) => language !== locale && !!taskTranslations?.[language]?.trim());
   const translatedTask = taskLanguage !== 'none' && availableTaskLanguages.includes(taskLanguage) ? taskTranslations?.[taskLanguage] : undefined;
   // The task prompt always sits below the stage, never over the picture (Yolandi, 2 December, screen-size rule 3).
   const prompt = promptText && <div className={styles.task}>
-    <div className={styles.taskMain}><div><span className={styles.taskLead}>{afrikaans ? 'Jou beurt' : 'Your turn'}</span><p className={styles.taskText}>{promptSpeaker && <strong>{promptSpeaker.name}: </strong>}{promptText}</p></div>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel taak weer' : 'Replay task'}</span></button>}</div>
+    <span className={styles.taskLead}>{afrikaans ? 'Jou beurt' : 'Your turn'}</span>
+    <div className={styles.taskMain}><div><p className={styles.taskText}>{promptSpeaker && <strong>{promptSpeaker.name}: </strong>}{promptText}</p></div>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel taak weer' : 'Replay task'}</span></button>}</div>
     {idleHintVisible && approvedHintText && <p className={styles.idleHint} role="status"><strong>{afrikaans ? 'Wenk:' : 'Hint:'}</strong> {approvedHintText}</p>}
     {availableTaskLanguages.length > 0 && <div className={styles.taskLanguage}><label><span aria-hidden="true">🌐</span> {afrikaans ? 'Tweede taal' : 'Second language'} <select value={availableTaskLanguages.includes(taskLanguage as TaskLanguage) ? taskLanguage : 'none'} onChange={(event) => setTaskLanguage(event.target.value as TaskLanguage | 'none')}><option value="none">{afrikaans ? 'Geen' : 'None'}</option>{availableTaskLanguages.map((language) => <option key={language} value={language}>{taskLanguageNames[language]}</option>)}</select></label>{translatedTask && <p><small>Demo translation · review pending</small><span lang={taskLanguage}>{translatedTask}</span></p>}</div>}
   </div>;
@@ -1044,7 +1037,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     </div>}
     {comparison && comparedTo && <LanguageExplorer key={`language:${node.id}:${lineIndex}`} pair={comparison} locale={locale} second={comparedTo} ageGroupId={step.ageGroupId} muted={muted} onExplore={() => stopMedia()} registerStop={registerComparisonStop} />}
     {standaloneWordTools && <WordTools key={`words:${node.id}:${lineIndex}`} items={standaloneWordTools} locale={locale} ageGroupId={step.ageGroupId} muted={muted} onStart={() => stopMedia()} registerStop={registerWordToolsStop} />}
-    {narrationAllowed && <div className={styles.audioTools} role="group" aria-label={afrikaans ? 'Klankkontroles' : 'Audio controls'}>
+    {narrationAllowed && node.type !== 'terminal' && (lines.length > 0 || !!node.task?.audioUrl || node.interaction.type !== 'continue') && <div className={styles.audioTools} role="group" aria-label={afrikaans ? 'Klankkontroles' : 'Audio controls'}>
       <button type="button" aria-pressed={narrationEnabledNow} onClick={() => { const next = !narrationEnabledNow; setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}><span aria-hidden="true">{narrationEnabledNow ? '🔊' : '🔇'}</span><span>{afrikaans ? narrationEnabledNow ? 'Vertelling aan' : 'Vertelling af' : narrationEnabledNow ? 'Narration on' : 'Narration off'}</span></button>
       {lines.length > 0 && <button type="button" disabled={!!held} onClick={() => playLines(node.feedback ? 0 : lineIndex)}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel sin weer' : 'Replay line'}</span></button>}
       {!muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={resumeNarration} onPlay={retryNarration} />}

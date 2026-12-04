@@ -32,17 +32,18 @@ describe('task screen', () => {
     expect(screen.getByText('Demo translation · review pending')).toBeTruthy();
   });
 
-  it('reveals only a Host-approved authored hint after inactivity and resets on interaction', async () => {
+  it('reveals only Story-reviewed task-specific idle copy after inactivity and resets on interaction', async () => {
     vi.useFakeTimers();
     const hinted: Step = { ...base, node: { ...base.node, interaction: { type: 'hotspots', spots: [{ id: 'socket', label: 'Socket', region: { shape: 'rect', x: .1, y: .1, w: .2, h: .2 } }, { id: 'lamp', label: 'Lamp', region: { shape: 'rect', x: .5, y: .1, w: .2, h: .2 } }], local: { correctId: 'socket', feedback: { hint: { text: 'Look near the lights.' } } } } } };
-    const view = render(<Player engine={engineFor(hinted)} startRequest={request} approvedIdleHint={(sceneId, text) => sceneId === 'lights' && text === 'Look near the lights.'} />);
+    const view = render(<Player engine={engineFor(hinted)} startRequest={request} idleHint={(sceneId, text) => sceneId === 'lights' && text === base.node.task?.text ? 'Take another look near the lights.' : undefined} />);
     await act(async () => { await Promise.resolve(); });
-    expect(screen.queryByText('Look near the lights.')).toBeNull();
+    expect(screen.queryByText('Take another look near the lights.')).toBeNull();
     act(() => { vi.advanceTimersByTime(12_000); });
-    expect(screen.getByText('Look near the lights.')).toBeTruthy();
+    expect(screen.getByText('Take another look near the lights.')).toBeTruthy();
+    expect(screen.queryByText('Look near the lights.')).toBeNull();
     fireEvent.pointerDown(view.container.querySelector('section')!);
-    expect(screen.queryByText('Look near the lights.')).toBeNull();
+    expect(screen.queryByText('Take another look near the lights.')).toBeNull();
     act(() => { vi.advanceTimersByTime(12_000); });
-    expect(screen.getByText('Look near the lights.')).toBeTruthy();
+    expect(screen.getByText('Take another look near the lights.')).toBeTruthy();
   });
 });
