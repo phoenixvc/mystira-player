@@ -75,6 +75,13 @@ export const SceneYamlSchema = z.object({
     question: z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().trim().min(1) }).strict().optional(),
     second_try_wrong: z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().trim().min(1), advance: z.literal('next_button') }).strict().optional(),
   }).strict().optional(),
+  result_feedback: z.object({
+    by_first_try_correct: z.object({
+      '0': z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().refine((value) => value.trim().length > 0) }).strict(),
+      '1-2': z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().refine((value) => value.trim().length > 0) }).strict(),
+      '3': z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().refine((value) => value.trim().length > 0) }).strict(),
+    }).strict(),
+  }).strict().optional(),
   exit_allowed: z.boolean().optional(), host_slot: TextAsset.optional(), auto_advance: z.boolean().optional(),
   narration_timestamps: z.array(TimestampYamlSchema).nullable().optional(),
   music: z.object({

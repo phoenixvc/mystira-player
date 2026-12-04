@@ -1278,6 +1278,24 @@
                 }
               }
             }
+          },
+          "result_feedback": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["by_first_try_correct"],
+            "description": "2.1: selected result line for a three-question assessment",
+            "properties": {
+              "by_first_try_correct": {
+                "type": "object",
+                "additionalProperties": false,
+                "required": ["0", "1-2", "3"],
+                "properties": {
+                  "0": { "type": "object", "additionalProperties": false, "required": ["speaker", "text"], "properties": { "speaker": { "type": "string", "minLength": 1, "pattern": "\\S" }, "text": { "type": "string", "minLength": 1, "pattern": "\\S" } } },
+                  "1-2": { "type": "object", "additionalProperties": false, "required": ["speaker", "text"], "properties": { "speaker": { "type": "string", "minLength": 1, "pattern": "\\S" }, "text": { "type": "string", "minLength": 1, "pattern": "\\S" } } },
+                  "3": { "type": "object", "additionalProperties": false, "required": ["speaker", "text"], "properties": { "speaker": { "type": "string", "minLength": 1, "pattern": "\\S" }, "text": { "type": "string", "minLength": 1, "pattern": "\\S" } } }
+                }
+              }
+            }
           }
         }
       }

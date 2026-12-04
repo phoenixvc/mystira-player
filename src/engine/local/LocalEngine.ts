@@ -341,7 +341,17 @@ export class LocalEngine implements Engine {
       node = createNodeValidator(this.enabled).parse({ ...base, type: 'research', step: scene.research.step, ...(scene.research.source ? { source: scene.research.source } : {}), ...(session.researchAnswer ? { yourAnswer: session.researchAnswer } : {}) });
     } else if (this.story.lesson?.result?.scene === scene.id) {
       const key = this.story.lesson.result.key;
-      node = createNodeValidator(this.enabled).parse({ ...base, type: 'result', correctFirstTry: session.correctFirstTry, total: this.checkQuestions().length, ...(key?.image ? { key: { label: key.label, iconUrl: key.image } } : {}) });
+      const feedback = scene.result_feedback?.by_first_try_correct;
+      const total = this.checkQuestions().length;
+      if (feedback && total !== 3) throw new EngineError('unsupported', 'Result feedback requires exactly three checks.');
+      const bucket = session.correctFirstTry === 0 ? '0' : session.correctFirstTry === 3 ? '3' : '1-2';
+      const selected = feedback?.[bucket];
+      if (selected && !base.speakers.some((speaker) => speaker.id === selected.speaker)) {
+        throw new EngineError('unsupported', 'Result feedback speaker is not declared.');
+      }
+      node = createNodeValidator(this.enabled).parse({ ...base, type: 'result', correctFirstTry: session.correctFirstTry, total,
+        lines: selected ? [...base.lines, { speakerId: selected.speaker, text: selected.text }] : base.lines,
+        ...(key?.image ? { key: { label: key.label, iconUrl: key.image } } : {}) });
     }
     return {
       sessionId: session.id, version: String(session.version), ageGroupId: session.ageGroupId,
