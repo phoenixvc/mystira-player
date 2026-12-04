@@ -8,15 +8,16 @@ import { StoryYamlSchema } from '../schema/story-yaml';
 import { applyMummysPartyDemoPlates, demoPlateManifest } from './mummysPartyDemoPlates';
 import { stageMummysParty } from './mummysPartyStaging';
 import { LocalEngine } from '../engine/local/LocalEngine';
+import { assessmentDemoPlateHashes, demoHitRects, semanticOnlyDemoObjects } from './mummysPartyDemoHitRects';
 
 const source = StoryYamlSchema.parse(parse(fireDoorYaml));
 const demo = applyMummysPartyDemoPlates(source);
 
 describe('owner-approved immediate demo plates', () => {
-  it('serves the exact 61 selected ZIP JPG bytes without adding cast, overlays or staged pieces', () => {
+  it('serves the exact 67 selected ZIP JPG bytes without adding cast, overlays or staged pieces', () => {
     const plates = demoPlateManifest.plates as Record<string, { zipEntry: string; sha256: string; width: number; height: number }>;
     expect(JSON.parse(readFileSync(resolve('public/mummys-party/layouts/manifest.json'), 'utf8'))).toEqual(demoPlateManifest);
-    expect(Object.keys(plates)).toHaveLength(61);
+    expect(Object.keys(plates)).toHaveLength(67);
     const zoeSection1 = ['zoe_s1_02', 'zoe_s2_03', 'zoe_s2_03_after', 'zoe_s2_04', 'zoe_s2_04_after', 'zoe_s2_05', 'zoe_s2_05_after', 'zoe_s2_06', 'zoe_s3_07_after', 'zoe_s3_08', 'zoe_s3_09', 'zoe_s3_10_after', 'zoe_end'];
     for (const sceneId of zoeSection1) expect(Object.keys(plates), sceneId).toContain(sceneId);
     // Every authored Max scene is now plated: the six from #91 plus this section's 23.
@@ -35,6 +36,39 @@ describe('owner-approved immediate demo plates', () => {
       const bytes = readFileSync(resolve('public/mummys-party/layouts', `${sceneId}.jpg`));
       expect(createHash('sha256').update(bytes).digest('hex').toUpperCase(), sceneId).toBe(pin.sha256);
     }
+  });
+
+  it('binds 23 accepted assessment answer links to 21 exact-JPG boxes and two semantic-only choices', () => {
+    const scenes = ['q1_where', 'q1_find', 'q1_verify', 'q2_where', 'q2_verify', 'q3_where', 'q3_find', 'q3_verify'];
+    const acceptedLinks: Record<string, string[]> = {
+      q1_where: ['cat', 'witch', 'poster'],
+      q1_find: ['rdoors', 'rpaper', 'rplugs'],
+      q1_verify: ['frog', 'slime', 'papers'],
+      q2_where: ['cat', 'witch', 'ff'],
+      q2_verify: ['till', 'store', 'well'],
+      q3_where: ['cat', 'witch', 'room'],
+      q3_find: ['ceiling', 'floor'],
+      q3_verify: ['ralarm', 'rsmoke', 'rhide'],
+    };
+    expect(scenes.reduce((count, id) => count + Object.keys(demoHitRects[id] ?? {}).length, 0)).toBe(21);
+    expect(scenes.reduce((count, id) => count + (demo.scenes.find((scene) => scene.id === id)?.branches.length ?? 0), 0)).toBe(23);
+    expect(semanticOnlyDemoObjects).toEqual({ q1_verify: ['frog'], q3_where: ['room'] });
+    for (const id of scenes) {
+      const scene = demo.scenes.find((item) => item.id === id)!;
+      const sourceScene = source.scenes.find((item) => item.id === id)!;
+      expect(scene.branches.map((branch) => branch.object_id).sort()).toEqual(acceptedLinks[id]!.sort());
+      expect(scene.media.image).toBe(`/mummys-party/layouts/${id}.jpg`);
+      expect(demoPlateManifest.plates[id as keyof typeof demoPlateManifest.plates]?.sha256).toBe(assessmentDemoPlateHashes[id]);
+      for (const branch of scene.branches) {
+        const objectId = branch.object_id!;
+        expect(Object.hasOwn(demoHitRects[id] ?? {}, objectId) || (semanticOnlyDemoObjects[id] ?? []).includes(objectId), `${id}/${objectId}`).toBe(true);
+        const object = scene.objects?.find((item) => item.id === objectId);
+        if (Object.hasOwn(demoHitRects[id] ?? {}, objectId)) expect(object?.geometry?.bounds).toEqual(demoHitRects[id]![objectId]);
+        else expect(object?.geometry?.bounds).toEqual(sourceScene.objects?.find((item) => item.id === objectId)?.geometry?.bounds);
+      }
+    }
+    expect(demo.scenes.find((scene) => scene.id === 'q2_where')?.objects?.find((object) => object.id === 'ff')?.geometry?.bounds).toEqual([0.903, 0.378, 0.068, 0.236]);
+    expect(demo.scenes.find((scene) => scene.id === 'q3_verify')?.objects?.map((object) => object.id)).toEqual(['ralarm', 'rsmoke', 'rhide']);
   });
 
   it('keeps opening video and unselected scenes separate, and aligns authored poster targets to the selected JPG', () => {
