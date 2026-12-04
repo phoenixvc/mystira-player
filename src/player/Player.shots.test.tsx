@@ -5,12 +5,7 @@ import type { Engine, Step } from '../engine/types';
 import { shotsStep } from '../schema/fixtures/staged-shots.fixture';
 import { pictureBox } from './pictureBox';
 
-// The Player does not report stage.shots@1 yet, so these tests widen only checkStep's default list. Validation and the
-// capability gate are the real ones (design D2).
-vi.mock('../schema/step', async (orig) => {
-  const mod = await orig<typeof import('../schema/step')>();
-  return { ...mod, checkStep: (raw: unknown, supported: readonly string[] = [...mod.PLAYER_CAPABILITIES, 'stage.shots@1']) => mod.checkStep(raw, supported) };
-});
+// The real capability list is used: the Player reports stage.shots@1, so no test widens it.
 
 class FakeAudio {
   static all: FakeAudio[] = [];

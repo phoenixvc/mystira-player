@@ -465,7 +465,7 @@ Events (`CustomEvent`, `bubbles` and `composed`):
 
 | Event | `detail` |
 |---|---|
-| `mp-ready` | `{}` |
+| `mp-ready` | `{ capabilities }`: the same frozen snapshot as the element's read-only `capabilities` property (see [Embedding the player](element-host.md#capabilities)) |
 | `mp-node-enter` | `{ sessionId, nodeId, nodeType, music?, exitAllowed }` |
 | `mp-answer` | `{ sessionId, nodeId, answerKind }` (no answer values or participant identity; the host reads its authoritative session) |
 | `mp-complete` | `{ sessionId }` |

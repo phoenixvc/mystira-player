@@ -25,7 +25,7 @@ These facts constrain the design. Each was read in the files above.
 - The foreground arbiter ranks video above a recorded clip, a scene clip and speech.
 - Step `version` is a string (`src/schema/step.ts`). Scene lines are `{ speakerId, text, audioUrl?, wordTimings? }`, and `speakerId` may be `'narrator'`.
 - The Element emits `mp-ready`, `mp-node-enter`, `mp-complete`, `mp-narration` `{ sessionId, nodeId, state }`, `mp-answer` and `mp-error`, and has `pauseNarration()`. It has no sequence events or methods.
-- `stage.shots@1` is not a supported Capability yet. The shot clock depends on it, so staged-scenes shots ship first.
+- `stage.shots@1` was not a supported Capability when this design was written. Staged shots have since shipped (#87, #86, #88), and the capability PR that followed reports it. The shot clock depends on it.
 
 ## Ownership
 

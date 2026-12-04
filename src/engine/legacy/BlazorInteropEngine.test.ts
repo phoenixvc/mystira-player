@@ -27,12 +27,12 @@ describe('BlazorInteropEngine', () => {
     expect(result.node.feedback?.lines.map((line) => line.speakerId)).toEqual(['ghost', 'caller']);
   });
   it('rejects a host Step that requires an unsupported capability even when it carries no capability field', async () => {
-    const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: { ...step, presentation: { requires: ['stage.shots@1'] } } }) });
-    await expect(engine.resumeSession('session-1')).rejects.toMatchObject({ kind: 'unsupported', message: 'Unsupported capability: stage.shots@1' });
+    const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: { ...step, presentation: { requires: ['stage.clock@1'] } } }) });
+    await expect(engine.resumeSession('session-1')).rejects.toMatchObject({ kind: 'unsupported', message: 'Unsupported capability: stage.clock@1' });
   });
   it('reports a conflict whose current Step the Player cannot show as unsupported, not as a conflict', async () => {
-    const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ error: { kind: 'conflict', message: 'Scene moved', currentStep: { ...step, presentation: { requires: ['stage.shots@1'] } } } }) });
-    await expect(engine.resumeSession('session-1')).rejects.toMatchObject({ kind: 'unsupported', message: 'Unsupported capability: stage.shots@1' });
+    const engine = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ error: { kind: 'conflict', message: 'Scene moved', currentStep: { ...step, presentation: { requires: ['stage.clock@1'] } } } }) });
+    await expect(engine.resumeSession('session-1')).rejects.toMatchObject({ kind: 'unsupported', message: 'Unsupported capability: stage.clock@1' });
     const invalid = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ error: { kind: 'conflict', message: 'Scene moved', currentStep: { ...step, node: { ...step.node, lines: undefined } } } }) });
     await expect(invalid.resumeSession('session-1')).rejects.toMatchObject({ kind: 'unsupported' });
   });  it('preserves a host conflict step for authoritative refresh', async () => {

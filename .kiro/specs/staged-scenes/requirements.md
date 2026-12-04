@@ -49,7 +49,7 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 ### Requirement 3: Capability negotiation and unsupported content (Recommendation; the interface is a PROPOSAL shared with Spec 6)
 **User Story:** As a child, I want a scene the Player cannot show to stop safely and visibly, so that I am never shown something broken or skipped past part of a story.
 #### Acceptance Criteria
-1. THE Element SHALL expose the list of presentation Capabilities it supports, with their major versions, as a read-only value the Host can read before it projects (PROPOSAL, Open decision S4).
+1. THE Element SHALL expose the list of presentation Capabilities it supports, with their major versions, as a read-only value the Host can read before it projects. Implemented as the frozen `capabilities` property (on the element and its class) and the `mp-ready` detail, both from `PLAYER_CAPABILITIES` (S4: the list shape is decided; see `docs/element-host.md`).
 2. WHERE a Step declares the Capabilities it requires (PROPOSAL `requires` list, Open decision S4), IF any required Capability is unknown or of an unsupported major version, THEN THE Player SHALL show the Unsupported_State, SHALL notify the Host with the scene ID and the missing Capability names, and SHALL NOT advance the session.
 3. THE Player SHALL ignore an optional presentation field it does not know only when the Step does not list it as required, and SHALL then render the scene as it would without that field.
 4. IF a staged scene has neither a usable picture nor a Capability the Player supports, THEN THE Player SHALL show the Unsupported_State rather than an empty stage.
@@ -59,7 +59,7 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 ### Requirement 4: Shots and cuts (Recommendation; the field is a PROPOSAL, timing is Open decision S1)
 **User Story:** As a Story author, I want my shots to appear in order with the right picture, pieces and characters, so that the scene looks as I staged it.
 #### Acceptance Criteria
-1. WHERE a Step node carries Shots (PROPOSAL Capability `stage.shots@1`), THE Player SHALL show them in array order, one at a time, starting with the first.
+1. WHERE a Step node carries Shots (Capability `stage.shots@1`), THE Player SHALL show them in array order, one at a time, starting with the first.
 2. EACH Step Shot SHALL carry its own picture (`imageUrl` and `alt`), and MAY carry its own Layers, Cast_Slot assignments and overlays. A field a Shot omits SHALL fall back to the node's own value of that field, never to the previous Shot's.
 3. AT a Cut, THE Player SHALL replace the whole picture, Layers and cast at once, with no interpolation of position, camera or tap targets, matching Stage Lab's cut rule.
 4. WHERE a Step does not require `stage.clock@1` (S1 was decided on 2026-12-04: timed cuts exist only under that Capability, as specified in the [shot-clock spec](../shot-clock/requirements.md)), THE Player SHALL change Shot only when the displayed line changes (by the child, or by a recorded clip ending as narration does on `dev`), or with an explicit Next shot control, and SHALL NOT change Shot on a timer.

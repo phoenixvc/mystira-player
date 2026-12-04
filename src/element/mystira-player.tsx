@@ -3,6 +3,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Player, type NarrationEventDetail, type PlayerHandle } from '../player/Player';
 import { createBilingualPresentationLookup, type LanguagePairLookup } from '../player/bilingualPresentation';
 import type { Answer, Engine, StartSessionRequest, Step } from '../engine/types';
+import { PLAYER_CAPABILITIES } from '../schema/step';
 import type { SecondLanguage } from '../player/LanguageExplorer';
 import playerCss from '../player/Player.module.css?inline';
 import languageExplorerCss from '../player/LanguageExplorer.module.css?inline';
@@ -25,8 +26,17 @@ function secondLanguageAttribute(value: string | null): SecondLanguage | undefin
   return value === 'en' || value === 'af' || value === 'de' ? value : 'none';
 }
 
+/**
+ * The presentation capabilities this Player build supports (staged-scenes requirement 3.1): an immutable snapshot of
+ * `PLAYER_CAPABILITIES`, the list `checkStep` uses. A Host reads it before it projects a Step and sends only Steps whose
+ * `presentation.requires` it covers. Frozen, so nothing a Host does to it can change what the Player accepts.
+ */
+const CAPABILITY_SNAPSHOT: readonly string[] = Object.freeze([...PLAYER_CAPABILITIES]);
+
 export class MystiraPlayerElement extends HTMLElement {
   static observedAttributes = ['theme', 'music', 'locale', 'notes', 'second-language'];
+  /** Readable before an element exists or is connected. */
+  static get capabilities(): readonly string[] { return CAPABILITY_SNAPSHOT; }
 
   private reactRoot?: Root;
   private mount?: HTMLDivElement;
@@ -56,6 +66,9 @@ export class MystiraPlayerElement extends HTMLElement {
     shadow.append(end);
   }
 
+  /** Read-only: readable before `start()` and before the element is connected. There is no setter. */
+  get capabilities(): readonly string[] { return CAPABILITY_SNAPSHOT; }
+
   get engine(): Engine | undefined { return this.hostEngine; }
   set engine(value: Engine | undefined) { this.hostEngine = value; this.renderPlayer(); }
 
@@ -67,7 +80,7 @@ export class MystiraPlayerElement extends HTMLElement {
   connectedCallback(): void {
     if (!this.reactRoot && this.mount) this.reactRoot = createRoot(this.mount);
     this.renderPlayer();
-    this.emit('mp-ready', {});
+    this.emit('mp-ready', { capabilities: CAPABILITY_SNAPSHOT });
   }
 
   disconnectedCallback(): void {

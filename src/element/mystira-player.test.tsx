@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, waitFor } from '@testing-library/react';
 import { defineMystiraPlayer, type MystiraPlayerElement } from './mystira-player';
 import type { Engine, Step } from '../engine/types';
+import { PLAYER_CAPABILITIES } from '../schema/step';
 
 defineMystiraPlayer();
 afterEach(() => { document.body.replaceChildren(); vi.restoreAllMocks(); });
@@ -91,5 +92,61 @@ describe('mystira-player host element', () => {
     expect(engine.startSession).not.toHaveBeenCalled();
     element.remove();
     expect(element.shadowRoot?.querySelector('[part="player"]')?.childElementCount).toBe(0);
+  });
+});
+
+describe('mystira-player capabilities (staged-scenes requirement 3.1)', () => {
+  const shotStep: Step = {
+    sessionId: 'session-shots', version: '1', ageGroupId: '6-9', players: [], presentation: { requires: ['stage.shots@1'] },
+    node: { ...first.node, id: 'staged', title: 'Staged', media: { shots: [
+      { id: 'a', imageUrl: 'https://assets.example/a.png', alt: 'Picture A' },
+      { id: 'b', imageUrl: 'https://assets.example/b.png', alt: 'Picture B' },
+    ] } },
+  };
+  const clockStep: Step = { ...shotStep, presentation: { requires: ['stage.shots@1', 'stage.clock@1'] } };
+  const startWith = async (step: Step) => {
+    const element = document.createElement('mystira-player') as MystiraPlayerElement;
+    element.engine = { startSession: vi.fn().mockResolvedValue(step), resumeSession: vi.fn(), respond: vi.fn() };
+    element.muted = true;
+    document.body.append(element);
+    element.start({ activityId: 'lesson', players: [] });
+    return element.shadowRoot!;
+  };
+  it('is readable on the class and on an unconnected element before start(), reports stage.shots@1 and not stage.clock@1', () => {
+    const Element = customElements.get('mystira-player') as unknown as typeof MystiraPlayerElement;
+    const element = document.createElement('mystira-player') as MystiraPlayerElement;
+    for (const list of [Element.capabilities, element.capabilities]) {
+      expect(list).toContain('stage.shots@1');
+      expect(list).not.toContain('stage.clock@1');
+      expect([...list]).toEqual([...PLAYER_CAPABILITIES]);
+    }
+    expect(element.capabilities).toBe(Element.capabilities);
+  });
+  it('cannot be mutated or replaced, and the Player keeps its own supported set', async () => {
+    const element = document.createElement('mystira-player') as MystiraPlayerElement;
+    const list = element.capabilities as string[];
+    expect(Object.isFrozen(list)).toBe(true);
+    expect(() => list.push('stage.clock@1')).toThrow(TypeError);
+    expect(() => { list[0] = 'stage.clock@1'; }).toThrow(TypeError);
+    expect(() => { (element as unknown as { capabilities: string[] }).capabilities = ['stage.clock@1']; }).toThrow(TypeError);
+    expect(element.capabilities).not.toContain('stage.clock@1');
+    expect(PLAYER_CAPABILITIES as readonly string[]).not.toContain('stage.clock@1');
+    const clocked = await startWith(clockStep);
+    await waitFor(() => expect(clocked.querySelector('[role="alert"]')?.textContent).toContain('This part cannot be shown here yet'));
+    document.body.replaceChildren();
+    const staged = await startWith(shotStep);
+    await waitFor(() => expect([...staged.querySelectorAll('button')].some((button) => button.textContent === 'Next picture')).toBe(true));
+  });
+  it('rides on mp-ready, and a listener that ignores the detail still fires once', () => {
+    const element = document.createElement('mystira-player') as MystiraPlayerElement;
+    const details: { capabilities?: readonly string[] }[] = [];
+    const plain = vi.fn();
+    element.addEventListener('mp-ready', (event) => details.push((event as CustomEvent).detail));
+    element.addEventListener('mp-ready', plain);
+    document.body.append(element);
+    expect(plain).toHaveBeenCalledTimes(1);
+    expect(details).toHaveLength(1);
+    expect(details[0]!.capabilities).toBe(element.capabilities);
+    expect(details[0]!.capabilities).toContain('stage.shots@1');
   });
 });

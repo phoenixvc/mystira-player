@@ -26,8 +26,8 @@ describe('checkStep with the agreed Host fixture', () => {
 describe('checkStep rejects instead of discarding', () => {
   it('reports an unknown required capability as unsupported, by name', () => {
     const step = byCase('practice: first');
-    step.presentation = { requires: ['speakers.bound@1', 'stage.shots@1', 'stage.motion@1'] };
-    expect(checkStep(step)).toMatchObject({ ok: false, reason: 'unsupported', sceneId: 'hazard', missing: ['stage.shots@1', 'stage.motion@1'] });
+    step.presentation = { requires: ['speakers.bound@1', 'stage.clock@1', 'stage.motion@1'] };
+    expect(checkStep(step)).toMatchObject({ ok: false, reason: 'unsupported', sceneId: 'hazard', missing: ['stage.clock@1', 'stage.motion@1'] });
   });
 
   it('reports feedback as unsupported to a Player without feedback.lines@1', () => {
@@ -99,27 +99,31 @@ describe('checkStep with media.shots', () => {
     ...(requires ? { presentation: { requires } } : {}),
     node: { type: 'scene', id: 'staged', media, characters: [], speakers: [], lines: [], overlays: [], interaction: { type: 'continue' } },
   });
-  const withShots = [...PLAYER_CAPABILITIES, 'stage.shots@1'];
-  it('is invalid when shots are sent without listing stage.shots@1', () => {
-    const checked = checkStep(step({ shots }), undefined);
-    expect(checked).toMatchObject({ ok: false, reason: 'invalid' });
-    expect(!checked.ok && checked.message).toContain('stage.shots@1');
+  // The list every released Player build reported before staged shots (dev up to 7bc664b). Kept literal on purpose:
+  // it stands for an older embedded Player, so it must not follow PLAYER_CAPABILITIES.
+  const OLDER_PLAYER = ['stage.picture@1', 'stage.layers@1', 'stage.cast@1', 'stage.hotspots@1', 'audio.clips@1', 'feedback.lines@1', 'speakers.bound@1'];
+  it('reports stage.shots@1', () => {
+    expect(PLAYER_CAPABILITIES as readonly string[]).toContain('stage.shots@1');
   });
-  it('is unsupported when the Player does not report stage.shots@1 (today\'s default)', () => {
-    expect(checkStep(step({ shots }, ['stage.shots@1']))).toMatchObject({ ok: false, reason: 'unsupported', missing: ['stage.shots@1'] });
+  it('is invalid when shots are sent without listing stage.shots@1, on any Player', () => {
+    for (const supported of [undefined, OLDER_PLAYER]) {
+      const checked = checkStep(step({ shots }), supported);
+      expect(checked).toMatchObject({ ok: false, reason: 'invalid' });
+      expect(!checked.ok && checked.message).toContain('stage.shots@1');
+    }
   });
-  it('is accepted when listed and supported', () => {
-    const checked = checkStep(step({ shots }, ['stage.shots@1']), withShots);
+  it('is accepted by this Player when listed, with the default capability list', () => {
+    const checked = checkStep(step({ shots }, ['stage.shots@1']));
     expect(checked.ok && checked.step.node.media.shots).toHaveLength(2);
   });
-  it('does not report stage.shots@1 yet', () => {
-    expect(PLAYER_CAPABILITIES as readonly string[]).not.toContain('stage.shots@1');
+  it('is still unsupported on an older Player that does not report stage.shots@1', () => {
+    expect(checkStep(step({ shots }, ['stage.shots@1']), OLDER_PLAYER)).toMatchObject({ ok: false, reason: 'unsupported', missing: ['stage.shots@1'] });
   });
   it('demands nothing for `shots: undefined` and for no shots', () => {
     expect(checkStep(step({ shots: undefined }))).toMatchObject({ ok: true });
     expect(checkStep(step({}))).toMatchObject({ ok: true });
   });
   it('rejects bad shot data as invalid even when listed and supported', () => {
-    expect(checkStep(step({ shots: [] }, ['stage.shots@1']), withShots)).toMatchObject({ ok: false, reason: 'invalid' });
+    expect(checkStep(step({ shots: [] }, ['stage.shots@1']))).toMatchObject({ ok: false, reason: 'invalid' });
   });
 });

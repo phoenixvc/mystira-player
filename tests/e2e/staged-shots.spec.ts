@@ -2,12 +2,12 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test, type Page } from '@playwright/test';
 import { shotsStep } from '../../src/schema/fixtures/staged-shots.fixture';
 
-// Synthetic acceptance for staged-scenes task 5.1. The shipped element deliberately does not report
-// stage.shots@1 yet. Most cases widen only the exact capability list in the served, built JS response;
-// no repository source or production artifact is modified. The first case uses the untouched bundle.
+// Synthetic acceptance for staged-scenes task 5.1, run against the shipped element, which reports stage.shots@1.
+// One case stands in for an older embedded Player: it removes stage.shots@1 from the exact capability list in the
+// served, built JS response only. No repository source or production artifact is modified.
 const HOST_URL = '/__e2e__/staged-shots.html';
-const CAPABILITIES = '["stage.picture@1", "stage.layers@1", "stage.cast@1", "stage.hotspots@1", "audio.clips@1", "feedback.lines@1", "speakers.bound@1"]';
-const TEST_CAPABILITIES = CAPABILITIES.replace('"speakers.bound@1"]', '"speakers.bound@1", "stage.shots@1"]');
+const CAPABILITIES = '["stage.picture@1", "stage.layers@1", "stage.cast@1", "stage.hotspots@1", "audio.clips@1", "feedback.lines@1", "speakers.bound@1", "stage.shots@1"]';
+const OLDER_PLAYER_CAPABILITIES = CAPABILITIES.replace(', "stage.shots@1"]', ']');
 const player = (page: Page) => page.locator('mystira-player');
 const copy = () => {
   const step = structuredClone(shotsStep);
@@ -26,6 +26,8 @@ function hostPage(step: unknown): string {
   const step = JSON.parse(document.getElementById('step').textContent);
   const element = document.querySelector('mystira-player');
   window.answers = [];
+  // Read before start(), as a Host does before it projects its first Step.
+  window.capabilitiesBeforeStart = { list: [...element.capabilities], frozen: Object.isFrozen(element.capabilities) };
   element.engine = {
     startSession: async () => step,
     resumeSession: async () => step,
@@ -36,20 +38,20 @@ function hostPage(step: unknown): string {
 </script></body></html>`;
 }
 
-async function open(page: Page, step: unknown, enableShots = true, failImages: string[] = []) {
+async function open(page: Page, step: unknown, olderPlayer = false, failImages: string[] = []) {
   await page.route(`**${HOST_URL}`, (route) => route.fulfill({ contentType: 'text/html', body: hostPage(step) }));
   await page.route('https://assets.example/shots/*.png', (route) => {
     const name = route.request().url().split('/').at(-1)!;
     if (failImages.includes(name)) return route.abort();
     return route.fulfill({ contentType: 'image/svg+xml', body: `<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="900"><rect width="1200" height="900" fill="#89b3dc"/></svg>` });
   });
-  if (enableShots) {
+  if (olderPlayer) {
     await page.route('**/mystira-player.js', async (route) => {
       const response = await route.fetch();
       const body = await response.text();
       const occurrences = body.split(CAPABILITIES).length - 1;
-      if (occurrences !== 1) throw new Error(`Staged-shots test capability injection expected one exact bundle literal, found ${occurrences}`);
-      await route.fulfill({ response, body: body.replace(CAPABILITIES, TEST_CAPABILITIES) });
+      if (occurrences !== 1) throw new Error(`Older-Player capability list expected one exact bundle literal, found ${occurrences}`);
+      await route.fulfill({ response, body: body.replace(CAPABILITIES, OLDER_PLAYER_CAPABILITIES) });
     });
   }
   await page.goto(HOST_URL);
@@ -66,14 +68,23 @@ async function lastShot(page: Page) {
   await player(page).getByRole('button', { name: 'Next picture' }).click();
 }
 
-test('the untouched production bundle rejects the unreported shots capability', async ({ page }) => {
-  await open(page, copy(), false);
+test('an older Player that does not report stage.shots@1 still rejects a shot-bearing Step', async ({ page }) => {
+  await open(page, copy(), true);
+  const read = await page.evaluate(() => (window as unknown as { capabilitiesBeforeStart: { list: string[] } }).capabilitiesBeforeStart);
+  expect(read.list).not.toContain('stage.shots@1');
   await expect(player(page).getByRole('alert')).toContainText('This part cannot be shown here yet');
   await expect(player(page).getByRole('button', { name: 'Next picture' })).toHaveCount(0);
   await axe(page);
 });
 
-test('one shot is immediately answerable, with no picture-advance control', async ({ page }) => {
+test('the built element exposes a frozen capability list before start(): stage.shots@1, not stage.clock@1', async ({ page }) => {
+  await open(page, copy());
+  const read = await page.evaluate(() => (window as unknown as { capabilitiesBeforeStart: { list: string[]; frozen: boolean } }).capabilitiesBeforeStart);
+  expect(read.frozen).toBe(true);
+  expect(read.list).toContain('stage.shots@1');
+  expect(read.list).not.toContain('stage.clock@1');
+  await expect(player(page).getByRole('button', { name: 'Next picture' })).toBeVisible();
+});test('one shot is immediately answerable, with no picture-advance control', async ({ page }) => {
   const step = copy();
   step.node.media.shots = [step.node.media.shots![2]!];
   await open(page, step);
@@ -115,7 +126,7 @@ test('several shots advance by child action; only the loaded last picture carrie
 });
 
 test('a failed shot layer is dropped while its picture and Next picture remain usable', async ({ page }) => {
-  await open(page, copy(), true, ['mist.png']);
+  await open(page, copy(), false, ['mist.png']);
   await expect(player(page).getByRole('img', { name: 'The gate of the old garden' })).toBeVisible();
   await expect(player(page).getByRole('img', { name: 'Low mist' })).toHaveCount(0);
   await expect(player(page).getByRole('button', { name: 'Next picture' })).toBeEnabled();
@@ -123,7 +134,7 @@ test('a failed shot layer is dropped while its picture and Next picture remain u
 });
 
 test('a failed last picture uses the poster and the choice list, never taps over replacement art', async ({ page }) => {
-  await open(page, copy(), true, ['patch.png']);
+  await open(page, copy(), false, ['patch.png']);
   await lastShot(page);
   await expect(player(page).getByRole('img', { name: 'The pumpkin patch' })).toBeVisible();
   await expect(player(page).locator('[data-tap-layer]')).toHaveCount(0);
