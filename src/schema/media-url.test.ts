@@ -55,6 +55,30 @@ describe('Player media URL boundary', () => {
     }
   });
 
+  it('applies the same rule to every staged shot media field (F3 gate for stage.shots@1)', () => {
+    const { video: _video, ...media } = node().media;
+    const staged = {
+      ...node(), media: { ...media, shots: [
+        { id: 'one', imageUrl: '/shot-one.webp', alt: 'Shot one',
+          layers: [{ id: 'mist', imageUrl: '/mist.webp', alt: 'Mist', left: 0, bottom: 0, width: 50 }],
+          characters: [{ id: 'cast', imageUrl: '/cast-one.webp', alt: 'A character', position: 'left' }],
+          overlays: [{ id: 'note', text: 'Look', anchor: { x: 0, y: 0 }, align: 'start', style: 'label', narration: { text: 'Look', audioUrl: '/note.mp3' } }] },
+        { id: 'two', imageUrl: 'https://media.example/shot-two.webp', alt: 'Shot two' },
+      ] },
+    };
+    expect(NodeSchema.safeParse(staged).success).toBe(true);
+    const paths: (string | number)[][] = [
+      ['media', 'shots', 0, 'imageUrl'], ['media', 'shots', 1, 'imageUrl'],
+      ['media', 'shots', 0, 'layers', 0, 'imageUrl'], ['media', 'shots', 0, 'characters', 0, 'imageUrl'],
+      ['media', 'shots', 0, 'overlays', 0, 'narration', 'audioUrl'],
+    ];
+    for (const path of paths) {
+      for (const bad of ['data:image/png;base64,AA==', 'blob:https://media.example/id', 'http://media.example/x.webp', '//media.example/x.webp']) {
+        expect(NodeSchema.safeParse(atPath(staged, path, bad)).success, `${path.join('.')} = ${bad}`).toBe(false);
+      }
+    }
+  });
+
   it('rejects unsafe interaction images and nested feedback clips', () => {
     const choices = { type: 'choices', options: [{ id: 'a', label: 'A', imageUrl: '/a.webp' }, { id: 'b', label: 'B' }],
       local: { correctId: 'a', feedback: { hint: { text: 'Look', audioUrl: '/hint.mp3' } },
