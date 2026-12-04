@@ -6,7 +6,7 @@ This spec adds a shot clock to the Player: a way for a staged scene to cut betwe
 
 The clock is for presentation only. It never puts the child under time pressure. It runs only across non-interactive shots, stops at any decision and waits there indefinitely, and the child can always pause it and replay what it showed. It follows the narration when a recorded clip governs the sequence, so pictures never run ahead of speech. The Host keeps owning effects and music; the clock tells it when a cue falls due and the Player plays nothing new.
 
-**Status: draft requirements for review. Design follows after review.** Changing S1 and adding the `stage.clock@1` Capability are **PROPOSALS** until the Story owner and the product owner accept them. Until then the Player keeps the line-bound and Next-shot behaviour of staged-scenes requirement 4.4, and nothing here changes what ships.
+**Status: draft requirements for review. The [draft design](./design.md) answers C1 to C3 and C5, records the owners' answers to C4, C6 and C8, and lists the amendments it proposes to these requirements; they are not applied yet.** Changing S1 and adding the `stage.clock@1` Capability are **PROPOSALS** until the Story owner and the product owner accept them. Until then the Player keeps the line-bound and Next-shot behaviour of staged-scenes requirement 4.4, and nothing here changes what ships.
 
 ### Sources and status labels
 
