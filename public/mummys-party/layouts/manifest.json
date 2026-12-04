@@ -151,6 +151,84 @@
       "sha256": "6CA076DD7A3668EA639D7458A217E5D8FC956FC8C938DC379FA56AD62079B450",
       "width": 1376,
       "height": 768
+    },
+    "zoe_s1_02": {
+      "zipEntry": "layouts/zoe_s1_02.jpg",
+      "sha256": "EF87B04386616AD200077D790017A6A40F611EB43E58D8B490965DED1FE2FDDE",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s2_03": {
+      "zipEntry": "layouts/zoe_s2_03.jpg",
+      "sha256": "E627F63F3D8B3925E041730862B54BF5064E8CC70F3AD93733D6C620B8A7D610",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s2_03_after": {
+      "zipEntry": "layouts/zoe_s2_03_after.jpg",
+      "sha256": "F3A1958DF17FC89D706830973DCBB30A26E7DF97840D9CD12633D340A3601E0C",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s2_04": {
+      "zipEntry": "layouts/zoe_s2_04.jpg",
+      "sha256": "BA4B7644D4C8152AFDD6524321D829B10CDB3F4B531B6A9FE2F5499BE79783D3",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s2_04_after": {
+      "zipEntry": "layouts/zoe_s2_04_after.jpg",
+      "sha256": "107306E4043F614E6E6B1A14655BE503CF7600B36019100EF714B23ACF8601F7",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s2_05": {
+      "zipEntry": "layouts/zoe_s2_05.jpg",
+      "sha256": "FFF8D310E89B27B9EC99E768603141CF3FDAC4C05F469BDA12B63C9BEF8C447E",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s2_05_after": {
+      "zipEntry": "layouts/zoe_s2_05_after.jpg",
+      "sha256": "B4770BC45C9C9D49390DF9A4C52D713CF78A38B4D8870B6A0424D5186910CC80",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s2_06": {
+      "zipEntry": "layouts/zoe_s2_06.jpg",
+      "sha256": "E045B8C0764E4A0EE8B05929171B046D2A57518E14C58AE5E82852FE1ABFCE83",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s3_07_after": {
+      "zipEntry": "layouts/zoe_s3_07_after.jpg",
+      "sha256": "78864C3E2E5B29F3FC8145C14530C896A62790246774D0705FDEFFE9911B4821",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s3_08": {
+      "zipEntry": "layouts/zoe_s3_08.jpg",
+      "sha256": "B6D1154D9BFAC4043BDEF1BDE9A5590AE7069764A317CBB08782EDB11246578B",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s3_09": {
+      "zipEntry": "layouts/zoe_s3_09.jpg",
+      "sha256": "F9F18AC18FAF81C1C3E3E7A7A82A1C3D3A537188F7201FFD6EAF39DD8E87EFE7",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_s3_10_after": {
+      "zipEntry": "layouts/zoe_s3_10_after.jpg",
+      "sha256": "C5746EA9901C6331A096901E0C500BF5019A91913B971950D3A730A9692AB3A3",
+      "width": 1376,
+      "height": 768
+    },
+    "zoe_end": {
+      "zipEntry": "layouts/zoe_end.jpg",
+      "sha256": "239925E6339734348EA9FCB1CC12E9334A96C0CBA0EC41D110B3428D96E51F1F",
+      "width": 1376,
+      "height": 768
     }
   }
 }

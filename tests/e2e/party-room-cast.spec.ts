@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test, type Page } from '@playwright/test';
@@ -41,7 +42,7 @@ async function expectGhostClear(page: Page, scene: string) {
   const composite = page.locator('[aria-label="Story player"] img[src*="/mummys-party/layouts/"]');
   if (await composite.count()) {
     await expect(composite).toBeVisible();
-    expect(await composite.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1376);
+    await expect.poll(() => composite.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1376);
     // In the selected demo plates the ghost and hazards are painted. A second cast or piece would duplicate them.
     await expect(page.locator('[aria-label="Story player"] button[class*="character"], [aria-label="Story player"] img[src*="/pieces/"]')).toHaveCount(0);
     return;
@@ -79,3 +80,14 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 72
     await solve(page, 'The socket', 'The room, made safe');
   });
 }
+
+// Zoe-path section 1: the dev server must serve each pinned JPG byte for byte (hash from the pinned manifest).
+const zoeSection1 = ['zoe_s1_02', 'zoe_s2_03', 'zoe_s2_03_after', 'zoe_s2_04', 'zoe_s2_04_after', 'zoe_s2_05', 'zoe_s2_05_after', 'zoe_s2_06', 'zoe_s3_07_after', 'zoe_s3_08', 'zoe_s3_09', 'zoe_s3_10_after', 'zoe_end'];
+test('serves the Zoe section 1 plates with the pinned sha256', async ({ request }) => {
+  const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'public/mummys-party/layouts/manifest.json'), 'utf8')) as { plates: Record<string, { sha256: string }> };
+  for (const sceneId of zoeSection1) {
+    const response = await request.get(`/mummys-party/layouts/${sceneId}.jpg`);
+    expect(response.ok(), sceneId).toBe(true);
+    expect(createHash('sha256').update(await response.body()).digest('hex').toUpperCase(), sceneId).toBe(manifest.plates[sceneId]!.sha256.toUpperCase());
+  }
+});
