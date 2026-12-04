@@ -9,6 +9,27 @@ vi.mock('./localDemo', () => ({ loadLocalDemo: vi.fn() }));
 afterEach(() => cleanup());
 
 describe('core preview', () => {
+  it('shows both Fire Door children and the lesson-to-assessment path without opening a menu', async () => {
+    const oldUrl = window.location.href;
+    window.history.replaceState(null, '', '/?story=mummys-party');
+    try {
+      const children = [{ profileId: 'zoe', displayName: 'Zoe' }, { profileId: 'max', displayName: 'Max' }];
+      const engine: Engine = { listProfiles: vi.fn().mockResolvedValue(children), startSession: vi.fn(), resumeSession: vi.fn(), respond: vi.fn() };
+      vi.mocked(loadLocalDemo).mockResolvedValue({ engine, activityId: 'lesson', isDemoMode: true, assessment: { engine, activityId: 'assessment', profiles: children, sequenceProfiles: [], inspectProfiles: [], entries: { assessment: 'q1' } } });
+      render(React.createElement(App));
+      const max = await screen.findByRole('button', { name: 'Max' });
+      expect(screen.getByRole('button', { name: 'Zoe' }).getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(max);
+      expect(max.getAttribute('aria-pressed')).toBe('true');
+      fireEvent.click(screen.getByRole('button', { name: '2 · Assessment' }));
+      expect(screen.getByRole('button', { name: '2 · Assessment' }).getAttribute('aria-pressed')).toBe('true');
+      expect(screen.getByRole('button', { name: '1 · Lesson' })).toBeTruthy();
+      expect(screen.queryByLabelText('Entry point')).toBeNull();
+    } finally {
+      cleanup();
+      window.history.replaceState(null, '', oldUrl);
+    }
+  });
   it('renders a choice scene with stable answer submission', async () => {
     const step: Step = {
       sessionId: 'session', version: '1', ageGroupId: '6-9', players: [],
