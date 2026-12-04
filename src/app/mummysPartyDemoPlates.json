@@ -229,6 +229,144 @@
       "sha256": "239925E6339734348EA9FCB1CC12E9334A96C0CBA0EC41D110B3428D96E51F1F",
       "width": 1376,
       "height": 768
+    },
+    "max_s1_01": {
+      "zipEntry": "layouts/max_s1_01.jpg",
+      "sha256": "4935DE13CB934A05FE13B9E88D0E2CD05B4A9A37D9FF2BD9CE33C8EE70F771C4",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_01_after": {
+      "zipEntry": "layouts/max_s1_01_after.jpg",
+      "sha256": "15CFD0FD1B77C9DE38004251271E5FFCAE36AF881BB2254B40FB611F6FC4387D",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_02": {
+      "zipEntry": "layouts/max_s1_02.jpg",
+      "sha256": "151F803C98DAFBF89097B92E4918162F68169F955D90BA0AD44EC47D9EB5B9F3",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_02_after": {
+      "zipEntry": "layouts/max_s1_02_after.jpg",
+      "sha256": "F825B6EAF31DB62D1CC240FB3C2A91C046A2BA68DEC1AE6D2EF21683E1787E79",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_03": {
+      "zipEntry": "layouts/max_s1_03.jpg",
+      "sha256": "5DC5AF22190B87442DC17AC82FC3305ECC6132E41D152ECA6F92786FFB9FABE9",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_03_after": {
+      "zipEntry": "layouts/max_s1_03_after.jpg",
+      "sha256": "6EB03CAFB987B1B13E397353834D4E81B20CD35B8F3E142D48417A45F3D8CE34",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_04": {
+      "zipEntry": "layouts/max_s1_04.jpg",
+      "sha256": "EF41B3A7656C90A8A576517EF9432A31769858C8061D7D5CFC170097D71B5321",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_04_after": {
+      "zipEntry": "layouts/max_s1_04_after.jpg",
+      "sha256": "B6F143FADF1B547BF82CD6045752007DC02DEA4C5A4E701A90A24124A343491B",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s1_05": {
+      "zipEntry": "layouts/max_s1_05.jpg",
+      "sha256": "A44778D2BE53E0E8E2AAAEA82D66A5EDC33DF099E986132800F5F49A4D846B37",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s2_07": {
+      "zipEntry": "layouts/max_s2_07.jpg",
+      "sha256": "70D45CA14219BE7AB816AE2ED9B5479CFA04D6968D19CA4F1755D2E3FE976165",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s2_08": {
+      "zipEntry": "layouts/max_s2_08.jpg",
+      "sha256": "584A189ACAC2CD24A2C800967C017BEDC31C041C715A525F086B4A29AA7AA578",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s2_09": {
+      "zipEntry": "layouts/max_s2_09.jpg",
+      "sha256": "92B49DEF66B442D8181CFDC9E28B4045A35255606328A939D48D3A5917BA41FD",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_11": {
+      "zipEntry": "layouts/max_s3_11.jpg",
+      "sha256": "4702717E6B52F69ED7FAD4A75202847543BAF4CB77B1CA4F7D869146E129CE17",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_11_after": {
+      "zipEntry": "layouts/max_s3_11_after.jpg",
+      "sha256": "C70597F372E02D5C7106CFEE9A2DF5C79816FD22F7D1996248B616FB69FAD874",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_12": {
+      "zipEntry": "layouts/max_s3_12.jpg",
+      "sha256": "198C7760BF77A7997E462834F47C8DBCD038E5AAFC152105B7CDE82C8054B83A",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_12_after": {
+      "zipEntry": "layouts/max_s3_12_after.jpg",
+      "sha256": "BA37CA7A38EDB139C62892C5DE97683C9357786EBB82155DB8ADA35467BFCC85",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_13": {
+      "zipEntry": "layouts/max_s3_13.jpg",
+      "sha256": "C173B7F12313F52D7EAE11B469C7F9CFE08E3644F8C437B48F6E0D023465F1EF",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_13_after": {
+      "zipEntry": "layouts/max_s3_13_after.jpg",
+      "sha256": "AC0ED13C18778A35AE22694AD9F8E079E9880E77277B12E3667023E146DC3FBF",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_14": {
+      "zipEntry": "layouts/max_s3_14.jpg",
+      "sha256": "4F1CEE524BA3A4B3CB4D945203F46BABF73055E3A97543AB41D9A4F37DF955E9",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_14_after": {
+      "zipEntry": "layouts/max_s3_14_after.jpg",
+      "sha256": "807F924349BD0092EBE7602D0C9B52818B15AB696CC5190FC89FECA7F1F5A02F",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_15": {
+      "zipEntry": "layouts/max_s3_15.jpg",
+      "sha256": "AB006251C068DE43524C6318741473CF475CC0ED2413C466F5AB63B64830F041",
+      "width": 1376,
+      "height": 768
+    },
+    "max_s3_15_after": {
+      "zipEntry": "layouts/max_s3_15_after.jpg",
+      "sha256": "65BC031A41102DAE679E83353AD545A81727FA91C8914EFD73CBC533AABB0DF2",
+      "width": 1376,
+      "height": 768
+    },
+    "max_end": {
+      "zipEntry": "layouts/max_end.jpg",
+      "sha256": "19ECC8885F63C23D36AD0CDAD0986401E2F16D5D3A5AF3AC54B0E2BC70781372",
+      "width": 1376,
+      "height": 768
     }
   }
 }

@@ -83,11 +83,17 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 72
 
 // Zoe-path section 1: the dev server must serve each pinned JPG byte for byte (hash from the pinned manifest).
 const zoeSection1 = ['zoe_s1_02', 'zoe_s2_03', 'zoe_s2_03_after', 'zoe_s2_04', 'zoe_s2_04_after', 'zoe_s2_05', 'zoe_s2_05_after', 'zoe_s2_06', 'zoe_s3_07_after', 'zoe_s3_08', 'zoe_s3_09', 'zoe_s3_10_after', 'zoe_end'];
-test('serves the Zoe section 1 plates with the pinned sha256', async ({ request }) => {
-  const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'public/mummys-party/layouts/manifest.json'), 'utf8')) as { plates: Record<string, { sha256: string }> };
-  for (const sceneId of zoeSection1) {
-    const response = await request.get(`/mummys-party/layouts/${sceneId}.jpg`);
-    expect(response.ok(), sceneId).toBe(true);
-    expect(createHash('sha256').update(await response.body()).digest('hex').toUpperCase(), sceneId).toBe(manifest.plates[sceneId]!.sha256.toUpperCase());
-  }
-});
+// Max section: the 23 added here, alongside the six #91 already served. Listing both proves the earlier
+// bytes did not change under this one, which a check of only the new files cannot show.
+const maxSection = ['max_s1_01', 'max_s1_01_after', 'max_s1_02', 'max_s1_02_after', 'max_s1_03', 'max_s1_03_after', 'max_s1_04', 'max_s1_04_after', 'max_s1_05', 'max_s2_06', 'max_s2_06_after', 'max_s2_07', 'max_s2_07_after', 'max_s2_08', 'max_s2_08_after', 'max_s2_09', 'max_s2_09_after', 'max_s2_10', 'max_s3_11', 'max_s3_11_after', 'max_s3_12', 'max_s3_12_after', 'max_s3_13', 'max_s3_13_after', 'max_s3_14', 'max_s3_14_after', 'max_s3_15', 'max_s3_15_after', 'max_end'];
+
+for (const [section, sceneIds] of [['Zoe section 1', zoeSection1], ['Max', maxSection]] as const) {
+  test(`serves the ${section} plates with the pinned sha256`, async ({ request }) => {
+    const manifest = JSON.parse(readFileSync(resolve(process.cwd(), 'public/mummys-party/layouts/manifest.json'), 'utf8')) as { plates: Record<string, { sha256: string }> };
+    for (const sceneId of sceneIds) {
+      const response = await request.get(`/mummys-party/layouts/${sceneId}.jpg`);
+      expect(response.ok(), sceneId).toBe(true);
+      expect(createHash('sha256').update(await response.body()).digest('hex').toUpperCase(), sceneId).toBe(manifest.plates[sceneId]!.sha256.toUpperCase());
+    }
+  });
+}

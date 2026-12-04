@@ -13,12 +13,16 @@ const source = StoryYamlSchema.parse(parse(fireDoorYaml));
 const demo = applyMummysPartyDemoPlates(source);
 
 describe('owner-approved immediate demo plates', () => {
-  it('serves the exact 38 selected ZIP JPG bytes without adding cast, overlays or staged pieces', () => {
+  it('serves the exact 61 selected ZIP JPG bytes without adding cast, overlays or staged pieces', () => {
     const plates = demoPlateManifest.plates as Record<string, { zipEntry: string; sha256: string; width: number; height: number }>;
     expect(JSON.parse(readFileSync(resolve('public/mummys-party/layouts/manifest.json'), 'utf8'))).toEqual(demoPlateManifest);
-    expect(Object.keys(plates)).toHaveLength(38);
+    expect(Object.keys(plates)).toHaveLength(61);
     const zoeSection1 = ['zoe_s1_02', 'zoe_s2_03', 'zoe_s2_03_after', 'zoe_s2_04', 'zoe_s2_04_after', 'zoe_s2_05', 'zoe_s2_05_after', 'zoe_s2_06', 'zoe_s3_07_after', 'zoe_s3_08', 'zoe_s3_09', 'zoe_s3_10_after', 'zoe_end'];
     for (const sceneId of zoeSection1) expect(Object.keys(plates), sceneId).toContain(sceneId);
+    // Every authored Max scene is now plated: the six from #91 plus this section's 23.
+    const maxScenes = source.scenes.filter((scene) => scene.id.startsWith('max_')).map((scene) => scene.id);
+    expect(maxScenes).toHaveLength(29);
+    for (const sceneId of maxScenes) expect(Object.keys(plates), sceneId).toContain(sceneId);
     for (const [sceneId, pin] of Object.entries(plates)) {
       const scene = demo.scenes.find((item) => item.id === sceneId);
       expect(scene, sceneId).toBeDefined();
@@ -35,7 +39,8 @@ describe('owner-approved immediate demo plates', () => {
 
   it('keeps opening video and unselected scenes separate, and aligns authored poster targets to the selected JPG', () => {
     expect(demo.scenes.find((scene) => scene.id === 'opening_video')?.media.video).toBe(source.scenes.find((scene) => scene.id === 'opening_video')?.media.video);
-    expect(demo.scenes.find((scene) => scene.id === 'max_s3_12')?.media.image).toBe(source.scenes.find((scene) => scene.id === 'max_s3_12')?.media.image);
+    // closing_video is a durable control: Story's source manifest marks both video scenes reference stills only, never scene-image plates.
+    expect(demo.scenes.find((scene) => scene.id === 'closing_video')?.media.image).toBe(source.scenes.find((scene) => scene.id === 'closing_video')?.media.image);
     const where = demo.scenes.find((scene) => scene.id === 'q1_where')!;
     expect(where.objects?.find((object) => object.id === 'poster')?.geometry?.bounds).toEqual([0.074, 0.19, 0.113, 0.497]);
     expect(where.objects?.find((object) => object.id === 'cat')?.geometry?.bounds).toEqual([0.438, 0.72, 0.128, 0.252]);
