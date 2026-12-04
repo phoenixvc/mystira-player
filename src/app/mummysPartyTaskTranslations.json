@@ -169,16 +169,6 @@
       "zu": "Kufanele enzeni? Thinta impendulo eyodwa."
     }
   },
-  "max_s2_06": {
-    "en": "Three lines are wrong. Find all three. Tap them. Then tap “Done”.",
-    "translations": {
-      "af": "Drie reëls is verkeerd. Soek al drie. Tik daarop. Tik dan op ‘Klaar’.",
-      "de": "Drei Zeilen sind falsch. Finde alle drei. Tippe sie an. Tippe dann auf „Fertig“.",
-      "es-MX": "Tres renglones están mal. Encuentra los tres. Tócalos. Después toca «Listo».",
-      "fr": "Trois lignes sont fausses. Trouve les trois. Touche-les, puis touche « Terminé ».",
-      "zu": "Imigqa emithathu ayilungile. Thola yomithathu. Yithinte. Bese uthinta u-‘Qedile’."
-    }
-  },
   "max_s2_07": {
     "en": "Tell him. Tap one.",
     "translations": {
@@ -207,16 +197,6 @@
       "es-MX": "Díselo. Toca una opción.",
       "fr": "Dis-le-lui. Touche une réponse.",
       "zu": "Mtshele. Thinta impendulo eyodwa."
-    }
-  },
-  "max_s3_11": {
-    "en": "Put the steps in order. Then tap “Done”.",
-    "translations": {
-      "af": "Rangskik die stappe in die regte volgorde. Tik dan op ‘Klaar’.",
-      "de": "Bringe die Schritte in die richtige Reihenfolge. Tippe dann auf „Fertig“.",
-      "es-MX": "Ordena los pasos. Después toca «Listo».",
-      "fr": "Mets les étapes dans l'ordre, puis touche « Terminé ».",
-      "zu": "Hlela izinyathelo ngokulandelana. Bese uthinta u-‘Qedile’."
     }
   },
   "max_s3_12": {
