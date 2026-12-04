@@ -19,7 +19,8 @@ export const piecePositions: Record<string, Pick<StageLayer, 'left' | 'bottom' |
   'arrow-left': { left: 28, bottom: 2, width: 11 },
   'arrow-right': { left: 65, bottom: 2, width: 11 },
   'fire-engine': { left: 5, bottom: 3, width: 34 },
-  'fire-poster': { left: 6, bottom: 32, width: 12 },
+  // pieces/fire-poster-rules.png, all six rules, in the blank frame on the shop wall.
+  'fire-poster': { left: 7.4, bottom: 32, width: 11.5 },
   'potion-boilover': { left: 42, bottom: 10, width: 14 },
   'bag-of-sweets': { left: 42, bottom: 5, width: 10 },
   'blackened-pan': { left: 45, bottom: 8, width: 10 },
@@ -30,8 +31,23 @@ export const piecePositions: Record<string, Pick<StageLayer, 'left' | 'bottom' |
 function pathForPiece(name: string): string {
   if (name.startsWith('smoke-')) return `effects/${name}.png`;
   if (name.startsWith('arrow-') || name === 'meet-here-sign') return `svg/${name}.svg`;
+  if (name === 'fire-poster') return 'pieces/fire-poster-rules.png';
   return `pieces/${name}.png`;
 }
+
+/** The fire-plan poster text on the hall wall, as the mummy crosses out and writes lines (plans/plan-N.png, full-frame). */
+const firePlanStates: Record<string, number> = {
+  max_s2_06: 0, max_s2_06_after: 1, max_s2_07_after: 2, max_s2_08_after: 3,
+  max_s2_09: 3, max_s2_09_after: 4, max_s2_10: 4, max_s2_10_after: 4,
+};
+
+/** The mummy's phone screen on each call scene (poses/mummy/mummy-<pose>.png). */
+const mummyPhonePoses: Record<string, string> = {
+  zoe_s3_11: 'phone-numbers', zoe_s3_11_after: 'phone-connected',
+  zoe_s3_12: 'phone-connected', zoe_s3_12_after: 'phone-onourway',
+  max_s2_09: 'phone-2names',
+  max_s3_14: 'phone-numbers', max_s3_15_after: 'phone-onourway',
+};
 
 /** The scene fields staging reads, so the media preview can stage its draft scenes the same way. */
 export type StagedScene = {
@@ -59,7 +75,7 @@ export function stageMummysParty(scene: StagedScene): SceneStaging {
       else if (name === 'sofa') file = 'pieces/sofa-turned.png';
       // On the wall above the lamp, clear of the mummy case, the window lights and the string lights.
       if (name === 'paper-bats' && /paper-bats (?:moved (?:from the lamp )?to|on) the wall/.test(pieces)) { position.left = 14; position.bottom = 70; position.width = 9; }
-      if (name === 'fire-poster' && /shown large, close up/.test(pieces)) { position.left = 37; position.bottom = 10; position.width = 26; }
+      if (name === 'fire-poster' && /shown large, close up/.test(pieces)) { position.left = 40.5; position.bottom = 7; position.width = 19; }
       return { id: name, imageUrl: `${mediaRoot}${file}`, alt: '', ...position, ...(name.startsWith('smoke-') ? { overlay: true } : {}) };
     });
   for (const member of scene.cast ?? []) {
@@ -68,7 +84,14 @@ export function stageMummysParty(scene: StagedScene): SceneStaging {
     const glow = member.pose ? `poses/ghost/ghost-${member.pose}-glow.svg` : 'characters/ghost-glow.svg';
     layers.push({ id: 'ghost-glow', imageUrl: `${mediaRoot}${glow}`, alt: '', left, bottom: 1, width: 27, height: 65 });
   }
-  return { layers, imageForCast };
+  const plan = firePlanStates[scene.id];
+  if (plan !== undefined) layers.unshift({ id: 'fire-plan', imageUrl: `${mediaRoot}plans/plan-${plan}.png`, alt: '', left: 0, bottom: 0, width: 100, height: 100 });
+  const phonePose = mummyPhonePoses[scene.id];
+  if (!phonePose) return { layers, imageForCast };
+  return {
+    layers,
+    imageForCast: (imageUrl, pose) => imageForCast(imageUrl, /\/characters\/mummy\.png$/.test(imageUrl) ? phonePose : pose),
+  };
 }
 
 function imageForCast(imageUrl: string, pose?: string): string {
