@@ -57,6 +57,8 @@ describe('Fire Door assessment content supported by the current Player YAML', ()
     ]);
     expect(scene('assessment_intro').overlays?.[0]?.text).toBe('Three questions. Only your first try counts. Take your time.');
     for (const id of ['q1_find', 'q2_find', 'q3_find']) expect(scene(id).lines).toEqual([]);
+    for (const id of ['spot_corner', 'spot_backdoor', 'spot_lights']) expect(scene(id).lines).toEqual([]);
+    expect(scene('spot_table').lines?.[0]?.text).toBe('A fire hazard can start a fire, or trap us inside.');
     expect(scene('q1_find').task?.text).toBe('Which rule fits the witch’s table? Tap it.');
     expect(scene('q2_find').task?.text).toBe('What do you ask her?');
     expect(scene('q3_find').task?.text).toBe('Where is the air better? Tap it.');

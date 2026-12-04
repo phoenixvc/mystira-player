@@ -311,6 +311,7 @@ scenes:
   type: choice
   description: The corner with the lamp
   active_character: ghost
+  lines: []
   task:
     text: Find the hazard in this corner. Tap it.
   objects:
@@ -401,6 +402,7 @@ scenes:
   type: choice
   description: The back door
   active_character: ghost
+  lines: []
   task:
     text: Find the hazard by the back door. Tap it.
   objects:
@@ -496,6 +498,7 @@ scenes:
   type: choice
   description: The wall with the party lights
   active_character: ghost
+  lines: []
   task:
     text: Find the hazard by the lights. Tap it.
   objects:
