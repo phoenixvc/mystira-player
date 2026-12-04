@@ -96,3 +96,54 @@ describe('node validation', () => {
     }
   });
 });
+
+describe('media.shots', () => {
+  const shot = (id: string, extra: Record<string, unknown> = {}) => ({ id, imageUrl: `https://assets.example/${id}.png`, alt: `Picture ${id}`, ...extra });
+  const line = { speakerId: 'narrator' as const, text: 'A line.' };
+  const scene = (shots: unknown, extra: Record<string, unknown> = {}) => ({
+    type: 'scene' as const, id: 'staged', media: { shots }, characters: [], speakers: [], lines: [line, line, line], overlays: [], interaction: { type: 'continue' as const }, ...extra,
+  });
+  const message = (value: unknown) => { const result = NodeSchema.safeParse(value); return result.success ? 'ok' : result.error.issues.map((issue) => `${issue.path.join('.')}: ${issue.message}`).join('; '); };
+  it('accepts shots with and without fromLine', () => {
+    expect(NodeSchema.safeParse(scene([shot('a'), shot('b', { fromLine: 1 }), shot('c')])).success).toBe(true);
+    expect(NodeSchema.safeParse(scene([shot('a', { fromLine: 0 })])).success).toBe(true);
+  });
+  it('keeps a node without shots exactly as before', () => {
+    expect(NodeSchema.safeParse(scene(undefined)).success).toBe(true);
+  });
+  it('rejects an empty shot list', () => { expect(message(scene([]))).toContain('media.shots'); });
+  it('rejects a shot with a missing or empty id, picture or alt', () => {
+    expect(NodeSchema.safeParse(scene([{ imageUrl: 'https://assets.example/a.png', alt: 'A' }])).success).toBe(false);
+    expect(NodeSchema.safeParse(scene([shot('a', { imageUrl: '' })])).success).toBe(false);
+    expect(NodeSchema.safeParse(scene([shot('a', { alt: '' })])).success).toBe(false);
+    expect(NodeSchema.safeParse(scene([shot('')])).success).toBe(false);
+  });
+  it('rejects an unknown shot key instead of dropping it', () => {
+    expect(NodeSchema.safeParse(scene([shot('a', { startMs: 500 })])).success).toBe(false);
+  });
+  it('rejects shots on a node with a video', () => {
+    expect(message(scene([shot('a')], { media: { shots: [shot('a')], video: { url: 'https://assets.example/v.mp4', onEnd: 'stop', skippable: true } } }))).toContain('must not have a video');
+  });
+  it('rejects a duplicate shot id', () => { expect(message(scene([shot('a'), shot('a', { fromLine: 1 })]))).toContain('Duplicate shot id: a'); });
+  it('rejects more than three characters and a repeated slot in a shot', () => {
+    const hero = (id: string, position: string) => ({ id, imageUrl: `https://assets.example/${id}.png`, alt: id, position });
+    expect(message(scene([shot('a', { characters: [hero('1', 'left'), hero('2', 'center'), hero('3', 'right'), hero('4', 'left')] })]))).toContain('at most 3');
+    expect(message(scene([shot('a', { characters: [hero('1', 'left'), hero('2', 'left')] })]))).toContain('Duplicate character slot: left');
+  });
+  it('rejects a first shot that starts after line 0', () => { expect(message(scene([shot('a', { fromLine: 1 }), shot('b')]))).toContain('first shot'); });
+  it('rejects a later fromLine that does not rise, or that is not below the line count', () => {
+    expect(message(scene([shot('a'), shot('b', { fromLine: 2 }), shot('c', { fromLine: 2 })]))).toContain('greater than every earlier shot');
+    expect(message(scene([shot('a'), shot('b', { fromLine: 1 }), shot('c', { fromLine: 1 })]))).toContain('greater than every earlier shot');
+    expect(message(scene([shot('a'), shot('b', { fromLine: 3 })]))).toContain('below the number of lines');
+    expect(message(scene([shot('a'), shot('b', { fromLine: 1 })], { lines: [] }))).toContain('below the number of lines');
+  });
+  it('allows fromLine 0 on the first shot with no lines', () => {
+    expect(NodeSchema.safeParse(scene([shot('a', { fromLine: 0 })], { lines: [] })).success).toBe(true);
+  });
+  it('rejects data: and blob: URLs on a shot, its layers and its characters', () => {
+    expect(message(scene([shot('a', { imageUrl: 'data:image/png;base64,AAAA' })]))).toContain('data: or blob:');
+    expect(message(scene([shot('a', { imageUrl: ' BLOB:https://assets.example/x' })]))).toContain('data: or blob:');
+    expect(message(scene([shot('a', { layers: [{ id: 'l', imageUrl: 'data:image/png;base64,AAAA', alt: 'L', left: 0, bottom: 0, width: 10 }] })]))).toContain('layers');
+    expect(message(scene([shot('a', { characters: [{ id: 'c', imageUrl: 'blob:x', alt: 'C', position: 'left' }] })]))).toContain('characters');
+  });
+});

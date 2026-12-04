@@ -27,7 +27,7 @@ function castIssues(characters: readonly { position: string }[], path: (string |
   }
   if (characters.length > 3) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: 'A scene may have at most 3 characters' });
 }
-/** Cross-field rules for media.shots (staged scenes, shots). Nothing is clipped, sorted or repaired. */
+/** Cross-field rules for `media.shots` (staged scenes, shots). Nothing is clipped, sorted or repaired. */
 function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
   const shots = node.media.shots;
   if (!shots) return;
@@ -56,12 +56,8 @@ function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
     if (node.interaction.state === 'resolved' && !node.interaction.result) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'result'], message: 'Resolved roll needs a result' });
     if (node.interaction.state === 'ready' && node.interaction.result) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'result'], message: 'Ready roll cannot carry a result' });
   }
-  const slots = new Set<string>();
-  for (const character of node.characters) {
-    if (slots.has(character.position)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['characters'], message: `Duplicate character slot: ${character.position}` });
-    slots.add(character.position);
-  }
-  if (node.characters.length > 3) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['characters'], message: 'A scene may have at most 3 characters' });
+  castIssues(node.characters, ['characters'], ctx);
+  addShotInvariants(node, ctx);
   // Bound speakers (speakers.bound@1) and feedback lines must name one of the node's speakers.
   const speakerIds = new Set(node.speakers.map((speaker) => speaker.id));
   const bound: [readonly (string | number)[], string | undefined][] = [

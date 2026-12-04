@@ -469,6 +469,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     setFailedShots(new Set());
     focusAfterCut.current = false;
     focusDeferred.current = false;
+    heldListFocus.current = undefined;
     autoAdvanced.current = undefined;
   }, [step?.node.id, step?.version, stopMedia]);
 
@@ -490,6 +491,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const tapLayerPendingRef = useRef(false);
   const focusAfterCut = useRef(false);
   const focusDeferred = useRef(false);
+  // The spot the child focused in the placeholder list while the tap layer waited for the picture.
+  const heldListFocus = useRef<string | undefined>(undefined);
   const cutRef = useRef({ visit: '', index: 0 });
   // Re-arms the line-bound cuts once the new visit's line index has been reset (the reset effect above runs first).
   useEffect(() => { setShotState((current) => (current && !current.armed ? { ...current, armed: true } : current)); }, [visit]);
@@ -517,12 +520,18 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // After "Next picture" reaches the last shot the button is gone, so focus moves into the interaction. On wide screens it
   // waits for the tap layer to replace the placeholder list, and then only if the child has not focused something else.
   useEffect(() => {
+    const root = stageElement.current?.getRootNode() as (ParentNode & DocumentOrShadowRoot) | undefined;
+    // The list the child was in has been replaced by the tap layer: focus follows to the same spot's tap target.
+    if (heldListFocus.current && !tapLayerPendingRef.current) {
+      const id = heldListFocus.current;
+      heldListFocus.current = undefined;
+      if (root && (!root.activeElement || root.activeElement === document.body)) [...root.querySelectorAll<HTMLElement>('[data-tap-layer] [data-spot]')].find((element) => element.getAttribute('data-spot') === id)?.focus();
+    }
     if (!focusAfterCut.current) return;
     if (tapLayerPendingRef.current) { focusDeferred.current = true; return; }
     const deferred = focusDeferred.current;
     focusAfterCut.current = false;
     focusDeferred.current = false;
-    const root = stageElement.current?.getRootNode() as (ParentNode & DocumentOrShadowRoot) | undefined;
     if (!root) return;
     if (deferred && root.activeElement && root.activeElement !== document.body) return;
     const target = ['[data-tap-layer] button', '[data-answer-group] button:not(:disabled)', '[data-answer-next]:not(:disabled)', '[data-answer-group]']
@@ -912,8 +921,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (shotIndex + 1 >= lastShot) focusAfterCut.current = true;
     setShotState((current) => (current && current.index < lastShot ? { ...current, index: current.index + 1, cause: 'cut' } : current));
   };
+  // The child moved focus while the cut waited for the picture to load: focus stays where the child put it.
+  const releaseDeferredFocus = (event: SyntheticEvent) => {
+    const spot = hotspotsHold ? (event.target as HTMLElement).closest?.('[data-answer-group] [data-spot]')?.getAttribute('data-spot') ?? undefined : undefined;
+    heldListFocus.current = spot;
+    if (focusDeferred.current) { focusAfterCut.current = false; focusDeferred.current = false; }
+  };
   const answerText = answerFeedback ? `${answerFeedback}${wrongTries % 2 === 0 ? '\u200B' : ''}` : undefined;
-  return <section className={`${styles.player} ${young ? styles.young : ''} ${immersive ? styles.immersive : ''}`} aria-label="Story player" style={{ ...(inheritTheme ? {} : themeStyle(theme)), '--mp-min-target': `${minTarget}px` } as CSSProperties} onPointerDownCapture={markGesture} onKeyDownCapture={markGesture}>
+  return <section className={`${styles.player} ${young ? styles.young : ''} ${immersive ? styles.immersive : ''}`} aria-label="Story player" style={{ ...(inheritTheme ? {} : themeStyle(theme)), '--mp-min-target': `${minTarget}px` } as CSSProperties} onPointerDownCapture={markGesture} onKeyDownCapture={markGesture} onFocusCapture={releaseDeferredFocus}>
     <header className={styles.header}>
       <p className={styles.kicker}>Mystira · The Manor</p>
       <h1>{node.title ?? 'Story scene'}</h1>
@@ -932,7 +947,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
           : node.interaction.result && <div role="status"><p>You rolled <strong>{node.interaction.result.value}</strong>{node.interaction.target && <> vs {node.interaction.target}</>}</p><p>{node.interaction.result.message}</p></div>}
       </div>}
       {(staged ? staged.overlays : node.overlays).map((overlay) => <span className={styles.overlayRegion} key={staged ? `${staged.id}:${overlay.id}` : overlay.id}><span className={styles.overlay} data-overlay tabIndex={0} style={{ left: `${overlay.anchor.x * 100}%`, top: `${overlay.anchor.y * 100}%`, transform: `translate(-${overlay.anchor.x * 100}%, -${overlay.anchor.y * 100}%)`, maxWidth: overlay.maxWidth ? `${overlay.maxWidth * 100}%` : undefined }}>{overlay.text}</span></span>)}
-      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && answerable && <div className={styles.tapLayer} data-tap-layer="" style={tapBox && stageSize ? { left: `${tapBox.left / stageSize.width * 100}%`, top: `${tapBox.top / stageSize.height * 100}%`, width: `${tapBox.width / stageSize.width * 100}%`, height: `${tapBox.height / stageSize.height * 100}%` } : undefined}>{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}</div>}
+      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && answerable && <div className={styles.tapLayer} data-tap-layer="" style={tapBox && stageSize ? { left: `${tapBox.left / stageSize.width * 100}%`, top: `${tapBox.top / stageSize.height * 100}%`, width: `${tapBox.width / stageSize.width * 100}%`, height: `${tapBox.height / stageSize.height * 100}%` } : undefined}>{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} data-spot={spot.id} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}</div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
     </div>
     {/* The scene's one answer live region, directly under the picture. It never unmounts while the scene shows, so a
@@ -955,7 +970,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {node.type === 'research' && node.yourAnswer && <p role="status" className={styles.banner}>You chose: {node.yourAnswer}</p>}
     {node.interaction.type === 'choices' && answerable && !held && <div data-answer-group="" className={`${styles.choices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label="Choices">{node.interaction.options.map((option) => <button key={option.id} type="button" className={reveal && node.interaction.type === 'choices' && node.interaction.local?.correctId === option.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'choice' && selected.choiceId === option.id} disabled={busy} onClick={() => choose({ kind: 'choice', choiceId: option.id })}>{option.label}</button>)}</div>}
     {node.interaction.type === 'hotspots' && hotspotAsChoices?.(node.id) && answerable && !held && <div data-answer-group="" className={`${styles.choices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label="Choices">{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
-    {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && hotspotList && answerable && <div data-answer-group="" className={`${styles.choices} ${styles.mobileHotspotChoices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label={afrikaans ? 'Kies ’n voorwerp' : 'Choose an object'}>{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
+    {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && hotspotList && answerable && <div data-answer-group="" className={`${styles.choices} ${styles.mobileHotspotChoices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label={afrikaans ? 'Kies ’n voorwerp' : 'Choose an object'}>{node.interaction.spots.map((spot) => <button key={spot.id} data-spot={spot.id} type="button" className={reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}>{spot.label}</button>)}</div>}
     {node.interaction.type === 'sequence' && answerable && <div data-answer-group="" tabIndex={-1} className={wrongMotion ? styles.wrongMotion : undefined}><SequenceView key={`${step.sessionId}:${node.id}:${step.version}`} items={node.interaction.items} disabled={busy} revealId={sequenceRevealId} onEdit={() => { stopMedia(); setSelected(undefined); setFeedback(undefined); setSequenceRevealId(undefined); }} onDone={submitSequence} /></div>}
     {node.interaction.type === 'inspect' && answerable && <div data-answer-group="" tabIndex={-1} className={wrongMotion ? styles.wrongMotion : undefined}><InspectView key={`${step.sessionId}:${node.id}:${step.version}`} document={node.interaction.document} minMarks={node.interaction.minMarks ?? 1} disabled={busy} revealIds={inspectRevealIds} onEdit={() => { stopMedia(); setSelected(undefined); setFeedback(undefined); setInspectRevealIds([]); }} onDone={submitInspect} /></div>}
     {answerable && sequenceRevealId && node.interaction.type === 'sequence' && <p role="status" className={styles.feedback}>Look at {node.interaction.items.find((item) => item.id === sequenceRevealId)?.label} and try that position again.</p>}
