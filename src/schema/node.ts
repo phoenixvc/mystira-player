@@ -52,8 +52,8 @@ function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
       const seen = new Set<string>();
       (items ?? []).forEach((item, j) => { if (seen.has(item.id)) issue([i, kind, j, 'id'], `Duplicate ${kind.slice(0, -1)} id in shot ${shot.id}: ${item.id}`); seen.add(item.id); });
     }
-    // Media URL policy (staged-scenes task 1.2, decision S5) is not applied here: Player #86 adds the shared
-    // MediaUrlSchema, and these shot fields adopt it before stage.shots@1 is reported.
+    // Shot media URLs (staged-scenes task 1.2, decision S5) are checked by the shared MediaUrlSchema in the shot,
+    // layer, cast and overlay schemas (node-base.ts), not here.
   });
 }
 
