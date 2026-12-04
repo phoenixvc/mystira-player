@@ -27,7 +27,7 @@ The clock is for presentation only. It never puts the child under time pressure.
 - **Time_Source**: What the Shot_Clock reads. Either the Governing_Clip or the Silent_Clock.
 - **Governing_Clip**: A recorded narration clip, played through the narration layer, whose playback position drives the Shot_Clock.
 - **Silent_Clock**: The Time_Source of a Silent_Sequence. Its implementation is settled in design (Open decision C1).
-- **Silent_Sequence**: A Sequence played without its Governing_Clip, because narration is off, the Player is muted, or the clip failed. In the first version every Sequence names a Governing_Clip. A Sequence authored with no recorded clip is invalid until a separate Step shape and Story contract are agreed (design rule R3, as asked in the Story, Host and Stage reviews).
+- **Silent_Sequence**: A Sequence played without its Governing_Clip, because narration is off, the Player is muted, or the clip failed. In the first version every Sequence names a Governing_Clip, and a Silent_Sequence is a child-started mode of that same valid, clip-bound Step, never an authored clipless Step. A Sequence authored with no recorded clip is invalid until a separate Step shape and Story contract are agreed (design rule R3; asked for in the Story, Host and Stage reviews and confirmed by Story).
 - **Time_Pressure**: Anything that makes the child act within a time: an answer deadline, an automatic submission, a countdown, lost progress, or information the child needs that disappears before they can revisit it.
 
 ## Requirements

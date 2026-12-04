@@ -55,6 +55,7 @@ The clock keeps its own last position, because the snapshot drops `elapsedMs` ou
 
 ### Silent_Clock (C1)
 
+- **Silent playback is a child-started mode of a valid clip-bound Step, never an authored clipless Step** (Story, [comment 7404030754](https://github.com/phoenixvc/mystira-player/pull/83#issuecomment-7404030754)). Every Silent_Sequence runs on a Step that passed R3, with its governing line and `audioUrl`, and uses that Step's `startMs` and cues unchanged. Only three things put it in silent mode: narration off, mute, or a failed clip followed by the child's explicit control.
 - An accumulator over `performance.now()`, read on `requestAnimationFrame`: `position = held + (now - startedAt)` while running. No `setTimeout` or `setInterval`.
 - It starts only from the sequence's Play control (requirement 4.2). The audio-unlock gesture, a tap on the picture or any key press does not start it.
 - It pauses on `visibilitychange` to hidden, and does not resume on visible (requirement 5.5). A hidden tab also stops animation frames, so no time is lost or skipped.
@@ -81,9 +82,9 @@ While the governing clip runs, the existing narration controls are the sequence'
 | Clock state | Narration controls | Sequence controls |
 |---|---|---|
 | Ready, clip will play | As today | Next shot |
-| Ready, silent | None | Play pictures, Next shot |
+| Ready, silent (clip-bound Step, narration off or muted) | None | Play pictures, Next shot |
 | Running on the clip | Pause | Watch again |
-| Running silent | None | Pause pictures, Watch again |
+| Running silent (same Step) | None | Pause pictures, Watch again |
 | Paused (child, Host or hidden) | Resume (clip) | Resume pictures (silent), Watch again |
 | Held: clip ended early | As today | Watch again, Next shot |
 | Held: clip failed | Failed state, no retry | Carry on without voice, Watch again, Next shot |
@@ -203,8 +204,8 @@ The Step carries no asset, version or rendition ID, no `line_id`, no marker ID, 
 |---|---|---|---|
 | R1 Capabilities | `media.clock` or any `startMs` without both `stage.clock@1` and `stage.shots@1` in `requires`; or `stage.clock@1` required with no `media.clock` | Requirement 1.4 | Host |
 | R2 Shots | Fewer than 2 Shots; any Shot without `startMs`; first `startMs` not 0; `startMs` not finite integers increasing strictly; any Shot with `fromLine` | One schedule per node; no mix with line-bound advance | Host, Stage |
-| R3 One governing clip | `governingLine` missing; `index` not an integer in range; the line has no `audioUrl` or a different one; the line's `speakerId` is neither one of the node's speakers nor the explicit sentinel `'narrator'`, or is empty | Story's single speaker-bound line and clip. A clocked Step without a recorded governing clip is invalid, including a clipless silent sequence | Story, Host: agreed |
-| R4 One line | The node has more than one entry in `lines` | A sequence spanning several clips has no single position. Concatenation, a governing line among others, and task or question clips **as the governing time source** are blocked in version one | Story, Host: agreed |
+| R3 One governing clip | `governingLine` missing; `index` not an integer in range; the line has no `audioUrl` or a different one; the line's `speakerId` is neither one of the node's speakers nor the explicit sentinel `'narrator'`, or is empty | Story's single speaker-bound line and clip. A clocked Step without a recorded governing clip is invalid, including a clipless silent sequence; silent mode needs this same valid Step | Story: confirmed (7404030754); Host: agreed |
+| R4 One line | The node has more than one entry in `lines` | A sequence spanning several clips has no single position. Concatenation, a governing line among others, and task or question clips **as the governing time source** are blocked in version one | Story: confirmed (7404030754); Host: agreed |
 | R5 Cues before the decision | Any cue with `atMs` not a finite nonnegative integer, `atMs` decreasing in Step order, duplicate `id`, or `atMs >= ` the last Shot's `startMs` | The clock stops at the Decision_Point, so a cue there or after would never fire. It is rejected rather than projected as `mp-cue` | Story, Host: agreed; Stage: see H1 and H2 |
 | R6 No video | The node has `media.video` | Video nodes stay off the clock (requirement 10.3) | Host |
 | R7 Hotspots | Hotspots on any Shot before the last | Staged-scenes requirement 4.5; unchanged | none, already agreed |
@@ -222,8 +223,10 @@ The Step carries no cue durations or saved seconds, so the Player cannot check t
 
 | Rule | Unprojectable when | Why |
 |---|---|---|
-| H1 No stop needed before node exit | A non-loop cue's effective end runs past the exit of the shot it belongs to (Story's cut-off rule), or past the decision shot's start; a music `end_s` falls before node exit; or any cue needs a stop at an intermediate cut | Version one has no stop signal (see "What `decision` means"). Host's existing answer already blocks short music ends; H1 extends it to shot exits and cut-off one-shots |
-| H2 Exact milliseconds | A saved seconds value (`timeline.duration`, marker `time`, cue `start_s` or `offset_s`) is not a whole number of milliseconds | R2 and R5 need integers and nothing may round. Host converts each saved value separately, `m = round(s × 1000)`, accepts it only if `abs(s × 1000 − m) <= 1e-6` (which absorbs binary floating-point error such as `0.1 × 1000`), and then sums in integer milliseconds, so no error accumulates. A value such as 1.0004 s is rejected, not moved |
+| H1 No stop needed before node exit | A non-loop effect's effective end, proved from its exact pinned source, trim and scheduled start, is later than its owning shot's exit or the decision shot's start, or either bound or the end is unknown; a music `end_s` falls before node exit, including one at the decision shot's start; or any cue needs a stop at an intermediate cut | Version one has no stop signal (see "What `decision` means"). Host's existing answer already blocks short music ends; H1 extends it to shot exits and cut-off one-shots. Music that finishes on its own before `decision` needs no stop, but Host must prove that from the exact pin, not assume it |
+| H2 Whole milliseconds | A saved seconds value (`timeline.duration`, marker `time`, cue `start_s` or `offset_s`) is not a whole number of milliseconds within the tolerance below; a converted value or any cumulative `startMs` or `atMs` fails `Number.isSafeInteger`; or the converted shot starts are not strictly increasing | R2 and R5 need integers and nothing may round. Host converts each saved value separately, `m = round(s × 1000)`, and accepts it only if `abs(s × 1000 − m) <= 1e-6`. That threshold is a bounded floating-point tolerance of at most 1 ns, which absorbs binary error such as `0.1 × 1000`; it is not mathematical exactness. Host then sums in integer milliseconds, so no error accumulates. A value such as 1.0004 s is rejected with its field path, not moved |
+
+Host confirmed H1 (comment 7404018795) and Stage confirmed H2 with the guards above (line comment 4796499366), both for the first slice only. Neither authorizes `stage.clock@1`, a serving route or a Release.
 
 H2 is a projection gate, not a Stage schema change in this PR. The better long-term fix is a saved precision constraint (whole milliseconds) agreed by Story and Stage, so that an author sees the problem at save time instead of at projection.
 
@@ -276,6 +279,7 @@ Listed for review and **not yet applied**:
 - **P6 Identity.** `clockEpoch` increases on every `seeked` and on nothing else; `runId` changes on node entry, Back, resume and Watch again and on nothing else. *Validates Host event identity.*
 - **P7 No silent start.** The Silent_Clock never moves from rest except after the Play pictures, Resume pictures or Carry on without voice control. *Validates 4.1, 4.2.*
 - **P8 Validation is closed.** `checkStep` accepts a `media.clock` only when R1 to R7 hold, and never repairs a value. *Validates 9.2.*
+- **P9 Silent mode needs the same Step.** A Silent_Sequence runs only on a Step that passed R1 to R7, with its governing line, `startMs` values and cues unchanged. *Validates the Silent_Sequence definition and R3.*
 
 ## Test plan (no tests written yet)
 
