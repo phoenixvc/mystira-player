@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { parse } from 'yaml';
 import fireDoorYaml from '../../content/manor/fire-door.story.yaml?raw';
 import styles from './MummysPartyMediaPreview.module.css';
-import { stageMummysParty } from './mummysPartyStaging';
+import { castPose, stageMummysParty } from './mummysPartyStaging';
 
 const root = `${import.meta.env.BASE_URL}mummys-party/`;
 const asset = (path: string) => `${root}${path}`;
@@ -29,7 +29,8 @@ const draftScenes: Scene[] = draft.scenes.map((scene) => {
       const character = draft.characters.find((item) => item.id === member.character_id);
       if (!character?.image) return [];
       const base = toPreviewPath(character.image);
-      const path = member.pose ? `poses/${base.split('/').at(-1)?.replace('.png', '')}/${base.split('/').at(-1)?.replace('.png', '')}-${member.pose}.png` : base;
+      const pose = castPose(scene.id, member.character_id, member.pose);
+      const path = pose ? `poses/${base.split('/').at(-1)?.replace('.png', '')}/${base.split('/').at(-1)?.replace('.png', '')}-${pose}.png` : base;
       const left = member.slot === 'left' ? 8.5 : member.slot === 'right' ? 64.5 : 36.5;
       return [{ path, alt: character.id, left, bottom: 1, width: 27 }];
     }),

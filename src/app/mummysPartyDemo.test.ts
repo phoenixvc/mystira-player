@@ -131,8 +131,8 @@ describe("Mummy's Party draft", () => {
     expect(smoky.layers?.find((layer) => layer.id === 'smoke-ceiling')?.overlay).toBe(true);
     const shop = stageMummysParty(story.scenes.find((scene) => scene.id === 'q3')!);
     expect(shop.layers?.some((layer) => layer.id === 'smoke-alarm')).toBe(false);
-    expect(shop.layers?.find((layer) => layer.id === 'fire-poster')?.left).toBe(6);
-    expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'q1_find')!).layers?.find((layer) => layer.id === 'fire-poster')?.width).toBe(26);
+    expect(shop.layers?.find((layer) => layer.id === 'fire-poster')).toMatchObject({ left: 7.4, imageUrl: expect.stringMatching(/pieces\/fire-poster-rules\.png$/) });
+    expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'q1_find')!).layers?.find((layer) => layer.id === 'fire-poster')?.width).toBe(19);
     expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'max_s1_02_after')!).layers?.find((layer) => layer.id === 'paper-bats')?.left).toBe(14);
     // Safe state: the sofa is back in front of the fireplace.
     expect(stageMummysParty(story.scenes.find((scene) => scene.id === 'zoe_s1_02')!).layers?.find((layer) => layer.id === 'sofa')).toMatchObject({ left: 50.2, bottom: 21.7, width: 21.3, imageUrl: expect.stringMatching(/pieces\/sofa\.png$/) });
