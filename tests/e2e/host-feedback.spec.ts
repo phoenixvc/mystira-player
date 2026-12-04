@@ -49,7 +49,7 @@ test('a wrong try returns Host feedback in the speaker box, with both speakers a
 
 test('an unknown required capability shows the unsupported state and nothing to answer', async ({ page }) => {
   const unsupported = step('practice: first');
-  unsupported.presentation = { requires: ['speakers.bound@1', 'stage.shots@1'] };
+  unsupported.presentation = { requires: ['speakers.bound@1', 'stage.clock@1'] };
   await open(page, unsupported, unsupported);
   await expect(player(page).getByRole('alert')).toContainText('This part cannot be shown here yet');
   await expect(player(page).getByRole('button', { name: 'The jar' })).toHaveCount(0);

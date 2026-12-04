@@ -23,9 +23,9 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
   - [ ] 2.1 Expose the supported Capability list and honour `requires`
     - Blocked until Open decision S4 is settled with Spec 6
     - `stage.picture@1`, `stage.layers@1`, `stage.cast@1`, `stage.hotspots@1`, `audio.clips@1`; `stage.shots@1` only after task 3
-    - **Gates before `stage.shots@1` is added to `PLAYER_CAPABILITIES`** (recorded 2026-12-04; both must pass on the same head):
-      - **F3, media URLs:** the shared `MediaUrlSchema` from task 1.2 (Player #86, draft at `73ea60d`, posters included) is applied to the shot fields `media.shots[].imageUrl`, shot `layers`, `characters` and overlay narration, with integration tests. The staged-shots PR deliberately carries no shot-only URL rule.
-      - **F4, browser and axe:** the task 5.1 Playwright checks with axe on a staged hotspot scene through the custom element (commit `ff818a1`, branch `test/staged-shots-browser-f4`), stacked on the final staged-shots head, with exact-head checks run again.
+    - **Gates before `stage.shots@1` is added to `PLAYER_CAPABILITIES`** (recorded 2026-12-04). **Both met**, and `stage.shots@1` is reported by the capability PR that followed them (exact head reviewed by Jurie before merge):
+      - **F3, media URLs: met.** Player #86, merged as `2d4640f` on top of staged shots (#87, `1b616c1`), applies the shared `MediaUrlSchema` (posters included) to `media.shots[].imageUrl`, shot `layers`, `characters` and overlay narration, with an integration test in `src/schema/media-url.test.ts`.
+      - **F4, browser and axe: met.** Player #88, merged as `7bc664b`: `tests/e2e/staged-shots.spec.ts`, Playwright with axe through the custom element, passed at its exact head in CI, including the rejected-media-URL case.
     - An unknown or unsupported required Capability shows the Unsupported_State and notifies the Host with the scene ID and missing names
     - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.6_
   - [ ]* 2.2 Write tests for negotiation
@@ -62,7 +62,8 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
 - [ ] 4. Checkpoint - Ensure all tests pass
   - Ensure all tests pass, ask the user if questions arise.
 - [ ] 5. Acceptance
-  - [ ] 5.1 Add a synthetic staged-scene fixture and the Playwright checks
+  - [x] 5.1 Add a synthetic staged-scene fixture and the Playwright checks
+    - Done in Player #88 (`7bc664b`), every case below with axe; the capability PR then ran it against the shipped bundle and kept one case for an older Player that does not report `stage.shots@1`
     - One shot, several shots with hotspots on the last, a failed layer, a failed last-shot picture (choice list), an unknown required Capability, a malformed Step, more than three characters, a region outside the picture, a rejected media URL; axe on each
     - Invented names and generated images only; no copied Player art
     - Show a test plan for approval before writing any test file

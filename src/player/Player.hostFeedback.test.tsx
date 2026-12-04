@@ -184,7 +184,7 @@ describe('explicit silence', () => {
 describe('unsupported capabilities', () => {
   it('shows the unsupported state for an unknown required capability, tells the Host and submits nothing', async () => {
     const step = fixtureStep('practice: first');
-    step.presentation = { requires: ['speakers.bound@1', 'stage.shots@1'] };
+    step.presentation = { requires: ['speakers.bound@1', 'stage.clock@1'] };
     const respond = vi.fn();
     const { onError } = mount(step, respond);
     expect((await screen.findByRole('alert')).textContent).toContain('This part cannot be shown here yet');
@@ -210,7 +210,7 @@ describe('unsupported capabilities', () => {
     await waitFor(() => expect(spoken()).toEqual(['A jar is safe.']));
     first.unmount();
     const unknown = fixtureStep('result:');
-    unknown.presentation = { requires: ['stage.shots@1'] };
+    unknown.presentation = { requires: ['stage.clock@1'] };
     const onError = vi.fn();
     const bad = new BlazorInteropEngine({ invokeMethodAsync: vi.fn().mockResolvedValue({ step: unknown }) });
     render(<Player engine={bad} resumeSessionId="synthetic-session" initialGesture onError={onError} />);
@@ -220,7 +220,7 @@ describe('unsupported capabilities', () => {
   });
   it('through the Blazor adapter: a conflict whose current Step is unsupported replaces the stale scene with the unsupported state', async () => {
     const current = fixtureStep('practice: wrong try');
-    current.presentation = { requires: ['stage.shots@1'] };
+    current.presentation = { requires: ['stage.clock@1'] };
     const invokeMethodAsync = vi.fn()
       .mockResolvedValueOnce({ step: fixtureStep('practice: first') })
       .mockResolvedValueOnce({ error: { kind: 'conflict', message: 'Scene moved', currentStep: current } });
@@ -233,7 +233,7 @@ describe('unsupported capabilities', () => {
     expect(invokeMethodAsync).toHaveBeenCalledTimes(2);
   });  it('through the Blazor adapter: Play again that starts on an unsupported Step shows the unsupported state, not the old result', async () => {
     const unknown = fixtureStep('practice: first');
-    unknown.presentation = { requires: ['stage.shots@1'] };
+    unknown.presentation = { requires: ['stage.clock@1'] };
     const invokeMethodAsync = vi.fn().mockResolvedValueOnce({ step: fixtureStep('result:') }).mockResolvedValueOnce({ step: unknown });
     const onError = vi.fn();
     render(<Player engine={new BlazorInteropEngine({ invokeMethodAsync })} startRequest={request} initialGesture onError={onError} />);

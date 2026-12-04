@@ -59,7 +59,7 @@ It defines what a `Step` may carry for a staged scene, how each upstream contrac
 ### Requirement 4: Shots and cuts (Recommendation; the field is a PROPOSAL, timing is Open decision S1)
 **User Story:** As a Story author, I want my shots to appear in order with the right picture, pieces and characters, so that the scene looks as I staged it.
 #### Acceptance Criteria
-1. WHERE a Step node carries Shots (PROPOSAL Capability `stage.shots@1`), THE Player SHALL show them in array order, one at a time, starting with the first.
+1. WHERE a Step node carries Shots (Capability `stage.shots@1`), THE Player SHALL show them in array order, one at a time, starting with the first.
 2. EACH Step Shot SHALL carry its own picture (`imageUrl` and `alt`), and MAY carry its own Layers, Cast_Slot assignments and overlays. A field a Shot omits SHALL fall back to the node's own value of that field, never to the previous Shot's.
 3. AT a Cut, THE Player SHALL replace the whole picture, Layers and cast at once, with no interpolation of position, camera or tap targets, matching Stage Lab's cut rule.
 4. WHERE a Step does not require `stage.clock@1` (S1 was decided on 2026-12-04: timed cuts exist only under that Capability, as specified in the [shot-clock spec](../shot-clock/requirements.md)), THE Player SHALL change Shot only when the displayed line changes (by the child, or by a recorded clip ending as narration does on `dev`), or with an explicit Next shot control, and SHALL NOT change Shot on a timer.
