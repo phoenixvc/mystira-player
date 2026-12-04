@@ -8,7 +8,7 @@ Open the [live Player](https://dev.player.mystira.app/). Pumpkin Gate runs witho
 
 The [public GitHub repository](https://github.com/phoenixvc/mystira-player) contains the runnable source, bundled demo content, local setup, tests, and Kiro's versioned [steering, hooks, and specs](../.kiro/). A judge can clone and run this demo without Mystira credentials. The public Player is the entry; the private Story, Stage, Host, and Sluice work below explains how we are building toward a production pipeline.
 
-**Why it matters:** a child should be able to hear, see, and act on a lesson without the renderer holding their profile, scoring rules, or model credentials. The host decides the next `Step`; the Player renders it and reports the action. The local demo Engine supplies Steps from bundled fictional content, so the visible experience is testable even while private release and media services are unfinished.
+**Why it matters:** a child should be able to hear, see, and act on a lesson without giving the renderer a real child identity, check-answer keys, or model credentials. The host decides the next `Step` and scores checks; the Player renders it, handles local practice feedback, and reports the action. The local demo Engine supplies Steps from bundled fictional content, so the visible experience is testable even while private release and media services are unfinished.
 
 ## How this maps to the judging rubric
 
@@ -16,7 +16,7 @@ The [official rules](https://kiroween.devpost.com/rules) score five criteria equ
 
 | Criterion | What to inspect |
 | --- | --- |
-| **Potential impact** | The no-login demo addresses a real child and grown-up journey: profile choice, narrated story, and a shared check. The renderer keeps answers and child records outside its boundary. See the [PRD](./prd.md) and try both fictional profiles. Educator and real-child acceptance are not claimed. |
+| **Potential impact** | The no-login demo addresses a real child and grown-up journey: profile choice, narrated story, and a shared check. Check answer keys and scoring stay with the local Engine; practice answer data reaches the Player for immediate feedback. The demo uses invented children and no real child records. See the [PRD](./prd.md) and try both fictional profiles. Educator and real-child acceptance are not claimed. |
 | **Technological implementation** | Kiro's [build log](./kiro-writeup.md) shows which steering files, specs, hooks, reviews, and browser checks changed the implementation. The [Step contract work](https://github.com/phoenixvc/mystira-player/pull/73) validates what a host can send; [#81](https://github.com/phoenixvc/mystira-player/pull/81) centralizes region validation. |
 | **Design** | Try narration, keyboard and touch targets, the narrow layout, and the Halloween setting. [#47](https://github.com/phoenixvc/mystira-player/pull/47) and [#52](https://github.com/phoenixvc/mystira-player/pull/52) cover Read to Me and browser/accessibility checks; [#82](https://github.com/phoenixvc/mystira-player/pull/82) aligns taps with the painted picture at different aspect ratios. |
 | **Innovation / idea** | One public, embeddable Player can render a local demo or a host-supplied Step without importing Story's authoring, rights, or AI decisions. The private teams are testing the exact handoff rather than treating a preview URL as publication authority. |
