@@ -24,6 +24,8 @@ type Session = {
   scoredChecks: Set<string>;
   correctFirstTry: number;
   researchAnswer?: string;
+  /** Scene id whose teaching line is on screen after a wrong second try; the child taps Next to move on. */
+  teaching?: string;
   practicePreview?: boolean;
 };
 
@@ -145,6 +147,7 @@ export class LocalEngine implements Engine {
     const scoredChecks = new Set(session.scoredChecks);
     let correctFirstTry = session.correctFirstTry;
     let researchAnswer = session.researchAnswer;
+    let teaching = session.teaching;
     if (submission.answer.kind === 'back') {
       if (!current.canGoBack) throw new EngineError('conflict', 'Back navigation is not allowed from this scene.', current);
       nextIndex = session.history[session.history.length - 1]!;
@@ -166,14 +169,19 @@ export class LocalEngine implements Engine {
           checkAttempts.set(check.scene, 2);
           researchAnswer = this.answerLabel(current.node, submission.answer);
           nextIndex = check.research?.length ? session.sceneIds.indexOf(check.research[0]!) : session.index;
+        } else if (current.node.attempt === 2 && !correct && this.sceneAssessment(check.scene)?.second_try_wrong) {
+          teaching = check.scene;
+          nextIndex = session.index;
         } else nextIndex = this.indexAfterCheck(session.sceneIds, check.scene);
       } else if (current.node.type === 'research' && this.lastResearchScene(current.node.id)) {
         const owner = this.checkQuestions().find((question) => question.research?.includes(current.node.id));
         nextIndex = owner ? session.sceneIds.indexOf(owner.scene) : this.nextSceneIndex(session, submission.answer);
       } else nextIndex = this.nextSceneIndex(session, submission.answer);
-      nextHistory = [...session.history, session.index];
+      // The teaching step stays on the same scene, so it adds no history entry.
+      nextHistory = teaching && nextIndex === session.index && teaching !== session.teaching ? session.history : [...session.history, session.index];
+      if (session.teaching) teaching = undefined;
     }
-    const prospective = { ...session, index: nextIndex, history: nextHistory, version: session.version + 1, checkAttempts, scoredChecks, correctFirstTry, researchAnswer };
+    const prospective = { ...session, index: nextIndex, history: nextHistory, version: session.version + 1, checkAttempts, scoredChecks, correctFirstTry, researchAnswer, teaching };
     const next = this.toStep(prospective);
     session.index = nextIndex;
     session.history = nextHistory;
@@ -182,6 +190,7 @@ export class LocalEngine implements Engine {
     session.scoredChecks = scoredChecks;
     session.correctFirstTry = correctFirstTry;
     session.researchAnswer = researchAnswer;
+    session.teaching = teaching;
     session.responses.set(submission.answerRequestId, next);
     return next;
   }
@@ -211,6 +220,9 @@ export class LocalEngine implements Engine {
     return [...assessmentIds, ...(this.story.lesson.result ? [this.story.lesson.result.scene] : [])];
   }
 
+  private sceneAssessment(sceneId: string) {
+    return this.story.scenes.find((scene) => scene.id === sceneId)?.assessment;
+  }
   private checkQuestions() {
     return this.story.lesson?.checks?.flatMap((check) => check.questions) ?? [];
   }
@@ -312,11 +324,16 @@ export class LocalEngine implements Engine {
     const base = compileScene(scene, this.story, this.enabled, session.profileId, this.sequenceOrder(session.id, scene), this.staging?.(scene), this.unresolvedLines);
     const question = this.checkQuestions().find((item) => item.scene === scene.id);
     let node: Node = base;
-    if (question) {
+    if (question && session.teaching === scene.id && scene.assessment?.second_try_wrong) {
+      // Teaching step after a wrong second try: the scene's own line, then Next. It is not a check, so it carries
+      // feedback and no answer controls. correct is the only outcome the node schema allows with a Next-only step.
+      const teach = scene.assessment.second_try_wrong;
+      node = createNodeValidator(this.enabled).parse({ ...base, type: 'scene', interaction: { type: 'continue' }, task: undefined, feedback: { outcome: 'correct', lines: [{ speakerId: teach.speaker, text: teach.text }] } });
+    } else if (question) {
       const attempt = session.checkAttempts.get(scene.id) ?? 1;
-      // Demo-only limitation: the question text is the scene description. No approved short-question field exists in
-      // the Player's 2.1 schema yet, and q1 to q3 copy is unapproved; this is not a delivery v1 question.
-      node = createNodeValidator(this.enabled).parse({ ...base, type: 'check', question: { text: scene.description }, attempt, scored: attempt === 1, task: undefined });
+      const authored = scene.assessment?.question;
+      // Without an authored assessment.question the text is the scene description (demo-only stand-in, not a delivery v1 question).
+      node = createNodeValidator(this.enabled).parse({ ...base, type: 'check', question: authored ? { speakerId: authored.speaker, text: authored.text } : { text: scene.description }, attempt, scored: attempt === 1, task: undefined });
     } else if (scene.research) {
       node = createNodeValidator(this.enabled).parse({ ...base, type: 'research', step: scene.research.step, ...(scene.research.source ? { source: scene.research.source } : {}), ...(session.researchAnswer ? { yourAnswer: session.researchAnswer } : {}) });
     } else if (this.story.lesson?.result?.scene === scene.id) {
@@ -325,7 +342,7 @@ export class LocalEngine implements Engine {
     }
     return {
       sessionId: session.id, version: String(session.version), ageGroupId: session.ageGroupId,
-      players: session.players, node, canGoBack: node.type !== 'check' && node.type !== 'research' && !(node.type === 'result' && this.checkQuestions().length > 0) && session.history.length > 0,
+      players: session.players, node, canGoBack: node.type !== 'check' && node.type !== 'research' && !session.teaching && !(node.type === 'result' && this.checkQuestions().length > 0) && session.history.length > 0,
       progress: { done: node.type === 'result' ? session.sceneIds.length : session.index, total: session.sceneIds.length },
       ...(node.media.shots ? { presentation: { requires: ['stage.shots@1'] } } : {}),
     };
