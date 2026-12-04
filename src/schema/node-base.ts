@@ -1,8 +1,19 @@
 import { z } from 'zod';
-export const RegionSchema = z.union([
+const RegionShapeSchema = z.union([
   z.object({ shape: z.literal('rect'), x: z.number().min(0).max(1), y: z.number().min(0).max(1), w: z.number().min(0).max(1), h: z.number().min(0).max(1) }),
   z.object({ shape: z.literal('circle'), x: z.number().min(0).max(1), y: z.number().min(0).max(1), r: z.number().min(0).max(1) }),
 ]);
+/**
+ * The one rule for a tap region, as fractions of the picture (staged-scenes requirement 8.5): it has size and lies wholly
+ * inside the picture. The Player rejects anything else rather than clip or move it. Exact comparisons, as in
+ * `scripts/check-content.py` and the Story/Host bound validation (#5684), so every boundary agrees.
+ */
+export function regionInsidePicture(region: z.infer<typeof RegionShapeSchema>): boolean {
+  if (region.shape === 'rect') return region.w > 0 && region.h > 0 && region.x + region.w <= 1 && region.y + region.h <= 1;
+  return region.r > 0 && region.x - region.r >= 0 && region.y - region.r >= 0 && region.x + region.r <= 1 && region.y + region.r <= 1;
+}
+/** A tap region: hotspot spots, count targets and hub doors all parse through this, so they share one rule. */
+export const RegionSchema = RegionShapeSchema.refine(regionInsidePicture, { message: 'Region must have size and lie inside the picture' });
 export type Region = z.infer<typeof RegionSchema>;
 /** `speakerId` (capability `speakers.bound@1`) names who says a task or question; it must be one of the node's speakers. */
 export const NarrationSchema = z.object({ text: z.string(), audioUrl: z.string().optional(), speakerId: z.string().min(1).optional(), wordTimings: z.array(z.object({ word: z.string(), startMs: z.number(), endMs: z.number() })).optional() });
