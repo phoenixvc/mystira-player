@@ -8,6 +8,7 @@ import { StoryYamlSchema } from '../schema/story-yaml';
 import { stageMummysParty } from './mummysPartyStaging';
 import { applyMummysPartyDemoPlates } from './mummysPartyDemoPlates';
 import { attachMummysPartyVoices } from './mummysPartyVoices';
+import demoVoices from './mummysPartyDemoVoiceManifest.json';
 import { applyMummysPartyAfrikaans } from './mummysPartyAfrikaans';
 import { createMummysPartyLanguagePair, type LanguagePairLookup } from './mummysPartyLanguageStudy';
 
@@ -40,7 +41,8 @@ export async function loadLocalDemo(kind: 'pumpkin-gate' | 'mummys-party' = 'pum
     const authored = StoryYamlSchema.parse(parse(raw));
     languagePair = createMummysPartyLanguagePair(authored);
     const localized = locale === 'af' ? applyMummysPartyAfrikaans(authored) : authored;
-    story = applyMummysPartyDemoPlates(StoryYamlSchema.parse(resolveMummyMedia(attachMummysPartyVoices(localized, locale))));
+    const withDemoVoices = locale === 'en' ? attachMummysPartyVoices(localized, 'en', demoVoices.lines) : localized;
+    story = applyMummysPartyDemoPlates(StoryYamlSchema.parse(resolveMummyMedia(attachMummysPartyVoices(withDemoVoices, locale))));
   }
   // Unresolved demo behaviour (S8): a demo scene with no authored `lines` keeps its Narrator line from `description`,
   // with its clip, until that scene's content ruling arrives. Such a scene cannot publish (check-content.py --publication).
