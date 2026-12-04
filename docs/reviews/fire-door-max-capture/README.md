@@ -49,8 +49,30 @@ authored order: `max_s1_01`, `_after`, `max_s1_02`, `_after`, `max_s1_03`,
 `_after`, `max_s1_04`, `_after`, `max_s1_05`, `max_s2_06`, `_after`,
 `max_s2_07`, `_after`, `max_s2_08`, `_after`, `max_s2_09`, `_after`,
 `max_s2_10`, `max_s3_11`, `_after`, `max_s3_12`, `_after`, `max_s3_13`,
-`_after`, `max_s3_14`, `_after`, `max_s3_15`, `_after`, `max_end`. No plan or
-phone state was skipped or reused: consecutive states served distinct bytes.
+`_after`, `max_s3_14`, `_after`, `max_s3_15`, `_after`, `max_end`. Each scene
+served its own pinned bytes and no id repeated out of order.
+
+**On "no state skipped or reused":** byte-distinctness between consecutive
+plates is *not* evidence of a distinct visual state — every plate carries a
+unique burned-in scene label, so consecutive plates always differ in bytes. That
+check cannot fail and is not cited. Distinct states were established by eye
+instead, against Stage #5759's own row text, for seven of its thirteen rows:
+`max_s2_07` (room check), `max_s2_08` (garden by the lamp post), `max_s2_09`
+(line 4 struck, two-choice phone), `max_s3_14` (phone showing 121/112/211),
+`max_s3_14_after` (panic, dark phone), `max_s3_15` (Ghost worried, group
+present) and `max_s3_15_after` (red FIRE SERVICE ON OUR WAY, Ghost pleased). All
+seven matched. The other six slice rows were already served by #91, are
+unchanged here, and were re-proved by hash rather than by eye.
+
+**Answer rows at 390px.** Stage #5759 item 4 asks for ordered list rows of at
+least 48px. Measured across all 11 Max choice scenes: 32 answer rows, every one
+**48px or more** (one 70px two-line option), font 17.6px. Zero rows under 48px.
+
+**Requests.** A later 390px run added a `requestfailed` listener, since the
+first runs counted only HTTP 4xx/5xx. It recorded 12 aborted requests, all
+`net::ERR_ABORTED` on `opening_video.mp4` (5) and `end_video.mp4` (7) from skip
+and navigation — the behaviour the 2026-12-04 baseline trace already noted.
+**None on a layout JPG**, and still zero HTTP 4xx/5xx and zero console errors.
 
 **No duplicate cast.** Zero stage character buttons and zero
 `/poses/`, `/pieces/` or `/effects/` images on any plated scene, so nothing is
