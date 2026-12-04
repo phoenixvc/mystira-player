@@ -2339,6 +2339,14 @@ scenes:
   lines:
   - speaker: witch
     text: This is where I brew. Everything I need is close by!
+  assessment:
+    question:
+      speaker: ghost
+      text: Which one is a fire hazard?
+    second_try_wrong:
+      speaker: ghost
+      text: It is the recipe papers. Paper near heat can catch fire.
+      advance: next_button
   next_scene: null
   difficulty: null
   cast:
@@ -2617,6 +2625,14 @@ scenes:
   lines:
   - speaker: witch
     text: If there is a fire, where do we all meet?
+  assessment:
+    question:
+      speaker: ghost
+      text: Pick a meeting place.
+    second_try_wrong:
+      speaker: ghost
+      text: It is the well by the gate. Meet outside, away from the building.
+      advance: next_button
   next_scene: null
   difficulty: null
   cast:
@@ -2864,6 +2880,14 @@ scenes:
     text: BEEP! BEEP! BEEP!
   - speaker: witch
     text: Smoke! It is up by the ceiling!
+  assessment:
+    question:
+      speaker: ghost
+      text: What do you do?
+    second_try_wrong:
+      speaker: ghost
+      text: Crawl low to the door. Smoke goes up, so stay low.
+      advance: next_button
   next_scene: null
   difficulty: null
   cast:
