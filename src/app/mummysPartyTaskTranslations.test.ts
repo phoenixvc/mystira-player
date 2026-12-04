@@ -8,6 +8,8 @@ const story = parse(storyText) as { scenes: Array<{ id: string; task?: { text: s
 
 describe('provisional Fire Door task translations', () => {
   it('binds each task only to the exact current scene and English text', () => {
+    expect(Object.keys(taskCopy)).toHaveLength(35);
+    expect(Object.keys(taskCopy).sort()).toEqual(story.scenes.filter((scene) => scene.task).map((scene) => scene.id).sort());
     for (const [sceneId, entry] of Object.entries(taskCopy)) {
       const scene = story.scenes.find((item) => item.id === sceneId);
       expect(scene?.task?.text, sceneId).toBe(entry.en);
@@ -22,11 +24,11 @@ describe('provisional Fire Door task translations', () => {
     expect(JSON.stringify(taskCopy)).not.toMatch(/\.mp3|audioUrl|clipUrl|https?:\/\//i);
   });
 
-  it('does not invent translations for the three screenshot hazard tasks', () => {
+  it('includes the three screenshot hazard tasks from Story’s expanded handoff', () => {
     for (const sceneId of ['spot_corner', 'spot_backdoor', 'spot_lights']) {
       const scene = story.scenes.find((item) => item.id === sceneId);
       expect(scene?.task?.text).toBeTruthy();
-      expect(mummysPartyTaskTranslation(sceneId, scene!.task!.text)).toBeUndefined();
+      expect(Object.keys(mummysPartyTaskTranslation(sceneId, scene!.task!.text) ?? {})).toHaveLength(5);
     }
   });
 });
