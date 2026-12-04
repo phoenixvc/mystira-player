@@ -210,7 +210,7 @@ Fixture changes for #5667: add `question.speakerId` and `presentation.requires` 
 ## Open decisions
 | ID | Decision | Owner | Until decided |
 |---|---|---|---|
-| S1 | How shots advance: line-bound `fromLine`, child Next, marker-bound, or timed. | Jurie with Story owner | Line-bound or child Next only; never timed |
+| S1 | How shots advance: line-bound `fromLine`, child Next, marker-bound, or timed. **Decided 2026-12-04:** Jurie approved optional, child-started, pausable cuts between non-interactive shots, with no answer deadline or lost progress, only under `stage.clock@1` ([shot-clock spec](../shot-clock/requirements.md)); Story accepted. | Jurie with Story owner | Without `stage.clock@1`: line-bound or child Next only; never timed |
 | S2 | Whether a `stage.motion@1` Capability exists, and whether motion is projected by the Host or rendered by the Player. | Jurie, Stage Lab and Host owners | No motion; opening state only |
 | S3 | Whether effect and music cues ever move to the Player (`music="self"` is Player audio O4). | Host owner | Host-owned |
 | S4 | Shape of the Capability list and `requires`, and the unsupported event. Shared with Spec 6. | Player owner with Spec 6 | `EngineError('unsupported')` through `onError` |
