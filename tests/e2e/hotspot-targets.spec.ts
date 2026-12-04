@@ -74,10 +74,10 @@ async function toBackDoor(page: Page) {
   return table;
 }
 
-/** The umbrella is a wrong answer in this practice scene: the ladder's first message, not the sofa's reveal. */
+/** The umbrella is a wrong answer in this practice scene, not the armchair's reveal. */
 async function expectUmbrellaAnswer(page: Page) {
   await expect(page.getByText('Not yet. Try again.')).toBeVisible();
-  await expect(page.getByText('The sofa is blocking the door!')).toHaveCount(0);
+  await expect(page.getByText('The armchair is blocking the door!')).toHaveCount(0);
   await expect(page.getByRole('region', { name: 'Story player' }).getByRole('heading', { level: 1 })).toHaveText('The back door');
 }
 
@@ -88,14 +88,14 @@ test('laptop 1280x720 (the live failure size): the umbrella/sofa and sweets/cook
   const door = await targets(page);
   expect(door.list).toBe(true);
   // Where the old top-left-anchored 48 px umbrella target overlapped the sofa target, and the sofa took the tap.
-  const brolly = authored('spot_backdoor', 'The umbrella stand'), sofa = authored('spot_backdoor', 'The sofa');
+  const brolly = authored('spot_backdoor', 'The umbrella stand'), sofa = authored('spot_backdoor', 'The armchair');
   const left = Math.max(brolly.x * door.W, sofa.x * door.W), right = Math.min(brolly.x * door.W + Math.max(brolly.w * door.W, MIN_TARGET), (sofa.x + sofa.w) * door.W);
   const top = Math.max(brolly.y * door.H, sofa.y * door.H), bottom = Math.min(brolly.y * door.H + Math.max(brolly.h * door.H, MIN_TARGET), (sofa.y + sofa.h) * door.H);
   expect(right - left).toBeGreaterThan(0);
   expect(bottom - top).toBeGreaterThan(0);
   const stage = await page.locator('[aria-label="Story player"] img[src*="/mummys-party/layouts/"], [aria-label="Story player"] img[src*="party-room"]').evaluate((img) => { const s = img.parentElement!; const r = s.getBoundingClientRect(); return { x: r.left + s.clientLeft, y: r.top + s.clientTop }; });
   await page.mouse.click(stage.x + (left + right) / 2, stage.y + (top + bottom) / 2);
-  await expect(page.getByText('The sofa is blocking the door!')).toHaveCount(0);
+  await expect(page.getByText('The armchair is blocking the door!')).toHaveCount(0);
   await page.getByRole('group', { name: 'Choose an object' }).getByRole('button', { name: 'The umbrella stand' }).click();
   await expectUmbrellaAnswer(page);
 });
@@ -108,7 +108,7 @@ test('laptop 1920x1080: full-size targets fit, and a tap on the umbrella stand\'
   const door = await targets(page);
   expect(door.list).toBe(false);
   const umbrella = door.boxes.find((box) => box.label === 'The umbrella stand')!;
-  const sofa = door.boxes.find((box) => box.label === 'The sofa')!;
+  const sofa = door.boxes.find((box) => box.label === 'The armchair')!;
   expect(umbrella.y + umbrella.h).toBeLessThanOrEqual(sofa.y + 0.5);
   const button = page.getByRole('button', { name: 'The umbrella stand' });
   const box = (await button.boundingBox())!;

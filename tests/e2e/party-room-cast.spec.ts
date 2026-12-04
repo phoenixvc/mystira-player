@@ -75,7 +75,7 @@ for (const viewport of [{ width: 1920, height: 1080 }, { width: 1280, height: 72
     await expectGhostClear(page, 'The corner with the lamp');
     await solve(page, 'The lamp with the paper bats', 'The back door');
     await expectGhostClear(page, 'The back door');
-    await solve(page, 'The sofa', 'The wall with the party lights');
+    await solve(page, 'The armchair', 'The wall with the party lights');
     await expectGhostClear(page, 'The wall with the party lights');
     await solve(page, 'The socket', 'The room, made safe');
   });

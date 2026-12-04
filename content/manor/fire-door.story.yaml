@@ -311,6 +311,7 @@ scenes:
   type: choice
   description: The corner with the lamp
   active_character: ghost
+  lines: []
   task:
     text: Find the hazard in this corner. Tap it.
   objects:
@@ -401,6 +402,7 @@ scenes:
   type: choice
   description: The back door
   active_character: ghost
+  lines: []
   task:
     text: Find the hazard by the back door. Tap it.
   objects:
@@ -425,7 +427,7 @@ scenes:
     reveal:
       text: Just umbrellas for rainy days.
   - id: sofa
-    label: The sofa
+    label: The armchair
     geometry:
       bounds:
       - 0.823
@@ -433,7 +435,7 @@ scenes:
       - 0.177
       - 0.29
     reveal:
-      text: The sofa is blocking the door!
+      text: The armchair is blocking the door!
   next_scene: null
   difficulty: null
   cast:
@@ -458,7 +460,7 @@ scenes:
   - id: tap_sofa
     object_id: sofa
     verb: tap
-    choice: The sofa
+    choice: The armchair
     next_scene: spot_backdoor_after
   practice:
     answer:
@@ -496,6 +498,7 @@ scenes:
   type: choice
   description: The wall with the party lights
   active_character: ghost
+  lines: []
   task:
     text: Find the hazard by the lights. Tap it.
   objects:
@@ -2339,6 +2342,14 @@ scenes:
   lines:
   - speaker: witch
     text: This is where I brew. Everything I need is close by!
+  assessment:
+    question:
+      speaker: ghost
+      text: Which one is a fire hazard?
+    second_try_wrong:
+      speaker: ghost
+      text: It is the recipe papers. Paper near heat can catch fire.
+      advance: next_button
   next_scene: null
   difficulty: null
   cast:
@@ -2617,6 +2628,14 @@ scenes:
   lines:
   - speaker: witch
     text: If there is a fire, where do we all meet?
+  assessment:
+    question:
+      speaker: ghost
+      text: Pick a meeting place.
+    second_try_wrong:
+      speaker: ghost
+      text: It is the well by the gate. Meet outside, away from the building.
+      advance: next_button
   next_scene: null
   difficulty: null
   cast:
@@ -2864,6 +2883,14 @@ scenes:
     text: BEEP! BEEP! BEEP!
   - speaker: witch
     text: Smoke! It is up by the ceiling!
+  assessment:
+    question:
+      speaker: ghost
+      text: What do you do?
+    second_try_wrong:
+      speaker: ghost
+      text: Crawl low to the door. Smoke goes up, so stay low.
+      advance: next_button
   next_scene: null
   difficulty: null
   cast:
@@ -3148,6 +3175,17 @@ scenes:
   host_slot: end-cta
   metadata:
     creative_instruction: 'Pieces: fire-engine in the street outside the shop.'
+  result_feedback:
+    by_first_try_correct:
+      '0':
+        speaker: ghost
+        text: You found out every answer yourself. Now you know all three steps.
+      1-2:
+        speaker: ghost
+        text: You knew some straight away, and you found out the rest yourself.
+      '3':
+        speaker: ghost
+        text: You knew all three steps on the first try.
 lesson:
   id: fire_door
   title: How do you keep a party safe from fire?
