@@ -67,12 +67,12 @@ export const SceneYamlSchema = z.object({
     anchor: TextAsset.optional(), position_offset: z.array(z.number()).length(3).nullable().optional(),
     scale: z.number().min(0.01).max(100).nullable().optional(), facing: TextAsset.optional(), rotation_y_deg: z.number().nullable().optional(),
     bounds: z.array(z.number()).nullable().optional(),
-  }).strict().nullable().optional(), reveal: z.object({ text: z.string(), image: TextAsset.optional() }).strict().optional() }).strict()).optional(),
+  }).strict().nullable().optional(), reveal: z.object({ text: z.string(), image: TextAsset.optional(), audio: TextAsset.optional() }).strict().optional() }).strict()).optional(),
   practice: z.object({ answer: z.object({ branch: z.string().optional(), object: z.string().optional(), order: z.array(z.string()).min(3).max(5).optional(), parts: z.array(z.string()).optional() }).strict(), hint: z.object({ text: z.string(), audio: TextAsset.optional() }).strict().optional(), on_wrong: z.array(z.object({ text: z.string(), audio: TextAsset.optional() }).strict()).optional(), reveal_after: z.number().int().min(1).max(5).optional(), outcomes: z.record(z.string(), PracticeOutcomeYamlSchema).refine((value) => Object.keys(value).length > 0, 'Outcomes must not be empty').optional() }).strict().optional(),
   interaction: InteractionYamlSchema.optional(),
   research: z.object({ step: z.enum(['where', 'find', 'verify', 'use']), source: z.object({ kind: z.enum(['character', 'picture', 'clip', 'chart', 'page']), label: z.string() }).strict().optional() }).strict().optional(),
   assessment: z.object({
-    question: z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().trim().min(1) }).strict().optional(),
+    question: z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().trim().min(1), audio: TextAsset.optional() }).strict().optional(),
     second_try_wrong: z.object({ speaker: z.string().refine((value) => value.trim().length > 0), text: z.string().trim().min(1), advance: z.literal('next_button') }).strict().optional(),
   }).strict().optional(),
   result_feedback: z.object({

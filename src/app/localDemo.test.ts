@@ -18,6 +18,26 @@ describe('local demo bootstrap', () => {
     const bytes = readFileSync(resolve(process.cwd(), 'public/mummys-party/audio/en/demo-05-05-zoe_s3_07-lines-0-ghost.mp3'));
     expect(createHash('sha256').update(bytes).digest('hex').toUpperCase()).toBe('6A8A78BEEE11678DB5A643A8E6BC2C2D7239DF13859D1BAECCA9079F865B8A24');
   });
+  it('carries only the exact three selected reveal and question recordings', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ mode: 'local', demo: true, interactions: { enabled: ['choices', 'hotspots', 'sequence', 'inspect'] } }) }));
+    const demo = await loadLocalDemo('mummys-party');
+    const players = [{ type: 'Profile' as const, profileId: 'demo_zoe' }];
+    const table = await demo.engine.startSession({ activityId: demo.activityId, players, startNodeId: 'spot_table' });
+    expect(table.node.interaction.type).toBe('hotspots');
+    if (table.node.interaction.type !== 'hotspots') throw new Error('Expected table hotspots');
+    expect(table.node.interaction.spots.find((spot) => spot.id === 'lantern')?.reveal).toMatchObject({ text: 'A real candle! One bump and it tips.', audioUrl: '/mummys-party/audio/en/demo-03-03-spot_table-objects-lantern-reveal-ghost.mp3' });
+    expect(table.node.interaction.spots.filter((spot) => spot.id !== 'lantern').every((spot) => !spot.reveal?.audioUrl)).toBe(true);
+    let check = await demo.engine.startSession({ activityId: demo.activityId, players, startNodeId: 'assessment' });
+    if (check.node.id === 'assessment_intro') check = await demo.engine.respond(check.sessionId, { answerRequestId: 'voice-intro', version: check.version, nodeId: check.node.id, answer: { kind: 'continue' } });
+    expect(check.node.type).toBe('check');
+    if (check.node.type !== 'check') throw new Error('Expected Q1 check');
+    expect(check.node.question).toMatchObject({ speakerId: 'ghost', text: 'Which one is a fire hazard?', audioUrl: '/mummys-party/audio/en/demo-23-23-q1-assessment-question-ghost.mp3' });
+    const where = await demo.engine.respond(check.sessionId, { answerRequestId: 'voice-wrong', version: check.version, nodeId: check.node.id, answer: { kind: 'choice', choiceId: 'q1_b' } });
+    expect(where.node.interaction.type).toBe('hotspots');
+    if (where.node.interaction.type !== 'hotspots') throw new Error('Expected where hotspots');
+    expect(where.node.interaction.spots.find((spot) => spot.id === 'poster')?.reveal).toMatchObject({ text: 'The fire service made this poster. They know!', audioUrl: '/mummys-party/audio/en/demo-26-26-q1_where-objects-poster-reveal-ghost.mp3' });
+    expect(where.node.interaction.spots.filter((spot) => spot.id !== 'poster').every((spot) => !spot.reveal?.audioUrl)).toBe(true);
+  });
   it('loads the runtime config and plays the continue-only YAML path', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ mode: 'local', demo: true, interactions: { enabled: [] } }) }));
     const { engine, activityId } = await loadLocalDemo();

@@ -15,6 +15,14 @@
       "file": "demo-02-02-spot_table-task-text-ghost.mp3"
     },
     {
+      "sceneId": "spot_table",
+      "lineIndex": -3,
+      "objectId": "lantern",
+      "speaker": "ghost",
+      "text": "A real candle! One bump and it tips.",
+      "file": "demo-03-03-spot_table-objects-lantern-reveal-ghost.mp3"
+    },
+    {
       "sceneId": "spot_table_after",
       "lineIndex": 0,
       "speaker": "ghost",
@@ -148,6 +156,13 @@
       "file": "demo-22-22-q1-lines-0-witch.mp3"
     },
     {
+      "sceneId": "q1",
+      "lineIndex": -4,
+      "speaker": "ghost",
+      "text": "Which one is a fire hazard?",
+      "file": "demo-23-23-q1-assessment-question-ghost.mp3"
+    },
+    {
       "sceneId": "q1_where",
       "lineIndex": 0,
       "speaker": "ghost",
@@ -160,6 +175,14 @@
       "speaker": "ghost",
       "text": "Tap where to look.",
       "file": "demo-25-25-q1_where-task-text-ghost.mp3"
+    },
+    {
+      "sceneId": "q1_where",
+      "lineIndex": -3,
+      "objectId": "poster",
+      "speaker": "ghost",
+      "text": "The fire service made this poster. They know!",
+      "file": "demo-26-26-q1_where-objects-poster-reveal-ghost.mp3"
     }
   ]
 }

@@ -25,4 +25,23 @@ describe('Mummy’s Party voice manifest', () => {
     attachMummysPartyVoices(story, 'af', [{ sceneId: 'spot_corner', lineIndex: -1, speaker: 'ghost', text: 'Die hoek met die lamp', file: 'ghost-corner.mp3' }]);
     expect(story.scenes[0]?.media.audio).toBe('assets/audio/af/ghost-corner.mp3');
   });
+  it('binds reveal and question clips only to their exact object, speaker and text', () => {
+    const story = { scenes: [
+      { id: 'spot_table', active_character: 'ghost', objects: [
+        { id: 'lantern', reveal: { text: 'A real candle!', audio: undefined as string | undefined } },
+        { id: 'socket', reveal: { text: 'A real candle!', audio: undefined as string | undefined } },
+      ] },
+      { id: 'q1', assessment: { question: { speaker: 'ghost', text: 'Which one is a fire hazard?', audio: undefined as string | undefined } } },
+    ] };
+    attachMummysPartyVoices(story, 'en', [
+      { sceneId: 'spot_table', lineIndex: -3, objectId: 'socket', speaker: 'witch', text: 'A real candle!', file: 'wrong-speaker.mp3' },
+      { sceneId: 'spot_table', lineIndex: -3, objectId: 'lantern', speaker: 'ghost', text: 'Old text', file: 'stale.mp3' },
+      { sceneId: 'spot_table', lineIndex: -3, objectId: 'lantern', speaker: 'ghost', text: 'A real candle!', file: 'reveal.mp3' },
+      { sceneId: 'q1', lineIndex: -4, speaker: 'witch', text: 'Which one is a fire hazard?', file: 'wrong-question.mp3' },
+      { sceneId: 'q1', lineIndex: -4, speaker: 'ghost', text: 'Which one is a fire hazard?', file: 'question.mp3' },
+    ]);
+    expect(story.scenes[0]?.objects?.[0]?.reveal.audio).toBe('assets/audio/en/reveal.mp3');
+    expect(story.scenes[0]?.objects?.[1]?.reveal.audio).toBeUndefined();
+    expect(story.scenes[1]?.assessment?.question.audio).toBe('assets/audio/en/question.mp3');
+  });
 });

@@ -111,7 +111,7 @@ function buildInteraction(scene: SceneYaml, sequenceOrder?: string[]) {
         if (!bounds || bounds.length < 4) throw new EngineError('server', `Scene '${scene.id}' object '${branch.object_id}' has no rectangular bounds.`);
         const [x, y, w, h] = bounds;
         if (x === undefined || y === undefined || w === undefined || h === undefined) throw new EngineError('server', `Scene '${scene.id}' has invalid bounds.`);
-        return { id: branch.object_id, label: object.label ?? branch.choice, region: { shape: 'rect' as const, x, y, w, h }, ...(object.reveal ? { reveal: { text: object.reveal.text, ...(object.reveal.image ? { imageUrl: object.reveal.image } : {}) } } : {}) };
+        return { id: branch.object_id, label: object.label ?? branch.choice, region: { shape: 'rect' as const, x, y, w, h }, ...(object.reveal ? { reveal: { text: object.reveal.text, ...(object.reveal.image ? { imageUrl: object.reveal.image } : {}), ...(object.reveal.audio ? { audioUrl: object.reveal.audio } : {}) } } : {}) };
       });
       const outcomes = outcomesFor(scene, spots.map((spot) => spot.id), answer?.object, true);
       const local = answer?.object ? { correctId: answer.object, ...(feedbackFor(scene) ? { feedback: feedbackFor(scene) } : {}), ...(outcomes ? { outcomes } : {}) } : undefined;
