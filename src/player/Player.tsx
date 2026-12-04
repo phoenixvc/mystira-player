@@ -64,12 +64,19 @@ type Props = {
   hotspotAsChoices?: (sceneId: string) => boolean;
   locale?: 'en' | 'af';
   languagePair?: (sceneId: string, lineIndex: number, currentText: string, currentAudioUrl: string | undefined) => LanguagePair | undefined;
+  /** Reviewed or explicitly provisional demo task text, keyed to the exact source task. Never supplies audio. */
+  taskTranslation?: (sceneId: string, exactTaskText: string) => Partial<Record<TaskLanguage, string>> | undefined;
+  /** Story-reviewed idle copy for an exact task; wrong-answer hints never feed this surface. */
+  idleHint?: (sceneId: string, exactTaskText: string) => string | undefined;
   /**
    * The host's starting second language. An explicit value (including 'none') wins when the player starts;
    * when the host gives none, the child's choice from this browser session is restored, else none.
    */
   secondLanguage?: SecondLanguage;
 };
+
+type TaskLanguage = 'af' | 'de' | 'es-MX' | 'fr' | 'zu';
+const taskLanguageNames: Record<TaskLanguage, string> = { af: 'Afrikaans', de: 'Deutsch', 'es-MX': 'Español', fr: 'Français', zu: 'isiZulu' };
 
 const secondLanguageKey = 'mp:second-language';
 const secondLanguages: SecondLanguage[] = ['none', 'en', 'af', 'de'];
@@ -111,7 +118,7 @@ function sceneAudioPlan(node: Step['node']): SceneAudioPlan {
   });
 }
 
-export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, secondLanguage }: Props) {
+export function Player({ engine, startRequest, resumeSessionId, notesEnabled = false, isDemoMode = false, grownUpAuthorized = false, onStep, onAnswer, onError, onNarration, ref, theme = manorTheme, inheritTheme = false, muted = false, initialGesture = false, slotGuide = false, immersive = false, hotspotAsChoices, locale = 'en', languagePair, taskTranslation, idleHint, secondLanguage }: Props) {
   const afrikaans = locale === 'af';
   const onStepRef = useRef(onStep);
   onStepRef.current = onStep;
@@ -125,6 +132,17 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [unsupported, setUnsupported] = useState<{ sceneId: string | undefined }>();
   const [busy, setBusy] = useState(false);
   const [narration, setNarration] = useState<boolean>();
+  const [taskLanguage, setTaskLanguage] = useState<TaskLanguage | 'none'>('none');
+  const [idleHintVisible, setIdleHintVisible] = useState(false);
+  const [idleEpoch, setIdleEpoch] = useState(0);
+  const remindedVisits = useRef(new Set<string>());
+  const [pageVisible, setPageVisible] = useState(() => typeof document === 'undefined' || document.visibilityState !== 'hidden');
+  const markActivity = useCallback(() => { setIdleEpoch((epoch) => epoch + 1); setIdleHintVisible(false); }, []);
+  useEffect(() => {
+    const updateVisibility = () => { setPageVisible(document.visibilityState !== 'hidden'); setIdleEpoch((epoch) => epoch + 1); setIdleHintVisible(false); };
+    document.addEventListener('visibilitychange', updateVisibility);
+    return () => document.removeEventListener('visibilitychange', updateVisibility);
+  }, []);
   const [hasGesture, setHasGesture] = useState(initialGesture);
   // The same gate as automatic narration (pilot 8.1), read synchronously by media events: a gesture has happened in the Player.
   const gesture = useRef(initialGesture);
@@ -474,6 +492,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     setSequenceRevealId(undefined);
     setInspectRevealIds([]);
     setWrongMotion(false);
+    setTaskLanguage('none');
+    setIdleHintVisible(false);
     setHeld(undefined);
     setHeldReady(false);
     setHeldBlocked(false);
@@ -690,6 +710,24 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     void guide.play().catch(done);
   }, [step, muted, stopMedia, claim, foreground, pauseGuide]);
 
+  // A quiet, visit-scoped reminder. Only a Host-approved authored hint can be shown; task audio is replayed at most once.
+  // Interaction, a hidden tab, a new Step and unmount all cancel pending reminders.
+  useEffect(() => {
+    if (!step || busy || held || selected || wrongTries > 0 || !pageVisible || !step.node.task?.text || step.node.feedback || step.node.media.video) return;
+    const visitKey = JSON.stringify([step.sessionId, step.node.id, step.version]);
+    const approvedHint = idleHint?.(step.node.id, step.node.task.text)?.trim();
+    const hintTimer = approvedHint ? window.setTimeout(() => setIdleHintVisible(true), 12_000) : undefined;
+    const narrationOn = narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9');
+    const reminderTimer = step.node.task.audioUrl && narrationOn && !muted && hasGesture && !remindedVisits.current.has(visitKey)
+      ? window.setTimeout(() => {
+        const status = narrationSnapshot().status;
+        if (document.visibilityState === 'hidden' || busyRef.current || heldRef.current || guideClip.current || foreground.getSnapshot().holder || status === 'playing' || status === 'speaking' || (video.current && !video.current.paused)) return;
+        remindedVisits.current.add(visitKey);
+        playInstruction();
+      }, 25_000) : undefined;
+    return () => { if (hintTimer !== undefined) clearTimeout(hintTimer); if (reminderTimer !== undefined) clearTimeout(reminderTimer); };
+  }, [step, busy, held, selected, wrongTries, pageVisible, idleEpoch, idleHint, narration, muted, hasGesture, foreground, narrationSnapshot, playInstruction]);
+
   const choose = useCallback((value: Extract<Answer, { kind: 'choice' | 'hotspot' }>) => {
     if (!step || busyRef.current || held) return;
     if (stagedRef.current && shotIndexRef.current < lastRef.current) return;
@@ -893,6 +931,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       : { left: `${(spot.region.x - spot.region.r) * 100}%`, top: `${(spot.region.y - spot.region.r) * 100}%`, width: `${spot.region.r * 200}%`, height: `${spot.region.r * 200}%`, borderRadius: '50%' };
   };
   const young = step.ageGroupId === '1-2' || step.ageGroupId === '3-5';
+  const narrationEnabledNow = narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9');
   const lines = spokenLines(node);
   const currentLine = lines[lineIndex];
   // Narration, and everything that voices a line (comparison, word tools, the narration controls), follows the scene's plan.
@@ -920,10 +959,19 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const promptText = node.feedback?.outcome === 'correct' || feedbackSpeaking ? undefined : promptSource?.text;
   const promptAudio = node.type === 'check' ? undefined : node.task?.audioUrl;
   const promptSpeaker = promptSource?.speakerId ? node.speakers.find((item) => item.id === promptSource.speakerId) : undefined;
+  const approvedHintText = node.task?.text ? idleHint?.(node.id, node.task.text)?.trim() : undefined;
+  const taskTranslations = node.type !== 'check' && promptText ? taskTranslation?.(node.id, promptText) : undefined;
+  const availableTaskLanguages = (Object.keys(taskLanguageNames) as TaskLanguage[]).filter((language) => language !== locale && !!taskTranslations?.[language]?.trim());
+  const translatedTask = taskLanguage !== 'none' && availableTaskLanguages.includes(taskLanguage) ? taskTranslations?.[taskLanguage] : undefined;
   // The task prompt always sits below the stage, never over the picture (Yolandi, 2 December, screen-size rule 3).
   const prompt = promptText && <div className={styles.task}>
-    {promptSpeaker && <strong>{promptSpeaker.name}: </strong>}<span>{promptText}</span>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}>↻</button>}
+    <span className={styles.taskLead}>{afrikaans ? 'Jou beurt' : 'Your turn'}</span>
+    <div className={styles.taskMain}><div><p className={styles.taskText}>{promptSpeaker && <strong>{promptSpeaker.name}: </strong>}{promptText}</p></div>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel taak weer' : 'Replay task'}</span></button>}</div>
+    {idleHintVisible && approvedHintText && <p className={styles.idleHint} role="status"><strong>{afrikaans ? 'Wenk:' : 'Hint:'}</strong> {approvedHintText}</p>}
+    {availableTaskLanguages.length > 0 && <div className={styles.taskLanguage}><label><span aria-hidden="true">🌐</span> {afrikaans ? 'Tweede taal' : 'Second language'} <select value={availableTaskLanguages.includes(taskLanguage as TaskLanguage) ? taskLanguage : 'none'} onChange={(event) => setTaskLanguage(event.target.value as TaskLanguage | 'none')}><option value="none">{afrikaans ? 'Geen' : 'None'}</option>{availableTaskLanguages.map((language) => <option key={language} value={language}>{taskLanguageNames[language]}</option>)}</select></label>{translatedTask && <p><small>Demo translation · review pending</small><span lang={taskLanguage}>{translatedTask}</span></p>}</div>}
   </div>;
+  const showDialogue = !!currentLine && !(node.type === 'check' && currentLine.text === node.question.text);
+  const showLineControls = (lines.length > 1 && lineIndex < lines.length - 1) || !!(staged && shotIndex < lastShot);
   const assigned = new Set<string>();
   const characters = (staged ? staged.characters : node.characters).slice(0, 3).map((character) => {
     const position = assigned.has(character.position) ? slots.find((slot) => !assigned.has(slot))! : character.position;
@@ -948,7 +996,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (focusDeferred.current) { focusAfterCut.current = false; focusDeferred.current = false; }
   };
   const answerText = answerFeedback ? `${answerFeedback}${wrongTries % 2 === 0 ? '\u200B' : ''}` : undefined;
-  return <section className={`${styles.player} ${young ? styles.young : ''} ${immersive ? styles.immersive : ''}`} aria-label="Story player" style={{ ...(inheritTheme ? {} : themeStyle(theme)), '--mp-min-target': `${minTarget}px` } as CSSProperties} onPointerDownCapture={markGesture} onKeyDownCapture={markGesture} onFocusCapture={releaseDeferredFocus}>
+  return <section className={`${styles.player} ${young ? styles.young : ''} ${immersive ? styles.immersive : ''}`} aria-label="Story player" style={{ ...(inheritTheme ? {} : themeStyle(theme)), '--mp-min-target': `${minTarget}px` } as CSSProperties} onPointerDownCapture={() => { markGesture(); markActivity(); }} onKeyDownCapture={() => { markGesture(); markActivity(); }} onFocusCapture={releaseDeferredFocus}>
     <header className={styles.header}>
       <p className={styles.kicker}>Mystira · The Manor</p>
       <h1>{node.title ?? 'Story scene'}</h1>
@@ -979,13 +1027,21 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     </div>
     {videoFailed && <p role="status" className={styles.feedback}>{afrikaans ? 'Die video kon nie speel nie. Lees die toneel en gaan dan voort.' : 'The video could not play. Read the scene, then carry on.'}</p>}
     {prompt}
-    <div className={styles.dialogue}>
-      {/* Announce the line once, when it changes. The visible text below is not live, so moving the highlight cannot re-announce. */}
-      <p className={styles.announcer} aria-live="polite" aria-atomic="true">{currentLine && !(node.type === 'check' && currentLine.text === node.question.text) ? `${speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}: ${currentLine.text}` : ''}</p>
-      {staged && <p className={styles.announcer} aria-live="polite" aria-atomic="true" data-shot-announcer="">{shotAnnouncement}</p>}
-      {currentLine && !(node.type === 'check' && currentLine.text === node.question.text) && <><div className={styles.speaker}>{/* Keyed by picture: a new speaker gets a new element. Reusing one and changing its src keeps the browser painting the previous speaker's face until the new picture loads (Yolandi's desktop run, P6). */}{speaker?.avatarUrl && <img key={speaker.avatarUrl} src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={reading?.elapsedMs} durationMs={reading?.durationMs} readingClassName={styles.readingWord} wordClassName={styles.seekWord} onSeek={seekToWord} /></p></>}
-      {((lines.length > 1 && lineIndex < lines.length - 1) || (staged && shotIndex < lastShot)) && <div className={styles.lineControls}>{lines.length > 1 && lineIndex < lines.length - 1 && <button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button>}{staged && shotIndex < lastShot && <button type="button" disabled={!!held} onClick={nextPicture}>{afrikaans ? 'Volgende prent' : 'Next picture'}</button>}</div>}
-    </div>
+    {/* Keep announcements mounted when a silent scene has no dialogue card. */}
+    <p className={styles.announcer} aria-live="polite" aria-atomic="true">{showDialogue ? `${speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}: ${currentLine.text}` : ''}</p>
+    {staged && <p className={styles.announcer} aria-live="polite" aria-atomic="true" data-shot-announcer="">{shotAnnouncement}</p>}
+    {(showDialogue || showLineControls) && <div className={styles.dialogue}>
+      {showDialogue && <><div className={styles.speaker}>{/* Keyed by picture: a new speaker gets a new element. Reusing one and changing its src keeps the browser painting the previous speaker's face until the new picture loads (Yolandi's desktop run, P6). */}{speaker?.avatarUrl && <img key={speaker.avatarUrl} src={speaker.avatarUrl} alt="" />}<strong style={{ color: speaker?.colour }}>{speaker?.name ?? (afrikaans ? 'Verteller' : 'Narrator')}</strong></div><p><ReadalongText text={currentLine.text} words={readalongWords} elapsedMs={reading?.elapsedMs} durationMs={reading?.durationMs} readingClassName={styles.readingWord} wordClassName={styles.seekWord} onSeek={seekToWord} /></p></>}
+      {showDialogue && node.type !== 'check' && comparison && <div className={styles.languageBar}><label><span aria-hidden="true">🌐</span> {afrikaans ? 'Tweede taal' : 'Second language'} <select name="second-language" value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}><option value="none">{afrikaans ? 'Geen' : 'None'}</option>{(['en', 'af', 'de'] as const).filter((language) => language !== locale).map((language) => <option key={language} value={language}>{afrikaans ? { en: 'Engels', af: 'Afrikaans', de: 'Duits' }[language] : { en: 'English', af: 'Afrikaans', de: 'German' }[language]}</option>)}</select></label></div>}
+      {showLineControls && <div className={styles.lineControls}>{lines.length > 1 && lineIndex < lines.length - 1 && <button type="button" disabled={!!held} onClick={() => { if (!node.media.video) stopMedia(); setLineIndex((index) => index + 1); }}>{afrikaans ? 'Volgende sin' : 'Next sentence'}</button>}{staged && shotIndex < lastShot && <button type="button" disabled={!!held} onClick={nextPicture}>{afrikaans ? 'Volgende prent' : 'Next picture'}</button>}</div>}
+    </div>}
+    {comparison && comparedTo && <LanguageExplorer key={`language:${node.id}:${lineIndex}`} pair={comparison} locale={locale} second={comparedTo} ageGroupId={step.ageGroupId} muted={muted} onExplore={() => stopMedia()} registerStop={registerComparisonStop} />}
+    {standaloneWordTools && <WordTools key={`words:${node.id}:${lineIndex}`} items={standaloneWordTools} locale={locale} ageGroupId={step.ageGroupId} muted={muted} onStart={() => stopMedia()} registerStop={registerWordToolsStop} />}
+    {narrationAllowed && node.type !== 'terminal' && (lines.length > 0 || !!node.task?.audioUrl || node.interaction.type !== 'continue') && <div className={styles.audioTools} role="group" aria-label={afrikaans ? 'Klankkontroles' : 'Audio controls'}>
+      <button type="button" aria-pressed={narrationEnabledNow} onClick={() => { const next = !narrationEnabledNow; setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}><span aria-hidden="true">{narrationEnabledNow ? '🔊' : '🔇'}</span><span>{afrikaans ? narrationEnabledNow ? 'Vertelling aan' : 'Vertelling af' : narrationEnabledNow ? 'Narration on' : 'Narration off'}</span></button>
+      {lines.length > 0 && <button type="button" disabled={!!held} onClick={() => playLines(node.feedback ? 0 : lineIndex)}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel sin weer' : 'Replay line'}</span></button>}
+      {!muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={resumeNarration} onPlay={retryNarration} />}
+    </div>}
     {node.type === 'check' && <p role="status" className={styles.banner}>{node.attempt === 1 ? 'Only the first try counts' : 'This try does not count for the score'}</p>}
     {node.type === 'research' && node.yourAnswer && <p role="status" className={styles.banner}>You chose: {node.yourAnswer}</p>}
     {node.interaction.type === 'choices' && answerable && !held && <div data-answer-group="" className={`${styles.choices} ${wrongMotion ? styles.wrongMotion : ''}`} role="group" aria-label="Choices">{node.interaction.options.map((option) => <button key={option.id} type="button" className={reveal && node.interaction.type === 'choices' && node.interaction.local?.correctId === option.id ? styles.revealed : ''} aria-pressed={selected?.kind === 'choice' && selected.choiceId === option.id} disabled={busy} onClick={() => choose({ kind: 'choice', choiceId: option.id })}>{option.label}</button>)}</div>}
@@ -998,20 +1054,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     {answerable && feedback && <p role="status" className={styles.feedback}>{feedback}</p>}
     {held && !held.spot && <div className={styles.feedback} role="status"><p>{held.line.text}</p>{!heldReady && <button type="button" onClick={() => { stopMedia(); setHeldReady(true); }}>{afrikaans ? 'Gaan voort sonder klank' : 'Continue without audio'}</button>}{heldBlocked && !muted && <button type="button" onClick={() => heldPlay.current?.()}>{afrikaans ? 'Speel' : 'Play'}</button>}</div>}
     </div>
-    {languagePair && narrationAllowed && node.type !== 'check' && <div className={styles.languageBar}>
-      <label>{afrikaans ? 'Tweede taal' : 'Second language'} <select name="second-language" value={shownSecond} onChange={(event) => chooseSecond(event.target.value as SecondLanguage)}>
-        <option value="none">{afrikaans ? 'Geen' : 'None'}</option>
-        {(['en', 'af', 'de'] as const).filter((language) => language !== locale).map((language) => <option key={language} value={language}>{afrikaans ? { en: 'Engels', af: 'Afrikaans', de: 'Duits' }[language] : { en: 'English', af: 'Afrikaans', de: 'German' }[language]}</option>)}
-      </select></label>
-    </div>}
-    {comparison && comparedTo && <LanguageExplorer key={`language:${node.id}:${lineIndex}`} pair={comparison} locale={locale} second={comparedTo} ageGroupId={step.ageGroupId} muted={muted} onExplore={() => stopMedia()} registerStop={registerComparisonStop} />}
-    {standaloneWordTools && <WordTools key={`words:${node.id}:${lineIndex}`} items={standaloneWordTools} locale={locale} ageGroupId={step.ageGroupId} muted={muted} onStart={() => stopMedia()} registerStop={registerWordToolsStop} />}
     {node.type === 'result' && <aside className={styles.feedback} aria-label="Lesson result">{node.total > 0 && <p>{node.correctFirstTry} of {node.total} correct on the first try</p>}{node.key && <div className={styles.resultKey}>{node.key.iconUrl && !keyImageFailed ? <img src={node.key.iconUrl} alt="" onError={() => setKeyImageFailed(true)} /> : <span aria-hidden="true">✦</span>}<strong>{node.key.label}</strong></div>}</aside>}
     {node.type !== 'terminal' && <div className={styles.actions}>
-      <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}>{afrikaans ? 'Terug' : 'Back'}</button>
-      {narrationAllowed && <button type="button" aria-pressed={narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')} onClick={() => { const next = !(narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')); setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}>{afrikaans ? narration ? 'Vertelling aan' : 'Vertelling af' : narration ? 'Narration on' : 'Narration off'}</button>}
-      {narrationAllowed && lines.length > 0 && <button type="button" disabled={!!held} onClick={() => playLines(node.feedback ? 0 : lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
-      {narrationAllowed && !muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={resumeNarration} onPlay={retryNarration} />}
+      <button type="button" disabled={busy || !step.canGoBack} hidden={!step.canGoBack} onClick={() => void answer({ kind: 'back' })}><span aria-hidden="true">←</span> {afrikaans ? 'Terug' : 'Back'}</button>
       {node.type === 'result' ? startRequest && answerable && <button className={styles.next} data-answer-next="" type="button" disabled={busy} onClick={() => void playAgain()}>{afrikaans ? 'Speel weer' : 'Play again'}</button>
         : held ? <button className={styles.next} type="button" disabled={busy || !heldReady} onClick={() => void answer(held.answer, wrongTries)}>{afrikaans ? 'Volgende' : 'Next'}</button>
         : node.type === 'check' ? answerable ? <button className={styles.next} data-answer-next="" type="button" disabled={busy || !selected} onClick={() => { if (selected) void answer(selected); }}>That's my answer</button> : null
