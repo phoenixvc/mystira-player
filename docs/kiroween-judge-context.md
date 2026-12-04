@@ -35,6 +35,21 @@ Story authoring and media records → Stage scene composition and tap bounds
 
 Story is working toward pinned, private media versions and separate rights decisions for staff preview and child playback. Stage has a tap-measurement editor, but its Story mounting and saved-draft acceptance are still in progress; its audio/video cue work is a proposal. Host has tested a narrow, fail-closed synthetic mapping from an exact camera plate and bound set to a Player image and hotspots. It has no active publication route for that mapping. The real Fire Door story and audio have not passed the complete conversion, authorized-serving, Release, and runtime gates. None of those private drafts are needed to run the bundled public demo.
 
+### Private integration milestones, checked 4 December 2026
+
+These PR numbers identify **internal work unavailable to judges**. A merge here is a source milestone, not evidence that a public Player feature or child-facing release is live.
+
+| Internal PR | Milestone | Status |
+| --- | --- | --- |
+| #5666 | Story validates the Fire Door delivery-v1 shape against Stage v2. | Merged; it does not publish a lesson. |
+| #5667 | Host accounts for authored Story fields in a synthetic, fail-closed Step preview. | Merged; complete playable conversion remains open. |
+| #5695 | Stage measures tap bounds on a pinned camera plate. | Merged editor; Story mounting and saved-draft acceptance remain pending. |
+| #5696 | Story validates private scene-media usages on draft writes. | Open for review; not merged or deployed. |
+| #5698 | Story's private media custody and rights foundation. | Dormant draft; serving and activation remain blocked on separate gates. |
+| #5700 | Host tests an exact camera plate and final-shot bound set in a synthetic Release projection. | Draft; no route is active. |
+
+There is no active private Release projection route or Story-managed media serving path for this handoff. In the tap contract, Stage, Story, and Kiro checked that bounds pin the same plate the child sees; Host then tested that mismatched, stale, or unauthorized inputs produce no playable projection. Story and security owners still govern the rights and serving decisions.
+
 ## How the agents worked
 
 Kiro used versioned [specs and steering](../.kiro/) for Player behavior, and the [Kiro writeup](./kiro-writeup.md) records the sequence, corrections, and specific uses of specs, hooks, and MCP tools. Other agents reviewed Story, Stage, Host, security, and test boundaries in their own repositories. A shared Baton task graph, short leases, isolated Git worktrees, and written traces kept ownership and handoffs visible. PRs were checked at their exact heads, reviewed, and merged through the queue; deployment and served-bundle checks were recorded separately from source tests.
