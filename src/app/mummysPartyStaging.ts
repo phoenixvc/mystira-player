@@ -49,6 +49,11 @@ const mummyPhonePoses: Record<string, string> = {
   max_s3_14: 'phone-numbers', max_s3_15_after: 'phone-onourway',
 };
 
+/** The pose a cast member shows on a scene, including the mummy's phone-screen states; shared with the media preview. */
+export function castPose(sceneId: string, characterId: string, pose?: string | null): string | undefined {
+  return (characterId === 'mummy' ? mummyPhonePoses[sceneId] : undefined) ?? pose ?? undefined;
+}
+
 /** The scene fields staging reads, so the media preview can stage its draft scenes the same way. */
 export type StagedScene = {
   id: string;
@@ -86,11 +91,10 @@ export function stageMummysParty(scene: StagedScene): SceneStaging {
   }
   const plan = firePlanStates[scene.id];
   if (plan !== undefined) layers.unshift({ id: 'fire-plan', imageUrl: `${mediaRoot}plans/plan-${plan}.png`, alt: '', left: 0, bottom: 0, width: 100, height: 100 });
-  const phonePose = mummyPhonePoses[scene.id];
-  if (!phonePose) return { layers, imageForCast };
+  if (!mummyPhonePoses[scene.id]) return { layers, imageForCast };
   return {
     layers,
-    imageForCast: (imageUrl, pose) => imageForCast(imageUrl, /\/characters\/mummy\.png$/.test(imageUrl) ? phonePose : pose),
+    imageForCast: (imageUrl, pose) => imageForCast(imageUrl, /\/characters\/mummy\.png$/.test(imageUrl) ? castPose(scene.id, 'mummy', pose) : pose),
   };
 }
 
