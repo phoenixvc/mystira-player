@@ -10,7 +10,7 @@ export function attachMummysPartyVoices<T extends VoiceStory>(story: T, locale: 
     const scene = scenes.get(entry.sceneId);
     if (scene?.media?.video) continue;
     if (entry.lineIndex === -2) {
-      if (scene?.task?.text === entry.text && entry.speaker === 'guide' && !scene.task.audio) scene.task.audio = `assets/audio/${locale}/${entry.file}`;
+      if (scene?.task?.text === entry.text && (entry.speaker === 'guide' || entry.speaker === 'ghost') && !scene.task.audio) scene.task.audio = `assets/audio/${locale}/${entry.file}`;
       continue;
     }
     if (entry.lineIndex === -1) {

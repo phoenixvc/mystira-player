@@ -9,7 +9,7 @@
 .controls button[aria-pressed="true"] { background:#e8954a; color:#21112f; }
 .controls button:disabled { opacity:.5; cursor:not-allowed; }
 .profileChoices, .journeyChoices { align-items:center; }
-.journeyChoices { flex:1 1 100%; }
+.journeyChoices { flex:1 1 auto; }
 .journeyDivider { margin-inline-start:.5rem; font-size:.9rem; color:#f5e6d3; }
 @media (max-width:700px) {
   .controls { gap:.5rem; padding:.6rem; }

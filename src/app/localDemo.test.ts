@@ -1,5 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadLocalDemo } from './localDemo';
+import demoVoices from './mummysPartyDemoVoiceManifest.json';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -96,7 +97,10 @@ describe('local demo bootstrap', () => {
     expect(opening.node.lines[0]?.audioUrl).toBeUndefined();
     const table = await demo.engine.respond(opening.sessionId, { answerRequestId: 'voice-opening', version: opening.version, nodeId: opening.node.id, answer: { kind: 'continue' } });
     expect(table.node.id).toBe('spot_table');
-    expect(table.node.lines[0]?.audioUrl).toMatch(/\/mummys-party\/audio\/en\/ghost-[a-f0-9]+\.mp3$/);
+    const selected = demoVoices.lines.find((line) => line.sceneId === 'spot_table' && line.lineIndex === 0);
+    expect(selected?.speaker).toBe('ghost');
+    expect(table.node.lines[0]?.text).toBe(selected?.text);
+    expect(table.node.lines[0]?.audioUrl).toBe(`/mummys-party/audio/en/${selected?.file}`);
   });
 
   it.each(['demo_zoe', 'demo_max'])('plays the complete first lesson in Afrikaans for %s', async (profileId) => {

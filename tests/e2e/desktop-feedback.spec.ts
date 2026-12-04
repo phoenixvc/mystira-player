@@ -6,7 +6,6 @@ async function open(page: Page) {
   await page.setViewportSize({ width: 1920, height: 1080 });
   await page.goto('/?story=mummys-party');
 }
-const entry = (page: Page) => page.getByRole('combobox', { name: 'Entry point' });
 const start = (page: Page) => page.locator('section').getByRole('button', { name: /^Start / });
 
 test('characters with no reaction keep solid art, and every demo form field has a name', async ({ page }) => {
@@ -31,7 +30,7 @@ test('characters with no reaction keep solid art, and every demo form field has 
 
 test('sequence progress is announced but not shown on screen', async ({ page }) => {
   await open(page);
-  await entry(page).selectOption('sequence');
+  await page.getByRole('button', { name: 'Sequence', exact: true }).click();
   await start(page).click();
   const first = page.getByRole('list', { name: 'Remaining items' }).getByRole('button').first();
   await first.click();
@@ -43,7 +42,7 @@ test('sequence progress is announced but not shown on screen', async ({ page }) 
 
 test('inspect progress is announced but not shown on screen', async ({ page }) => {
   await open(page);
-  await entry(page).selectOption('inspect');
+  await page.getByRole('button', { name: 'Inspect', exact: true }).click();
   await start(page).click();
   const status = page.getByRole('status').filter({ hasText: /then choose Done|marked/ });
   await expect(status).toHaveCount(1);
@@ -53,8 +52,8 @@ test('inspect progress is announced but not shown on screen', async ({ page }) =
 
 test('the assessment entry starts with "Start assessment"', async ({ page }) => {
   await open(page);
-  await entry(page).selectOption('assessment');
+  await page.getByRole('button', { name: '2 · Assessment' }).click();
   await expect(start(page)).toHaveText('Start assessment');
-  await entry(page).selectOption('lesson');
+  await page.getByRole('button', { name: '1 · Lesson' }).click();
   await expect(start(page)).toHaveText('Start lesson');
 });

@@ -193,14 +193,13 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (!element || typeof element.scrollIntoView !== 'function' || typeof window === 'undefined') return;
     const box = element.getBoundingClientRect();
     if (box.bottom <= 0 || box.top >= window.innerHeight) element.scrollIntoView({ block: 'nearest' });
-    // On short landscape screens, adding feedback above a focused list option can push that option below the fold.
-    // Keep the child's last target visible without changing the authored hit region or moving feedback away.
-    if (window.innerHeight <= 450) {
-      const target = document.activeElement;
-      if (target instanceof HTMLElement && target.isConnected && target.closest('[data-answer-group]')) {
-        const below = target.getBoundingClientRect().bottom - window.innerHeight;
-        if (below > 0) window.scrollBy(0, below + 8);
-      }
+    // Feedback can push the selected list option below the fold in portrait as well as landscape.
+    // Scroll only as far as needed, while keeping the whole feedback line on screen.
+    const target = document.activeElement;
+    if (target instanceof HTMLElement && target.isConnected && target.closest('[data-answer-group]')) {
+      const below = target.getBoundingClientRect().bottom - window.innerHeight;
+      const roomAboveFeedback = Math.max(0, element.getBoundingClientRect().top - 8);
+      if (below > 0 && roomAboveFeedback > 0) window.scrollBy(0, Math.min(below + 8, roomAboveFeedback));
     }
   }, []);
   const [reveal, setReveal] = useState(false);
