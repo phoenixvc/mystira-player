@@ -116,7 +116,7 @@ ready ──clip plays / Play pictures──▶ running ──reaches last start
 any state ──Watch again──▶ ready (new run)          any state ──stopSequence / notFound / node change──▶ stopped
 ```
 
-A Host-visible state is emitted only on a change, so repeated pauses produce one `paused`.
+A Host-visible state is emitted only on a change, so repeated pauses produce one `paused`. The one exception is a seek: because the Host stops effects and pauses music on `seeked` and resumes only after `started` or `resumed`, every `seeked` after which playback continues is followed by `resumed`, even if the run was already running.
 
 | Machine transition | `mp-clock` state |
 |---|---|
@@ -124,7 +124,7 @@ A Host-visible state is emitted only on a change, so repeated pauses produce one
 | running → paused or held | `paused` |
 | paused or held → running | `resumed` |
 | running → decision | `decision` |
-| seek within a run | `seeked` (`cause: "seek"`) |
+| seek within a run, then playback continues (from running, paused or held; `NarrationPlayer.seek` plays the clip) | `seeked` (`cause: "seek"`), then `resumed` |
 | Watch again | `seeked` (`cause: "replay"`, new run) |
 | any → stopped | `stopped` |
 | ready → manual, held → manual | none |
@@ -232,7 +232,7 @@ H2 is a projection gate, not a Stage schema change in this PR. The better long-t
 
 ## Announcements and reduced motion (C5, requirement 8)
 
-- Version one makes no live announcement of a cut. The Shot's picture carries its own `alt`, which is updated in place. A screen-reader user who wants to hear each Shot can use the paused state and Next shot. Narration is the spoken channel, and a live region would talk over it.
+- Version one makes no live announcement of a cut. The Shot's picture carries its own `alt`, which is updated in place. A screen-reader user can pause at any Shot and read its picture's `alt`. Stepping by hand uses Next shot, which is offered before a run starts and while it is held (see Controls), not while paused. Narration is the spoken channel, and a live region would talk over it.
 - Cuts are instant replacements in every mode, so reduced motion changes nothing in the clock. It never shortens a Shot.
 
 ## Capability gate (C7)
