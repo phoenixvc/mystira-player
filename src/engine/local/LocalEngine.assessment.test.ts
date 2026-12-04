@@ -3,6 +3,7 @@ import { parse } from 'yaml';
 import { LocalEngine } from './LocalEngine';
 import { StoryYamlSchema, type StoryYaml } from '../../schema/story-yaml';
 import type { Step } from '../types';
+import { checkStep } from '../../schema/step';
 import pumpkinGate from '../../../content/manor/pumpkin-gate.story.yaml?raw';
 
 let SPEAKER = '';
@@ -32,9 +33,17 @@ describe('LocalEngine assessment wording', () => {
     const engine = new LocalEngine(fixture(), ['choices', 'hotspots']);
     const first = await begin(engine);
     expect(first.node).toMatchObject({ type: 'check', question: { speakerId: SPEAKER, text: 'Which one is a hazard?' } });
+    expect(first.presentation?.requires).toContain('speakers.bound@1');
+    expect(checkStep(first)).toMatchObject({ ok: true });
     const plain = await begin(new LocalEngine(StoryYamlSchema.parse(parse(pumpkinGate)), ['choices', 'hotspots']));
     expect(plain.node).toMatchObject({ type: 'check', question: { text: expect.any(String) } });
     expect((plain.node as { question: { speakerId?: string } }).question.speakerId).toBeUndefined();
+  });
+  it('declares bound questions alongside staged shots', async () => {
+    const engine = new LocalEngine(fixture(), ['choices', 'hotspots'], () => ({ shots: [{ id: 'first', imageUrl: '/first.png', alt: 'First picture' }] }));
+    const first = await begin(engine);
+    expect(first.presentation?.requires).toEqual(['stage.shots@1', 'speakers.bound@1']);
+    expect(checkStep(first)).toMatchObject({ ok: true });
   });
   it('sends a first wrong answer to the where-to-look step without scoring', async () => {
     const engine = new LocalEngine(fixture(), ['choices', 'hotspots']);

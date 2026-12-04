@@ -27,7 +27,7 @@ test('the speaker box never shows the previous speaker\'s picture while the next
   await page.getByRole('button', { name: 'Next', exact: true }).click();
   await solve(page, 'The corner with the lamp', 'The lamp with the paper bats');
   await page.getByRole('button', { name: 'Next', exact: true }).click();
-  await solve(page, 'The back door', 'The sofa');
+  await solve(page, 'The back door', 'The armchair');
 
   // P6: the mummy speaks first, with his own picture loaded.
   const speaker = page.locator('[aria-label="Story player"] [class*="_dialogue_"] [class*="_speaker_"]');

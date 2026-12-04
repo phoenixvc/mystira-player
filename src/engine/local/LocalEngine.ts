@@ -353,11 +353,16 @@ export class LocalEngine implements Engine {
         lines: selected ? [...base.lines, { speakerId: selected.speaker, text: selected.text }] : base.lines,
         ...(key?.image ? { key: { label: key.label, iconUrl: key.image } } : {}) });
     }
+    const requires = [
+      ...(node.media.shots ? ['stage.shots@1'] : []),
+      ...(node.feedback ? ['feedback.lines@1'] : []),
+      ...(node.task?.speakerId || (node.type === 'check' && node.question.speakerId) ? ['speakers.bound@1'] : []),
+    ];
     return {
       sessionId: session.id, version: String(session.version), ageGroupId: session.ageGroupId,
       players: session.players, node, canGoBack: node.type !== 'check' && node.type !== 'research' && !session.teaching && !(node.type === 'result' && this.checkQuestions().length > 0) && session.history.length > 0,
       progress: { done: node.type === 'result' ? session.sceneIds.length : session.index, total: session.sceneIds.length },
-      ...(node.media.shots ? { presentation: { requires: ['stage.shots@1'] } } : {}),
+      ...(requires.length ? { presentation: { requires } } : {}),
     };
   }
 
