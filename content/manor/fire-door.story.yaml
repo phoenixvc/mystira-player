@@ -374,6 +374,8 @@ scenes:
   practice:
     answer:
       object: lamp
+    hint:
+      text: Look for paper close to something hot.
   metadata:
     creative_instruction: 'Pieces: candle-battery in the pumpkin-lantern; paper-bats on the lamp; sofa against the back door; plugs-six in the socket.'
 - id: spot_corner_after
@@ -465,6 +467,8 @@ scenes:
   practice:
     answer:
       object: sofa
+    hint:
+      text: Could everyone use both ways out right now?
   metadata:
     creative_instruction: 'Pieces: candle-battery in the pumpkin-lantern; paper-bats on the wall; sofa against the back door; plugs-six in the socket.'
 - id: spot_backdoor_after
@@ -561,6 +565,8 @@ scenes:
   practice:
     answer:
       object: socket
+    hint:
+      text: Look at how many things are plugged in.
   metadata:
     creative_instruction: 'Pieces: candle-battery in the pumpkin-lantern; paper-bats on the wall; sofa clear of the back door; plugs-six in the socket.'
 - id: spot_lights_after
