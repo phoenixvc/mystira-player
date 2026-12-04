@@ -404,7 +404,7 @@ describe('LocalEngine staged shots', () => {
     expect(step.presentation).toBeUndefined();
   });
   it('rejects invalid staged shots as a server error, never repairing them', async () => {
-    const bad = new LocalEngine(story, ['choices'], () => ({ shots: [{ id: 'a', imageUrl: 'data:image/png;base64,AAAA', alt: 'A' }] }));
+    const bad = new LocalEngine(story, ['choices'], () => ({ shots: [{ id: 'a', imageUrl: '/a.png', alt: 'A' }, { id: 'a', imageUrl: '/b.png', alt: 'B' }] }));
     await expect(start(bad, 'base-profile')).rejects.toMatchObject({ kind: 'server' });
   });
 });

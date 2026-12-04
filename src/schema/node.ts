@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { InteractionSchema, type InteractionType } from './interactions';
-import { NarrationSchema, SceneBaseSchema, isForbiddenMediaScheme } from './node-base';
+import { NarrationSchema, SceneBaseSchema } from './node-base';
 export { RegionSchema, NarrationSchema } from './node-base';
 export type { Region } from './node-base';
 
@@ -33,7 +33,6 @@ function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
   if (!shots) return;
   const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['media', 'shots', ...path], message });
   if (node.media.video) issue([], 'A node with shots must not have a video');
-  if (node.type === 'result' && node.id === 'story-end') issue([], 'The story-end result node has its own completion view and cannot have shots');
   const ids = new Set<string>();
   let previous = 0;
   shots.forEach((shot, i) => {
@@ -47,10 +46,13 @@ function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
       else if (shot.fromLine >= node.lines.length) issue([i, 'fromLine'], 'fromLine must be below the number of lines');
       else previous = shot.fromLine;
     }
-    (shot.overlays ?? []).forEach((overlay, j) => { if (overlay.narration?.audioUrl && isForbiddenMediaScheme(overlay.narration.audioUrl)) issue([i, 'overlays', j, 'narration', 'audioUrl'], 'Shot overlay narration must be an https: or page-relative URL'); });
-    if (isForbiddenMediaScheme(shot.imageUrl)) issue([i, 'imageUrl'], 'Shot pictures must be https: or page-relative URLs');
-    (shot.layers ?? []).forEach((layer, j) => { if (isForbiddenMediaScheme(layer.imageUrl)) issue([i, 'layers', j, 'imageUrl'], 'Shot layers must be https: or page-relative URLs'); });
-    (shot.characters ?? []).forEach((character, j) => { if (isForbiddenMediaScheme(character.imageUrl)) issue([i, 'characters', j, 'imageUrl'], 'Shot characters must be https: or page-relative URLs'); });
+    // Ids inside one shot must be unique per kind: failure tracking and rendering key on them.
+    for (const [kind, items] of [['layers', shot.layers], ['characters', shot.characters], ['overlays', shot.overlays]] as const) {
+      const seen = new Set<string>();
+      (items ?? []).forEach((item, j) => { if (seen.has(item.id)) issue([i, kind, j, 'id'], `Duplicate ${kind.slice(0, -1)} id in shot ${shot.id}: ${item.id}`); seen.add(item.id); });
+    }
+    // Media URL policy (staged-scenes task 1.2, decision S5) is not applied here: Player #86 adds the shared
+    // MediaUrlSchema, and these shot fields adopt it before stage.shots@1 is reported.
   });
 }
 

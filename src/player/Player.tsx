@@ -22,6 +22,21 @@ import { useNarration } from './useNarration';
 import { NarrationControls } from './NarrationControls';
 import { holdsHotspots, reconcileShots, resolveShot, type ShotState } from './shots';
 
+/**
+ * True when a deferred focus move may take focus: nothing in the page or in the Player holds it. Inside a shadow root,
+ * `root.activeElement` is null while a Host control outside the Player is focused, so the page's own active element is
+ * checked too. A Player nested in another shadow root sees that outer host as active and never moves focus (fails closed).
+ */
+function focusIsFree(root: ParentNode & DocumentOrShadowRoot): boolean {
+  const page = root.ownerDocument ?? (root as Document);
+  const active = page.activeElement;
+  if (active && active !== page.body) {
+    if (!(typeof ShadowRoot !== 'undefined' && root instanceof ShadowRoot) || active !== root.host) return false;
+    return !root.activeElement;
+  }
+  return true;
+}
+
 /** What a Host can call on a mounted Player. */
 export type PlayerHandle = { pauseNarration: () => void };
 /** The `mp-narration` detail. State only: no text, URL, timing, language or answer. */
@@ -475,7 +490,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
 
   // Staged shots. Every hook here sits above the early returns and reads `step?.node`. The current shot is worked out
   // while rendering (shots.ts); a node without shots gives `undefined` and renders as it always has.
-  const visit = step ? `${step.sessionId}:${step.node.id}:${step.version}` : '';
+  // JSON-encoded, so no session, node or version text can make two different visits look alike.
+  const visit = step ? JSON.stringify([step.sessionId, step.node.id, step.version]) : '';
   const stagedShots = step?.node.media.shots;
   const nextShotState = reconcileShots(shotState, { shots: stagedShots, sessionId: step?.sessionId ?? '', nodeId: step?.node.id ?? '', version: step?.version ?? '', hasFeedback: step?.node.feedback !== undefined, lineIndex });
   if (nextShotState !== shotState) setShotState(nextShotState);
@@ -525,7 +541,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (heldListFocus.current && !tapLayerPendingRef.current) {
       const id = heldListFocus.current;
       heldListFocus.current = undefined;
-      if (root && (!root.activeElement || root.activeElement === document.body)) [...root.querySelectorAll<HTMLElement>('[data-tap-layer] [data-spot]')].find((element) => element.getAttribute('data-spot') === id)?.focus();
+      if (root && focusIsFree(root)) [...root.querySelectorAll<HTMLElement>('[data-tap-layer] [data-spot]')].find((element) => element.getAttribute('data-spot') === id)?.focus();
     }
     if (!focusAfterCut.current) return;
     if (tapLayerPendingRef.current) { focusDeferred.current = true; return; }
@@ -533,7 +549,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     focusAfterCut.current = false;
     focusDeferred.current = false;
     if (!root) return;
-    if (deferred && root.activeElement && root.activeElement !== document.body) return;
+    if (deferred && !focusIsFree(root)) return;
     const target = ['[data-tap-layer] button', '[data-answer-group] button:not(:disabled)', '[data-answer-next]:not(:disabled)', '[data-answer-group]']
       .map((selector) => root.querySelector<HTMLElement>(selector)).find((element) => element);
     target?.focus();
@@ -841,7 +857,9 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     : error ? <p role="alert">{error}</p> : <p role="status">Loading story…</p>}</section>;
   const node = step.node;
   const inspectParts = node.interaction.type === 'inspect' ? node.interaction.document.parts : [];
-  if (node.type === 'result' && node.id === 'story-end') {
+  // The plain completion view. A story-end node with shots takes the staged path below instead, as the approved
+  // design rules for end nodes: its shots show, and only "Play again" waits for the last shot.
+  if (node.type === 'result' && node.id === 'story-end' && !node.media.shots) {
     return <section className={styles.player} aria-label={afrikaans ? 'Storie voltooi' : 'Story complete'} style={inheritTheme ? undefined : themeStyle(theme)} onPointerDownCapture={markGesture} onKeyDownCapture={markGesture}>
       <h1>{afrikaans ? 'Die einde van die eerste les' : node.title ?? 'The End'}</h1><p>{afrikaans ? 'Jy het die eerste les voltooi.' : 'You reached the end of this path.'}</p>
       {node.total > 0 && <p>{node.correctFirstTry} of {node.total} correct on the first try</p>}
@@ -938,15 +956,15 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     <div className={styles.stageWrap}>
     <div ref={attachStage} className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && answerable && !hotspotsHold && !(event.target as HTMLElement).closest('button, [data-feedback-plate]')) { setAnswerFeedback(undefined); setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); } }}>
       {node.media.video && !held?.image && !videoFailed ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline preload="metadata" muted={muted} onError={onVideoError} onPlay={onVideoPlay} onPause={onVideoPause} onEnded={() => { onVideoEnded(); if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
-        : shownSrc && !pictureFailed ? <img key={staged?.id} className={styles.media} src={shownSrc} alt={held?.image?.alt ?? (staged ? (pictureReplaced ? node.media.alt ?? staged.alt : staged.alt) : node.media.alt) ?? ''} onError={() => (staged && !pictureReplaced && !held?.image ? markShotFailed(JSON.stringify(['picture', node.id, step.version, staged.id])) : setImageFailed(true))} onLoad={(event) => { const image = event.currentTarget; const src = image.getAttribute('src') ?? ''; setPlate((current) => current?.src === src && current.width === image.naturalWidth && current.height === image.naturalHeight ? current : { src, width: image.naturalWidth, height: image.naturalHeight }); }} />
+        : shownSrc && !pictureFailed ? <img key={JSON.stringify(['picture', staged?.id ?? null])} className={styles.media} src={shownSrc} alt={held?.image?.alt ?? (staged ? (pictureReplaced ? node.media.alt ?? staged.alt : staged.alt) : node.media.alt) ?? ''} onError={() => (staged && !pictureReplaced && !held?.image ? markShotFailed(JSON.stringify(['picture', node.id, step.version, staged.id])) : setImageFailed(true))} onLoad={(event) => { const image = event.currentTarget; const src = image.getAttribute('src') ?? ''; setPlate((current) => current?.src === src && current.width === image.naturalWidth && current.height === image.naturalHeight ? current : { src, width: image.naturalWidth, height: image.naturalHeight }); }} />
           : <div className={styles.mediaFallback} role="img" aria-label={staged && !held?.image ? staged.alt : imageFailed ? held?.image?.alt ?? node.media.alt ?? 'Scene image unavailable' : 'Scene artwork'}>✦</div>}
-      {(!node.media.video || videoFailed) && !held?.image && (staged ? staged.layers.filter((layer) => !failedShots.has(JSON.stringify(['layer', node.id, step.version, staged.id, layer.id]))) : node.media.layers)?.map((layer) => <img key={staged ? `${staged.id}:${layer.id}` : layer.id} className={`${styles.stageLayer} ${layer.overlay ? styles.stageOverlay : ''}`} src={layer.imageUrl} alt={layer.alt} onError={staged ? () => markShotFailed(JSON.stringify(['layer', node.id, step.version, staged.id, layer.id])) : undefined} style={{ left: `${layer.left}%`, bottom: `${layer.bottom}%`, width: `${layer.width}%`, height: layer.height ? `${layer.height}%` : undefined }} />)}
-      {characters.map((character) => <button className={`${styles.character} ${styles[character.position]} ${reaction === character.id ? styles.reaction : ''}`} key={staged ? `${staged.id}:${character.id}` : character.id} type="button" disabled={!character.reactions?.length} aria-label={`${character.alt}${character.reactions?.length ? ', react' : ''}`} onClick={() => { setReaction(character.id); playReaction(); if (reactionTimer.current) clearTimeout(reactionTimer.current); reactionTimer.current = setTimeout(() => setReaction(undefined), 450); }}><img src={character.imageUrl} alt="" /></button>)}
+      {(!node.media.video || videoFailed) && !held?.image && (staged ? staged.layers.filter((layer) => !failedShots.has(JSON.stringify(['layer', node.id, step.version, staged.id, layer.id]))) : node.media.layers)?.map((layer) => <img key={JSON.stringify(['layer', staged?.id ?? null, layer.id])} className={`${styles.stageLayer} ${layer.overlay ? styles.stageOverlay : ''}`} src={layer.imageUrl} alt={layer.alt} onError={staged ? () => markShotFailed(JSON.stringify(['layer', node.id, step.version, staged.id, layer.id])) : undefined} style={{ left: `${layer.left}%`, bottom: `${layer.bottom}%`, width: `${layer.width}%`, height: layer.height ? `${layer.height}%` : undefined }} />)}
+      {characters.map((character) => <button className={`${styles.character} ${styles[character.position]} ${reaction === character.id ? styles.reaction : ''}`} key={JSON.stringify(['cast', staged?.id ?? null, character.id])} type="button" disabled={!character.reactions?.length} aria-label={`${character.alt}${character.reactions?.length ? ', react' : ''}`} onClick={() => { setReaction(character.id); playReaction(); if (reactionTimer.current) clearTimeout(reactionTimer.current); reactionTimer.current = setTimeout(() => setReaction(undefined), 450); }}><img src={character.imageUrl} alt="" /></button>)}
       {node.interaction.type === 'roll' && answerable && <div className={`${styles.rollPanel} ${node.interaction.state === 'resolved' ? styles.rollResolved : ''}`} role="region" aria-label="Roll challenge" tabIndex={0} data-answer-group="">
         {node.interaction.state === 'ready' ? <><p>Time to test your luck!</p>{node.interaction.target && <p>Roll target <strong>{node.interaction.target}</strong> or higher</p>}<button type="button" disabled={busy} onClick={() => void answer({ kind: 'roll' })}>Roll</button></>
           : node.interaction.result && <div role="status"><p>You rolled <strong>{node.interaction.result.value}</strong>{node.interaction.target && <> vs {node.interaction.target}</>}</p><p>{node.interaction.result.message}</p></div>}
       </div>}
-      {(staged ? staged.overlays : node.overlays).map((overlay) => <span className={styles.overlayRegion} key={staged ? `${staged.id}:${overlay.id}` : overlay.id}><span className={styles.overlay} data-overlay tabIndex={0} style={{ left: `${overlay.anchor.x * 100}%`, top: `${overlay.anchor.y * 100}%`, transform: `translate(-${overlay.anchor.x * 100}%, -${overlay.anchor.y * 100}%)`, maxWidth: overlay.maxWidth ? `${overlay.maxWidth * 100}%` : undefined }}>{overlay.text}</span></span>)}
+      {(staged ? staged.overlays : node.overlays).map((overlay) => <span className={styles.overlayRegion} key={JSON.stringify(['overlay', staged?.id ?? null, overlay.id])}><span className={styles.overlay} data-overlay tabIndex={0} style={{ left: `${overlay.anchor.x * 100}%`, top: `${overlay.anchor.y * 100}%`, transform: `translate(-${overlay.anchor.x * 100}%, -${overlay.anchor.y * 100}%)`, maxWidth: overlay.maxWidth ? `${overlay.maxWidth * 100}%` : undefined }}>{overlay.text}</span></span>)}
       {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && answerable && <div className={styles.tapLayer} data-tap-layer="" style={tapBox && stageSize ? { left: `${tapBox.left / stageSize.width * 100}%`, top: `${tapBox.top / stageSize.height * 100}%`, width: `${tapBox.width / stageSize.width * 100}%`, height: `${tapBox.height / stageSize.height * 100}%` } : undefined}>{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} data-spot={spot.id} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}</div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
     </div>
@@ -992,7 +1010,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
       {narrationAllowed && <button type="button" aria-pressed={narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')} onClick={() => { const next = !(narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9')); setNarration(next); stopMedia(); if (!next && held) setHeldReady(true); if (next && !held) playLines(lineIndex); }}>{afrikaans ? narration ? 'Vertelling aan' : 'Vertelling af' : narration ? 'Narration on' : 'Narration off'}</button>}
       {narrationAllowed && lines.length > 0 && <button type="button" disabled={!!held} onClick={() => playLines(node.feedback ? 0 : lineIndex)}>{afrikaans ? 'Speel sin weer' : 'Replay line'}</button>}
       {narrationAllowed && !muted && <NarrationControls status={narrator.narration.status} afrikaans={afrikaans} onPause={narrator.pause} onResume={resumeNarration} onPlay={retryNarration} />}
-      {node.type === 'result' ? startRequest && <button className={styles.next} type="button" disabled={busy} onClick={() => void playAgain()}>Play again</button>
+      {node.type === 'result' ? startRequest && answerable && <button className={styles.next} data-answer-next="" type="button" disabled={busy} onClick={() => void playAgain()}>{afrikaans ? 'Speel weer' : 'Play again'}</button>
         : held ? <button className={styles.next} type="button" disabled={busy || !heldReady} onClick={() => void answer(held.answer, wrongTries)}>{afrikaans ? 'Volgende' : 'Next'}</button>
         : node.type === 'check' ? answerable ? <button className={styles.next} data-answer-next="" type="button" disabled={busy || !selected} onClick={() => { if (selected) void answer(selected); }}>That's my answer</button> : null
           : node.interaction.type === 'continue' ? answerable ? <button className={styles.next} data-answer-next="" type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Volgende' : 'Next'}</button> : null

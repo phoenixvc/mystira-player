@@ -39,13 +39,6 @@ export const StepShotSchema = z.object({
   fromLine: z.number().int().min(0).optional(),
 }).strict();
 export type StepShot = z.infer<typeof StepShotSchema>;
-/** Shot media must be `https:` or page-relative (staged-scenes 10.2): no `data:`, `blob:`, `http:`, other schemes or protocol-relative URLs. */
-export function isForbiddenMediaScheme(url: string): boolean {
-  const value = url.trim().toLowerCase();
-  if (value.startsWith('//')) return true;
-  const scheme = /^([a-z][a-z0-9+.-]*):/.exec(value);
-  return scheme !== null && scheme[1] !== 'https';
-}
 export const SceneBaseSchema = z.object({
   id: z.string(), title: z.string().optional(),
   media: z.object({ imageUrl: z.string().optional(), alt: z.string().optional(), video: z.object({ url: z.string(), posterUrl: z.string().optional(), onEnd: z.enum(['advance', 'stop']), skippable: z.boolean() }).optional(), layers: z.array(StageLayerSchema).optional(), shots: z.array(StepShotSchema).min(1).optional() }),

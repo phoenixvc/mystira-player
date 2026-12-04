@@ -38,7 +38,8 @@ export function reconcileShots(prev: ShotState | undefined, input: ShotInput): S
   const { shots, sessionId, nodeId, version, hasFeedback, lineIndex } = input;
   if (!shots) return undefined;
   const last = shots.length - 1;
-  const key = `${sessionId}:${nodeId}`;
+  // JSON-encoded so that no id text can make two different visits collide (a ':' join could).
+  const key = JSON.stringify([sessionId, nodeId]);
   if (!prev || prev.key !== key) return { key, version, index: hasFeedback ? last : 0, armed: false, cause: 'land' };
   if (prev.version !== version) return { key, version, index: last, armed: false, cause: 'land' };
   if (hasFeedback) return prev.index === last ? prev : { ...prev, index: last, cause: 'land' };

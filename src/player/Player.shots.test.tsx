@@ -417,3 +417,66 @@ describe('shots: focus after Next picture', () => {
     expect(document.activeElement).toBe(before);
   });
 });
+
+describe('shots: review regressions (Kiro pass)', () => {
+  const asset = (name: string) => `https://assets.example/shots/${name}.png`;
+  it('F1: a failed layer "b" on shot "a" never replaces a healthy shot "a:b" with the poster', async () => {
+    await mount(continueStep({ media: { imageUrl: asset('poster'), alt: 'The pumpkin patch', shots: [
+      { id: 'a', imageUrl: asset('a'), alt: 'Shot A', layers: [{ id: 'b', imageUrl: asset('fog'), alt: 'Fog B', left: 0, bottom: 0, width: 100 }] },
+      { id: 'a:b', imageUrl: asset('ab'), alt: 'Shot AB' },
+    ] } }));
+    fireEvent.error(screen.getByRole('img', { name: 'Fog B' }));
+    fireEvent.click(nextPicture()!);
+    expect(picture()?.getAttribute('src')).toBe(asset('ab'));
+    expect(picture()?.alt).toBe('Shot AB');
+  });
+  const ending = (id: string) => continueStep({ type: 'result', id, title: 'The end', ...({ correctFirstTry: 1, total: 1 } as Record<string, unknown>) });
+  it('F2: a story-end node with shots shows its first shot and Next picture, then reaches its last shot', async () => {
+    await mount(ending('story-end'));
+    expect(picture()?.getAttribute('src')).toBe(asset('gate'));
+    expect(nextPicture()).toBeTruthy();
+    toLast();
+    expect(picture()?.getAttribute('src')).toBe(asset('patch'));
+    expect(nextPicture()).toBeNull();
+  });
+  it.each(['story-end', 'lesson-result'])('offers Play again on a staged %s node only on its last shot', async (id) => {
+    await mount(ending(id));
+    expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+    fireEvent.click(nextPicture()!);
+    expect(screen.queryByRole('button', { name: 'Play again' })).toBeNull();
+    fireEvent.click(nextPicture()!);
+    expect(screen.getByRole('button', { name: 'Play again' })).toBeTruthy();
+  });
+  it('keeps the plain completion view for a story-end node without shots', async () => {
+    await mount(withNode({ type: 'result', id: 'story-end', title: 'The end', interaction: { type: 'continue' }, task: undefined, media: {}, ...({ correctFirstTry: 1, total: 1 } as Record<string, unknown>) }));
+    expect(screen.getByRole('region', { name: 'Story complete' })).toBeTruthy();
+    expect(nextPicture()).toBeNull();
+    expect(screen.getByRole('button', { name: 'Play again' })).toBeTruthy();
+  });
+  it('embedded: the last picture loading never takes focus from a Host control outside the shadow root', async () => {
+    vi.stubGlobal('matchMedia', () => ({ matches: false, addEventListener: () => {}, removeEventListener: () => {} }));
+    vi.spyOn(HTMLElement.prototype, 'clientWidth', 'get').mockReturnValue(800);
+    vi.spyOn(HTMLElement.prototype, 'clientHeight', 'get').mockReturnValue(400);
+    const hostButton = document.createElement('button');
+    hostButton.textContent = 'Host menu';
+    const host = document.createElement('div');
+    document.body.append(hostButton, host);
+    const shadow = host.attachShadow({ mode: 'open' });
+    const container = document.createElement('div');
+    shadow.append(container);
+    const step = clone();
+    const engine: Engine = { startSession: vi.fn().mockResolvedValue(step), resumeSession: vi.fn().mockResolvedValue(step), respond: vi.fn().mockResolvedValue(other) };
+    render(<Player engine={engine} startRequest={request} />, { container });
+    await waitFor(() => expect(shadow.querySelector('h1')?.textContent).toBe(step.node.title));
+    const inShadow = (name: string) => [...shadow.querySelectorAll('button')].find((button) => button.textContent === name);
+    fireEvent.click(inShadow('Next picture')!);
+    fireEvent.click(inShadow('Next picture')!);
+    await settle();
+    act(() => { hostButton.focus(); });
+    fireEvent.load(shadow.querySelector<HTMLImageElement>('img[class*="media"]')!);
+    await waitFor(() => expect(shadow.querySelector('[data-tap-layer]')).toBeTruthy());
+    expect(document.activeElement).toBe(hostButton);
+    hostButton.remove();
+    host.remove();
+  });
+});

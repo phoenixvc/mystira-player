@@ -124,9 +124,18 @@ describe('media.shots', () => {
   it('rejects shots on a node with a video', () => {
     expect(message(scene([shot('a')], { media: { shots: [shot('a')], video: { url: 'https://assets.example/v.mp4', onEnd: 'stop', skippable: true } } }))).toContain('must not have a video');
   });
-  it('rejects shots on the story-end result node', () => {
-    const result = { ...scene([shot('a')]), type: 'result' as const, id: 'story-end', correctFirstTry: 1, total: 1 };
-    expect(message(result)).toContain('story-end');
+  it('accepts shots on the story-end result node (it renders them; it is not rejected)', () => {
+    const result = { ...scene([shot('a'), shot('b')]), type: 'result' as const, id: 'story-end', correctFirstTry: 1, total: 1 };
+    expect(message(result)).toBe('ok');
+  });
+  it('rejects a duplicate layer, character or overlay id within one shot', () => {
+    const layer = (id: string) => ({ id, imageUrl: `https://assets.example/${id}.png`, alt: id, left: 0, bottom: 0, width: 10 });
+    const hero = (id: string, position: string) => ({ id, imageUrl: `https://assets.example/${id}.png`, alt: id, position });
+    const note = (id: string) => ({ id, text: id, anchor: { x: 0.5, y: 0.5 }, align: 'center', style: 'label' });
+    expect(message(scene([shot('a', { layers: [layer('x'), layer('x')] })]))).toContain('Duplicate layer id in shot a: x');
+    expect(message(scene([shot('a', { characters: [hero('h', 'left'), hero('h', 'right')] })]))).toContain('Duplicate character id in shot a: h');
+    expect(message(scene([shot('a', { overlays: [note('o'), note('o')] })]))).toContain('Duplicate overlay id in shot a: o');
+    expect(message(scene([shot('a', { layers: [layer('x')], characters: [hero('x', 'left')], overlays: [note('x')] })]))).toBe('ok');
   });
   it('rejects a duplicate shot id', () => { expect(message(scene([shot('a'), shot('a', { fromLine: 1 })]))).toContain('Duplicate shot id: a'); });
   it('rejects more than three characters and a repeated slot in a shot', () => {
@@ -143,13 +152,5 @@ describe('media.shots', () => {
   });
   it('allows fromLine 0 on the first shot with no lines', () => {
     expect(NodeSchema.safeParse(scene([shot('a', { fromLine: 0 })], { lines: [] })).success).toBe(true);
-  });
-  it('rejects data: and blob: URLs on a shot, its layers and its characters', () => {
-    expect(message(scene([shot('a', { imageUrl: 'data:image/png;base64,AAAA' })]))).toContain('https: or page-relative');
-    expect(message(scene([shot('a', { imageUrl: ' BLOB:https://assets.example/x' })]))).toContain('https: or page-relative');
-    expect(message(scene([shot('a', { layers: [{ id: 'l', imageUrl: 'data:image/png;base64,AAAA', alt: 'L', left: 0, bottom: 0, width: 10 }] })]))).toContain('layers');
-    expect(message(scene([shot('a', { characters: [{ id: 'c', imageUrl: 'blob:x', alt: 'C', position: 'left' }] })]))).toContain('characters');
-    expect(message(scene([shot('a', { imageUrl: 'http://assets.example/a.png' })]))).toContain('https: or page-relative');
-    expect(message(scene([shot('a', { imageUrl: '//assets.example/a.png' })]))).toContain('https: or page-relative');
   });
 });

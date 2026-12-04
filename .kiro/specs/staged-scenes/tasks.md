@@ -23,6 +23,9 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
   - [ ] 2.1 Expose the supported Capability list and honour `requires`
     - Blocked until Open decision S4 is settled with Spec 6
     - `stage.picture@1`, `stage.layers@1`, `stage.cast@1`, `stage.hotspots@1`, `audio.clips@1`; `stage.shots@1` only after task 3
+    - **Gates before `stage.shots@1` is added to `PLAYER_CAPABILITIES`** (recorded 2026-12-04; both must pass on the same head):
+      - **F3, media URLs:** the shared `MediaUrlSchema` from task 1.2 (Player #86, draft at `73ea60d`, posters included) is applied to the shot fields `media.shots[].imageUrl`, shot `layers`, `characters` and overlay narration, with integration tests. The staged-shots PR deliberately carries no shot-only URL rule.
+      - **F4, browser and axe:** the task 5.1 Playwright checks with axe on a staged hotspot scene through the custom element (commit `ff818a1`, branch `test/staged-shots-browser-f4`), stacked on the final staged-shots head, with exact-head checks run again.
     - An unknown or unsupported required Capability shows the Unsupported_State and notifies the Host with the scene ID and missing names
     - _Requirements: 2.3, 2.4, 3.1, 3.2, 3.3, 3.6_
   - [ ]* 2.2 Write tests for negotiation
@@ -35,6 +38,7 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - The interaction belongs to the last shot; Back and resume start at the first shot
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 6.1, 6.4_
   - [ ]* 3.2 Write component and property tests for shots
+    - Open: the generated (fast-check) property tests are not written. Example tests in `src/player/Player.shots.test.tsx`, `src/player/shots.test.ts` and `src/schema/node.test.ts` already cover each property for fixed cases (Property 6 in "shots: tap targets")
     - **Property 3: Shot fields fall back to the node, never to the previous shot**
     - **Property 4: Answers only on the last shot**
     - **Property 6: Tap targets sit only over their own picture**

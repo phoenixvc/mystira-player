@@ -5,24 +5,30 @@ import type { StepShot } from '../schema/node-base';
 const shot = (id: string, fromLine?: number, extra: Partial<StepShot> = {}): StepShot => ({ id, imageUrl: `https://assets.example/${id}.png`, alt: `Picture ${id}`, ...(fromLine === undefined ? {} : { fromLine }), ...extra });
 const three = [shot('a'), shot('b', 2), shot('c')];
 const input = (over: Partial<ShotInput> = {}): ShotInput => ({ shots: three, sessionId: 's1', nodeId: 'n1', version: '1', hasFeedback: false, lineIndex: 0, ...over });
-const state = (over: Partial<ShotState> = {}): ShotState => ({ key: 's1:n1', version: '1', index: 0, armed: true, cause: 'land', ...over });
+const state = (over: Partial<ShotState> = {}): ShotState => ({ key: JSON.stringify(['s1', 'n1']), version: '1', index: 0, armed: true, cause: 'land', ...over });
 
 describe('reconcileShots', () => {
   it('rule 1: no shots gives undefined', () => {
     expect(reconcileShots(state(), input({ shots: undefined }))).toBeUndefined();
   });
   it('rule 2: a first visit starts on the first shot, disarmed, as a landing', () => {
-    expect(reconcileShots(undefined, input())).toEqual({ key: 's1:n1', version: '1', index: 0, armed: false, cause: 'land' });
+    expect(reconcileShots(undefined, input())).toEqual({ key: JSON.stringify(['s1', 'n1']), version: '1', index: 0, armed: false, cause: 'land' });
   });
   it('rule 2: another node or session is a new visit', () => {
     expect(reconcileShots(state({ index: 2 }), input({ nodeId: 'n2' }))?.index).toBe(0);
     expect(reconcileShots(state({ index: 2 }), input({ sessionId: 's2' }))?.index).toBe(0);
   });
+  it('rule 2: ids containing ":" cannot make two different visits share a key', () => {
+    const first = reconcileShots(undefined, input({ sessionId: 'a:b', nodeId: 'c' }))!;
+    const moved = reconcileShots({ ...first, index: 2 }, input({ sessionId: 'a', nodeId: 'b:c' }))!;
+    expect(moved.key).not.toBe(first.key);
+    expect(moved.index).toBe(0);
+  });
   it('rule 2: a new visit to a node carrying Host feedback lands on the last shot', () => {
     expect(reconcileShots(undefined, input({ hasFeedback: true }))?.index).toBe(2);
   });
   it('rule 3: the same node with a new version lands on the last shot, disarmed', () => {
-    expect(reconcileShots(state({ index: 0 }), input({ version: '2' }))).toEqual({ key: 's1:n1', version: '2', index: 2, armed: false, cause: 'land' });
+    expect(reconcileShots(state({ index: 0 }), input({ version: '2' }))).toEqual({ key: JSON.stringify(['s1', 'n1']), version: '2', index: 2, armed: false, cause: 'land' });
   });
   it('rule 4: Host feedback moves to the last shot as a landing and keeps armed', () => {
     expect(reconcileShots(state({ index: 0, cause: 'cut' }), input({ hasFeedback: true }))).toEqual(state({ index: 2, cause: 'land' }));
