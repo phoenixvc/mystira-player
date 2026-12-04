@@ -79,14 +79,12 @@ describe('local demo bootstrap', () => {
     expect(step.node.interaction.type).toBe('inspect');
   });
 
-  it('keeps the unresolved demo narration on a Mummy’s Party scene with no authored lines, until its content ruling arrives (S8)', async () => {
+  it('keeps the authored silent research scene free of description narration', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ mode: 'local', demo: true, interactions: { enabled: ['choices', 'hotspots', 'sequence', 'inspect'] } }) }));
     const demo = await loadLocalDemo('mummys-party');
     const corner = await demo.engine.startSession({ activityId: demo.activityId, players: [{ type: 'Profile', profileId: 'demo_zoe' }], startNodeId: 'spot_corner' });
     expect(corner.node.id).toBe('spot_corner');
-    expect(corner.node.lines).toHaveLength(1);
-    expect(corner.node.lines[0]).toMatchObject({ speakerId: 'narrator', text: 'The corner with the lamp' });
-    expect(corner.node.lines[0]?.audioUrl).toContain('/mummys-party/audio/en/ghost-');
+    expect(corner.node.lines).toEqual([]);
   });
 
   it('serves generated Ghost audio on the first non-video Mummy’s Party scene', async () => {
@@ -109,7 +107,9 @@ describe('local demo bootstrap', () => {
     for (let index = 0; index < 12 && step.node.id !== 'story-end'; index++) {
       visited.push(step.node.id);
       expect(step.node.title).not.toMatch(/^The |^What changes$/);
-      if (step.node.id !== 'opening_video') {
+      if (step.node.lines.length === 0) {
+        expect(['opening_video', 'spot_corner', 'spot_backdoor', 'spot_lights']).toContain(step.node.id);
+      } else if (step.node.id !== 'opening_video') {
         const audio = step.node.lines[0]?.audioUrl;
         expect(audio).toMatch(/\/mummys-party\/audio\/af\/(ghost|mummy)-[a-f0-9]+\.mp3$/);
       }
