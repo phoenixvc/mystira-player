@@ -47,7 +47,7 @@
       "objects": {
         "coats": ["Die jasse aan die hake", "Net grillerige jasse."],
         "brolly": ["Die sambreelstaander", "Net sambrele vir reënerige dae."],
-        "sofa": ["Die bank", "Die bank versper die deur!"]
+        "sofa": ["Die leunstoel", "Die leunstoel versper die deur!"]
       }
     },
     "spot_backdoor_after": {

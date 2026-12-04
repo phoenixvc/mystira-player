@@ -374,8 +374,6 @@ scenes:
   practice:
     answer:
       object: lamp
-    hint:
-      text: Look for paper close to something hot.
   metadata:
     creative_instruction: 'Pieces: candle-battery in the pumpkin-lantern; paper-bats on the lamp; sofa against the back door; plugs-six in the socket.'
 - id: spot_corner_after
@@ -467,8 +465,6 @@ scenes:
   practice:
     answer:
       object: sofa
-    hint:
-      text: Could everyone use both ways out right now?
   metadata:
     creative_instruction: 'Pieces: candle-battery in the pumpkin-lantern; paper-bats on the wall; sofa against the back door; plugs-six in the socket.'
 - id: spot_backdoor_after
@@ -565,8 +561,6 @@ scenes:
   practice:
     answer:
       object: socket
-    hint:
-      text: Look at how many things are plugged in.
   metadata:
     creative_instruction: 'Pieces: candle-battery in the pumpkin-lantern; paper-bats on the wall; sofa clear of the back door; plugs-six in the socket.'
 - id: spot_lights_after
@@ -3181,6 +3175,17 @@ scenes:
   host_slot: end-cta
   metadata:
     creative_instruction: 'Pieces: fire-engine in the street outside the shop.'
+  result_feedback:
+    by_first_try_correct:
+      '0':
+        speaker: ghost
+        text: You found out every answer yourself. Now you know all three steps.
+      1-2:
+        speaker: ghost
+        text: You knew some straight away, and you found out the rest yourself.
+      '3':
+        speaker: ghost
+        text: You knew all three steps on the first try.
 lesson:
   id: fire_door
   title: How do you keep a party safe from fire?

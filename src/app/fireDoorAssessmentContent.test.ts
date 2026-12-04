@@ -23,6 +23,11 @@ describe('Fire Door assessment content supported by the current Player YAML', ()
       { question: { speaker: 'ghost', text: 'Pick a meeting place.' }, second_try_wrong: { speaker: 'ghost', text: 'It is the well by the gate. Meet outside, away from the building.', advance: 'next_button' } },
       { question: { speaker: 'ghost', text: 'What do you do?' }, second_try_wrong: { speaker: 'ghost', text: 'Crawl low to the door. Smoke goes up, so stay low.', advance: 'next_button' } },
     ]);
+    expect(scene('result').result_feedback?.by_first_try_correct).toEqual({
+      '0': { speaker: 'ghost', text: 'You found out every answer yourself. Now you know all three steps.' },
+      '1-2': { speaker: 'ghost', text: 'You knew some straight away, and you found out the rest yourself.' },
+      '3': { speaker: 'ghost', text: 'You knew all three steps on the first try.' },
+    });
   });
 
   it('keeps a second wrong answer in each question on an explicit teaching Next, then reaches result', async () => {
@@ -48,6 +53,7 @@ describe('Fire Door assessment content supported by the current Player YAML', ()
       await reply({ kind: 'continue' });
     }
     expect(step.node).toMatchObject({ id: 'result', type: 'result', correctFirstTry: 0, total: 3 });
+    expect(step.node.lines.at(-1)).toEqual({ speakerId: 'ghost', text: 'You found out every answer yourself. Now you know all three steps.' });
   });
 
   it('keeps the approved intro, three silent research tasks, and corrected Ghost lines', () => {
@@ -59,11 +65,11 @@ describe('Fire Door assessment content supported by the current Player YAML', ()
     for (const id of ['q1_find', 'q2_find', 'q3_find']) expect(scene(id).lines).toEqual([]);
     for (const id of ['spot_corner', 'spot_backdoor', 'spot_lights']) expect(scene(id).lines).toEqual([]);
     expect(scene('spot_table').lines?.[0]?.text).toBe('A fire hazard can start a fire, or trap us inside.');
-    expect(['spot_corner', 'spot_backdoor', 'spot_lights'].map((id) => scene(id).practice?.hint?.text)).toEqual([
-      'Look for paper close to something hot.',
-      'Could everyone use both ways out right now?',
-      'Look at how many things are plugged in.',
-    ]);
+    // Idle task reminders are a separate UI concern: practice.hint changes wrong-answer feedback.
+    for (const id of ['spot_corner', 'spot_backdoor', 'spot_lights']) {
+      expect(scene(id).practice?.hint).toBeUndefined();
+      expect(scene(id).practice?.on_wrong).toBeUndefined();
+    }
     expect(scene('q1_find').task?.text).toBe('Which rule fits the witch’s table? Tap it.');
     expect(scene('q2_find').task?.text).toBe('What do you ask her?');
     expect(scene('q3_find').task?.text).toBe('Where is the air better? Tap it.');
@@ -108,5 +114,6 @@ describe('Fire Door assessment content supported by the current Player YAML', ()
     if (resumed.node.type !== 'result') throw new Error('Assessment must end at result');
     expect(resumed.node.correctFirstTry).toBe(2);
     expect(resumed.node.total).toBe(3);
+    expect(resumed.node.lines.at(-1)).toEqual({ speakerId: 'ghost', text: 'You knew some straight away, and you found out the rest yourself.' });
   });
 });
