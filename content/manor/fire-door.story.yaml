@@ -945,8 +945,6 @@ scenes:
   description: The party
   active_character: ghost
   lines:
-  - speaker: narrator
-    text: BEEP! BEEP! BEEP!
   - speaker: ghost
     text: The smoke alarm! Smoke is coming from the kitchen!
   task:

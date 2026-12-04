@@ -1,10 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadLocalDemo } from './localDemo';
+import { createHash } from 'node:crypto';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import demoVoices from './mummysPartyDemoVoiceManifest.json';
 
 afterEach(() => vi.unstubAllGlobals());
 
 describe('local demo bootstrap', () => {
+  it('speaks the exact Ghost alarm line without narrating BEEP at zoe_s3_07', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ mode: 'local', demo: true, interactions: { enabled: ['choices', 'hotspots', 'sequence', 'inspect'] } }) }));
+    const demo = await loadLocalDemo('mummys-party');
+    const step = await demo.engine.startSession({ activityId: demo.activityId, players: [{ type: 'Profile', profileId: 'demo_zoe' }], startNodeId: 'zoe_s3_07' });
+    expect(step.node.id).toBe('zoe_s3_07');
+    expect(step.node.lines).toEqual([{ speakerId: 'ghost', text: 'The smoke alarm! Smoke is coming from the kitchen!', audioUrl: '/mummys-party/audio/en/demo-05-05-zoe_s3_07-lines-0-ghost.mp3' }]);
+    expect(step.node.lines.some((line) => /BEEP/i.test(line.text))).toBe(false);
+    const bytes = readFileSync(resolve(process.cwd(), 'public/mummys-party/audio/en/demo-05-05-zoe_s3_07-lines-0-ghost.mp3'));
+    expect(createHash('sha256').update(bytes).digest('hex').toUpperCase()).toBe('6A8A78BEEE11678DB5A643A8E6BC2C2D7239DF13859D1BAECCA9079F865B8A24');
+  });
   it('loads the runtime config and plays the continue-only YAML path', async () => {
     vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: async () => ({ mode: 'local', demo: true, interactions: { enabled: [] } }) }));
     const { engine, activityId } = await loadLocalDemo();

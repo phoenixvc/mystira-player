@@ -23,6 +23,13 @@
     },
     {
       "sceneId": "zoe_s3_07",
+      "lineIndex": 0,
+      "speaker": "ghost",
+      "text": "The smoke alarm! Smoke is coming from the kitchen!",
+      "file": "demo-05-05-zoe_s3_07-lines-0-ghost.mp3"
+    },
+    {
+      "sceneId": "zoe_s3_07",
       "lineIndex": -2,
       "speaker": "ghost",
       "text": "What do you do first?",
