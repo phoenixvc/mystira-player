@@ -41,7 +41,7 @@ describe('local demo bootstrap', () => {
       ['demo-03-03-spot_table-objects-lantern-reveal-ghost.mp3', '2058E7F6BC67A70BF3EDD5B2CB93F1F2CBFDE8D72801A8180A63E2CC4B214982'],
       ['demo-23-23-q1-assessment-question-ghost.mp3', 'B0D35B748D8E1C9D813582DBABB42D5CEF8EFCD150E69B7B896F0874971DB016'],
       ['demo-26-26-q1_where-objects-poster-reveal-ghost.mp3', 'DC4EA68DE875A4189568D783E34B1C0BC247510175236A175F1035461E94B20E'],
-    ]) {
+    ] as const) {
       const bytes = readFileSync(resolve(process.cwd(), 'public/mummys-party/audio/en', file));
       expect(createHash('sha256').update(bytes).digest('hex').toUpperCase()).toBe(hash);
     }
