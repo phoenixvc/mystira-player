@@ -13,10 +13,12 @@ const source = StoryYamlSchema.parse(parse(fireDoorYaml));
 const demo = applyMummysPartyDemoPlates(source);
 
 describe('owner-approved immediate demo plates', () => {
-  it('serves the exact 25 selected ZIP JPG bytes without adding cast, overlays or staged pieces', () => {
+  it('serves the exact 38 selected ZIP JPG bytes without adding cast, overlays or staged pieces', () => {
     const plates = demoPlateManifest.plates as Record<string, { zipEntry: string; sha256: string; width: number; height: number }>;
     expect(JSON.parse(readFileSync(resolve('public/mummys-party/layouts/manifest.json'), 'utf8'))).toEqual(demoPlateManifest);
-    expect(Object.keys(plates)).toHaveLength(25);
+    expect(Object.keys(plates)).toHaveLength(38);
+    const zoeSection1 = ['zoe_s1_02', 'zoe_s2_03', 'zoe_s2_03_after', 'zoe_s2_04', 'zoe_s2_04_after', 'zoe_s2_05', 'zoe_s2_05_after', 'zoe_s2_06', 'zoe_s3_07_after', 'zoe_s3_08', 'zoe_s3_09', 'zoe_s3_10_after', 'zoe_end'];
+    for (const sceneId of zoeSection1) expect(Object.keys(plates), sceneId).toContain(sceneId);
     for (const [sceneId, pin] of Object.entries(plates)) {
       const scene = demo.scenes.find((item) => item.id === sceneId);
       expect(scene, sceneId).toBeDefined();
