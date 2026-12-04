@@ -327,6 +327,7 @@ export class LocalEngine implements Engine {
       sessionId: session.id, version: String(session.version), ageGroupId: session.ageGroupId,
       players: session.players, node, canGoBack: node.type !== 'check' && node.type !== 'research' && !(node.type === 'result' && this.checkQuestions().length > 0) && session.history.length > 0,
       progress: { done: node.type === 'result' ? session.sceneIds.length : session.index, total: session.sceneIds.length },
+      ...(node.media.shots ? { presentation: { requires: ['stage.shots@1'] } } : {}),
     };
   }
 

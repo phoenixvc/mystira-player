@@ -1,14 +1,14 @@
 import { createNodeValidator, type Node } from '../../schema/node';
 import type { InteractionType } from '../../schema/interactions';
 import type { SceneYaml, StoryYaml } from '../../schema/story-yaml';
-import type { StageLayer } from '../../schema/node-base';
+import type { StageLayer, StepShot } from '../../schema/node-base';
 import { EngineError } from '../types';
 import { compileSceneTiming } from './timing';
 import { speechIntent, type UnresolvedLines } from './speechIntent';
 
 const FALLBACK_COLOUR = '#A9C0DC';
 
-export type SceneStaging = { layers?: StageLayer[]; imageForCast?: (imageUrl: string, pose?: string) => string };
+export type SceneStaging = { layers?: StageLayer[]; shots?: StepShot[]; imageForCast?: (imageUrl: string, pose?: string) => string };
 
 export function compileScene(scene: SceneYaml, story: StoryYaml, enabled: InteractionType[] = [], profileId?: string, sequenceOrder?: string[], staging?: SceneStaging, unresolvedLines: UnresolvedLines = 'silent'): Node {
   if (scene.type === 'roll' || scene.type === 'special' || (scene.media.stage3d != null && scene.media.image == null && scene.media.video == null)) {
@@ -57,6 +57,7 @@ export function compileScene(scene: SceneYaml, story: StoryYaml, enabled: Intera
       ...(scene.media.image ? { imageUrl: scene.media.image, alt: scene.title } : {}),
       ...(scene.media.video ? { video: { url: scene.media.video, onEnd: 'stop' as const, skippable: true } } : {}),
       ...(staging?.layers?.length ? { layers: staging.layers } : {}),
+      ...(staging?.shots?.length ? { shots: staging.shots } : {}),
     },
     characters: cast, speakers, lines, ...(task ? { task } : {}), overlays,
     ...(scene.exit_allowed === undefined ? {} : { exitAllowed: scene.exit_allowed }),

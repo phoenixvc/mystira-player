@@ -5,7 +5,7 @@ import type { Step } from '../engine/types';
 /**
  * Presentation capabilities this Player renders, named `<name>@<major>` (staged scenes spec, requirement 3). The first
  * five are what the Player has always rendered; the last two are the Host feedback contract (requirement 13).
- * `stage.shots@1` is not here: shots are not implemented.
+ * `stage.shots@1` is not here: shots are implemented but not reported (reported with S4 and acceptance task 5.1).
  */
 export const PLAYER_CAPABILITIES = ['stage.picture@1', 'stage.layers@1', 'stage.cast@1', 'stage.hotspots@1', 'audio.clips@1', 'feedback.lines@1', 'speakers.bound@1'] as const;
 export type Capability = `${string}@${number}`;
@@ -30,6 +30,8 @@ function impliedCapabilities(node: Record<string, unknown>): Capability[] {
   const needs: Capability[] = [];
   const has = (value: unknown, key: string) => typeof value === 'object' && value !== null && key in value;
   if ('feedback' in node && node.feedback !== undefined) needs.push('feedback.lines@1');
+  const media = node.media;
+  if (typeof media === 'object' && media !== null && 'shots' in media && (media as Record<string, unknown>).shots !== undefined) needs.push('stage.shots@1');
   if (has(node.task, 'speakerId') || has(node.question, 'speakerId')) needs.push('speakers.bound@1');
   return needs;
 }

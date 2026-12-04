@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { InteractionSchema, type InteractionType } from './interactions';
-import { NarrationSchema, SceneBaseSchema } from './node-base';
+import { NarrationSchema, SceneBaseSchema, isForbiddenMediaScheme } from './node-base';
 export { RegionSchema, NarrationSchema } from './node-base';
 export type { Region } from './node-base';
 
@@ -19,7 +19,38 @@ export type TerminalNode = z.infer<typeof TerminalNodeSchema>;
 
 /** Interactions that take an answer the child can try again after wrong feedback. */
 const ANSWERABLE = new Set<InteractionType>(['choices', 'hotspots', 'sequence', 'inspect', 'pattern', 'keypad', 'count']);
-function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
+function castIssues(characters: readonly { position: string }[], path: (string | number)[], ctx: z.RefinementCtx): void {
+  const slots = new Set<string>();
+  for (const character of characters) {
+    if (slots.has(character.position)) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: `Duplicate character slot: ${character.position}` });
+    slots.add(character.position);
+  }
+  if (characters.length > 3) ctx.addIssue({ code: z.ZodIssueCode.custom, path, message: 'A scene may have at most 3 characters' });
+}
+/** Cross-field rules for media.shots (staged scenes, shots). Nothing is clipped, sorted or repaired. */
+function addShotInvariants(node: Node, ctx: z.RefinementCtx): void {
+  const shots = node.media.shots;
+  if (!shots) return;
+  const issue = (path: (string | number)[], message: string) => ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['media', 'shots', ...path], message });
+  if (node.media.video) issue([], 'A node with shots must not have a video');
+  const ids = new Set<string>();
+  let previous = 0;
+  shots.forEach((shot, i) => {
+    if (ids.has(shot.id)) issue([i, 'id'], `Duplicate shot id: ${shot.id}`);
+    ids.add(shot.id);
+    if (shot.characters) castIssues(shot.characters, ['media', 'shots', i, 'characters'], ctx);
+    if (shot.fromLine !== undefined) {
+      if (i === 0) {
+        if (shot.fromLine !== 0) issue([i, 'fromLine'], 'The first shot may only start at line 0');
+      } else if (shot.fromLine <= previous) issue([i, 'fromLine'], 'fromLine must be greater than every earlier shot');
+      else if (shot.fromLine >= node.lines.length) issue([i, 'fromLine'], 'fromLine must be below the number of lines');
+      else previous = shot.fromLine;
+    }
+    if (isForbiddenMediaScheme(shot.imageUrl)) issue([i, 'imageUrl'], 'Shot pictures may not be data: or blob: URLs');
+    (shot.layers ?? []).forEach((layer, j) => { if (isForbiddenMediaScheme(layer.imageUrl)) issue([i, 'layers', j, 'imageUrl'], 'Shot layers may not be data: or blob: URLs'); });
+    (shot.characters ?? []).forEach((character, j) => { if (isForbiddenMediaScheme(character.imageUrl)) issue([i, 'characters', j, 'imageUrl'], 'Shot characters may not be data: or blob: URLs'); });
+  });
+}function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
   if ((node.type === 'terminal') !== (node.interaction.type === 'terminal')) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'type'], message: 'Terminal interaction is only valid on a terminal node' });
   if (node.interaction.type === 'roll') {
     if (node.interaction.state === 'resolved' && !node.interaction.result) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'result'], message: 'Resolved roll needs a result' });

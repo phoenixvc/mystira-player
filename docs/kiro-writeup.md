@@ -217,3 +217,4 @@ Moments worth showing, added as they happen:
 - Automated review caught two hook commands that looked right and would have done nothing useful.
 - The same agent rules, ported from two other agent systems, became steering files with different load behaviour (always, by file, by topic, on request).
 - Kiro withdrew two of its own public review claims after checking: one by reading the code a level higher, one by measuring the stage in a browser.
+- Staged-scenes task 3.1 (`media.shots`) was built through the feature pipeline: requirements, a design that went through review revisions, a plan, then the implementation. The new tests were left as a separate step waiting for an approved test plan.

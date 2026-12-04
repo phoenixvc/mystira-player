@@ -29,8 +29,8 @@ A future plan for the Player side of staged scenes, in order: validate every Ste
     - **Property 2: Unknown required capability never advances**
     - **Validates: Requirements 3.2, 3.6**
 - [ ] 3. Shots
-  - [ ] 3.1 Add `media.shots` to the node schema and render it
-    - Blocked until Open decision S1 is settled; until then only line-bound `fromLine` and an explicit Next shot control
+  - [x] 3.1 Add `media.shots` to the node schema and render it
+    - Open decision S1 is decided (#83): without `stage.clock@1`, shots change only on the line-bound `fromLine` or the explicit Next shot control, never on a timer
     - Cut replaces picture, layers and cast at once; shot fields fall back to the node, never to the previous shot; reduced motion makes cuts instant
     - The interaction belongs to the last shot; Back and resume start at the first shot
     - _Requirements: 4.1, 4.2, 4.3, 4.4, 4.5, 4.6, 4.7, 6.1, 6.4_
