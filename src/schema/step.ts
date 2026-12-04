@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { NodeSchema, type Node } from './node';
+import { MediaUrlSchema } from './media-url';
 import type { Step } from '../engine/types';
 
 /**
@@ -11,7 +12,7 @@ export const PLAYER_CAPABILITIES = ['stage.picture@1', 'stage.layers@1', 'stage.
 export type Capability = `${string}@${number}`;
 
 const CapabilitySchema = z.string().regex(/^[a-z][a-z0-9.-]*@[1-9][0-9]*$/, 'Capabilities are named <name>@<major>');
-const SessionPlayerSchema = z.object({ playerId: z.string(), type: z.enum(['Profile', 'Guest']), profileId: z.string().optional(), displayName: z.string(), avatarUrl: z.string().optional() });
+const SessionPlayerSchema = z.object({ playerId: z.string(), type: z.enum(['Profile', 'Guest']), profileId: z.string().optional(), displayName: z.string(), avatarUrl: MediaUrlSchema.optional() });
 const StepSchema = z.object({
   sessionId: z.string().min(1),
   version: z.string().min(1),
@@ -21,7 +22,7 @@ const StepSchema = z.object({
   node: z.unknown(),
   canGoBack: z.boolean().optional(),
   progress: z.object({ done: z.number().int().min(0), total: z.number().int().min(0) }).optional(),
-  prefetch: z.array(z.string()).optional(),
+  prefetch: z.array(MediaUrlSchema).optional(),
   presentation: z.object({ requires: z.array(CapabilitySchema) }).strict().optional(),
 });
 

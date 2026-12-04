@@ -1,13 +1,14 @@
 import { z } from 'zod';
 import { InteractionSchema, type InteractionType } from './interactions';
 import { NarrationSchema, SceneBaseSchema } from './node-base';
+import { MediaUrlSchema } from './media-url';
 export { RegionSchema, NarrationSchema } from './node-base';
 export type { Region } from './node-base';
 
 const SceneNodeSchema = z.object({ type: z.literal('scene'), interaction: InteractionSchema }).merge(SceneBaseSchema);
 const CheckNodeSchema = z.object({ type: z.literal('check'), question: NarrationSchema, interaction: InteractionSchema, attempt: z.union([z.literal(1), z.literal(2)]), scored: z.boolean() }).merge(SceneBaseSchema).extend({ task: z.never().optional(), reveal: z.never().optional() });
 const ResearchNodeSchema = z.object({ type: z.literal('research'), step: z.enum(['where', 'find', 'verify', 'use']), source: z.object({ kind: z.enum(['character', 'picture', 'clip', 'chart', 'page']), label: z.string() }).optional(), yourAnswer: z.string().optional(), interaction: InteractionSchema }).merge(SceneBaseSchema);
-const ResultNodeSchema = z.object({ type: z.literal('result'), correctFirstTry: z.number().int(), total: z.number().int(), key: z.object({ label: z.string(), iconUrl: z.string() }).optional(), interaction: InteractionSchema }).merge(SceneBaseSchema);
+const ResultNodeSchema = z.object({ type: z.literal('result'), correctFirstTry: z.number().int(), total: z.number().int(), key: z.object({ label: z.string(), iconUrl: MediaUrlSchema }).optional(), interaction: InteractionSchema }).merge(SceneBaseSchema);
 const TerminalNodeSchema = z.object({ type: z.literal('terminal'), interaction: InteractionSchema }).merge(SceneBaseSchema);
 const NodeUnionSchema = z.discriminatedUnion('type', [SceneNodeSchema, CheckNodeSchema, ResearchNodeSchema, ResultNodeSchema, TerminalNodeSchema]);
 export type Node = z.infer<typeof NodeUnionSchema>;
