@@ -4,14 +4,15 @@
 
 This design answers the open decisions in [requirements.md](./requirements.md) that the Player owns (C1, C2, C3, C5), records the Host and Story answers to C4, C6 and C8, and proposes fail-closed rules for the cases nobody can represent yet. It is a design for review. **Nothing here is implemented, `stage.clock@1` stays out of `PLAYER_CAPABILITIES`, and the S1 change and the product line still need the product owner's approval.** Implementation starts only after Story, Stage and Host have reviewed this design.
 
-The shape in one paragraph: one pure state machine holds the clock's position, run identity and fired cues. Its position comes from exactly one Time_Source at a time. With narration on, that is the one governing recorded clip, read through `NarrationPlayer`. With narration off or muted, or after the clip failed, it is a Silent_Clock that starts only on an explicit Play. The Shot on screen is a function of the position. The Element reports the clock through `mp-clock` and `mp-cue` events with run identity, and the Host can pause or stop the sequence but never start it. The first version accepts only the cases it can play exactly; everything else makes the Step invalid, and the Host must block projection instead of dropping data.
+The shape in one paragraph: one pure state machine holds the clock's position, run identity and fired cues. Its position comes from exactly one Time_Source at a time. With narration on, that is the one governing recorded clip, read through `NarrationPlayer`. With narration off or muted, or after the clip failed, it is a Silent_Clock that starts only on an explicit Play. **In the first version the Silent_Clock is only a mode of a valid, clip-bound Step:** every clocked Step names an authored recorded governing clip, and a Step with no governing clip is invalid. A clipless authored sequence needs its own Step shape and Story contract first. The Shot on screen is a function of the position. The Element reports the clock through `mp-clock` and `mp-cue` events with run identity, and the Host can pause or stop the sequence but never start it. The first version accepts only the cases it can play exactly; everything else makes the Step invalid, and the Host must block projection instead of dropping data.
 
 ## Sources
 
 - Player `dev` at `3dc5560` (PR #84; the code is unchanged since #82 `8b65da0`), read on 2026-12-04: `src/voice/NarrationPlayer.ts`, `src/voice/narrationMachine.ts`, `src/voice/audioClock.ts`, `src/voice/foregroundAudio.ts`, `src/element/mystira-player.tsx`, `src/schema/step.ts`, `src/schema/node-base.ts`, `src/engine/types.ts`.
 - Requirements in this spec, draft #83 at `531d035` (rebased onto `3dc5560` as `d5ef36d`), and the [staged-scenes design](../staged-scenes/design.md) (proposed `StepShot`, `fromLine`).
 - Owner answers on Player #83: Host [C4, C8 and event identity](https://github.com/phoenixvc/mystira-player/pull/83#issuecomment-7402328166) (comment 7402328166); Stage [C6, what Stage saves](https://github.com/phoenixvc/mystira-player/pull/83#issuecomment-7402333977) (comment 7402333977); Story [S1 direction and the governing-clip binding](https://github.com/phoenixvc/mystira-player/pull/83#issuecomment-7402371450) (comment 7402371450).
-- Stage's cue contract, `mystira-workspace` #5699 at `8901250e5`, which records the same Story and Host decisions and says the final-decision-shot cue is "not clock-projectable in the first slice". Story #5696 (open, `bb3d8c746`) has no `line_id` or `stage_clock_bindings[]` yet.
+- Stage's cue contract, `mystira-workspace` #5699 at `8901250e5`, which records the same Story and Host decisions and says the final-decision-shot cue is "not clock-projectable in the first slice". Story #5696 merged to workspace `dev` on 2026-12-04 (`46af35953`); its diff adds no `line_id` or `stage_clock_bindings[]`.
+- Owner reviews of this design at `9c7d3e3`: Story ([comment 7403810213](https://github.com/phoenixvc/mystira-player/pull/83#issuecomment-7403810213)), Host (review 6184630705) and Stage (review 6184638767, with line comments 4796428667, 4796429902 and 4796431422). The changes they asked for are applied below and listed under "Review changes".
 
 ## Verified current behaviour
 
@@ -135,12 +136,12 @@ type ClockIdentity = {
   nodeId: string;
   stepVersion: string;   // Step.version
   runId: string;         // opaque; new on node entry, Back or resume, and Watch again
-  clockEpoch: number;    // integer; per Element, increases on every seek, replay or reset, never reused
+  clockEpoch: number;    // integer; per Element, increases on every seek and every Watch again, never reused
 };
 
 type MpClockDetail = ClockIdentity & (
   | { state: 'started' | 'paused' | 'resumed' | 'decision' | 'stopped'; atMs: number }
-  | { state: 'seeked'; cause: 'seek' | 'replay' | 'reset'; fromMs: number; atMs: number }
+  | { state: 'seeked'; cause: 'seek' | 'replay'; fromMs: number; atMs: number }
 );
 
 type MpCueDetail = ClockIdentity & { cueId: string; atMs: number };
@@ -151,11 +152,18 @@ type MpCueDetail = ClockIdentity & { cueId: string; atMs: number };
 - **Cue crossing.** During forward playback from position `p0` to `p1` within one epoch, the Player fires every cue not yet fired in this run with `p0 < atMs <= p1`, in Step order. At `started` the run's `p0` is treated as just below 0, so a cue at 0 fires right after `started`. Each `(runId, cueId)` fires at most once.
 - **Seeks.** A seek never resets the run's fired set. A cue skipped by a forward seek does not fire then, and a cue at exactly the landing position does not fire either. A later forward crossing of a cue that has not fired may fire it once.
 - **Order on a jump.** `seeked` is dispatched synchronously first, then `started` or `resumed` when playback continues, then any cues. No cue precedes `seeked` at the new position. For Watch again, `seeked` already carries the new `runId` and a new epoch; `fromMs` is the old run's last position and `atMs` is 0.
-- `cause: 'reset'` is in the enum because Host listed it. The first version does not emit it. Host and Player should agree whether to keep it or remove it.
+- There is no `cause: 'reset'` in version one. No transition emits it, so Host asked for it to be removed rather than left undefined. Back and resume start a new run with `started`, not a `seeked`.
+- Host has agreed (review 6184630705) that Watch again's `seeked` carries the new `runId` and epoch, that `paused` covers a clip that ends early or fails, and that Next shot ends timed emission for the run.
 - No separate `replayed` state. `seeked` with `cause: 'replay'` covers it.
 - **Node change.** Before `mp-node-enter` for a new node, the Player emits `stopped` for a run that has started and not reached `decision`. After `decision`, nothing more is emitted for that run. No event is emitted on unmount, because a detached element's events do not reach the Host's listeners; the Host treats its own unmount as stop.
 - `mp-narration` keeps its shipped behaviour for the governing clip. The Host must not rely on the relative order of `mp-narration` and `mp-clock`; cue effects follow `mp-clock`.
 - **Host reconciliation** (Host's answer, recorded for review, not Player behaviour): on `seeked` the Host stops all cue effects at once and pauses or stops music, computes the destination music interval privately, and resumes only after `started` or `resumed` and its own gates. `paused` stops one-shots and pauses music. `stopped`, node or Step change, mute, unmount, session end, `notFound` and takedown stop both. The Host dedupes on `(runId, cueId)` and drops events whose `stepVersion` or `runId` is not current.
+
+### What `decision` means, and why version one has no stop signal
+
+- `decision` means the clock reached the decision shot and stopped advancing. The Shot stays on screen and the node is otherwise live. It is not a pause or a stop, and the Host must not need it to stop anything.
+- The events carry no signal at an intermediate cut or at a cue's end. Version one adds none. Instead, H1 below makes every cue that would need one unprojectable, so the Host never has to guess when to stop a sound. By construction, no cue effect is still meant to be sounding at `decision`. The only music that may still be playing then is a Release-pinned loop that Host's existing rule lets run to node exit, and it continues until node exit.
+- A later version could add Host-projected opaque stop positions (for example `{ id, atMs }` stops dispatched like cues, with the same seek and pause rules). That would need its own owner agreement and a new Capability version. This design does not propose its shape.
 
 ## Element interface (PROPOSAL; C8 as answered by Host)
 
@@ -195,17 +203,29 @@ The Step carries no asset, version or rendition ID, no `line_id`, no marker ID, 
 |---|---|---|---|
 | R1 Capabilities | `media.clock` or any `startMs` without both `stage.clock@1` and `stage.shots@1` in `requires`; or `stage.clock@1` required with no `media.clock` | Requirement 1.4 | Host |
 | R2 Shots | Fewer than 2 Shots; any Shot without `startMs`; first `startMs` not 0; `startMs` not finite integers increasing strictly; any Shot with `fromLine` | One schedule per node; no mix with line-bound advance | Host, Stage |
-| R3 One governing clip | `governingLine` missing; `index` not an integer in range; the line has no `audioUrl` or a different one; the line's `speakerId` is not one of the node's speakers | Story's single speaker-bound line and clip | Story, Host |
-| R4 One line | The node has more than one entry in `lines` | A sequence spanning several clips has no single position. Concatenation, a governing line among others, and task or question clips are blocked in version one | Story, Host |
-| R5 Cues before the decision | Any cue with `atMs` not a finite nonnegative integer, `atMs` decreasing in Step order, duplicate `id`, or `atMs >= ` the last Shot's `startMs` | The clock stops at the Decision_Point, so a cue there or after would never fire. It is rejected rather than projected as `mp-cue` | Story, Stage, Host |
+| R3 One governing clip | `governingLine` missing; `index` not an integer in range; the line has no `audioUrl` or a different one; the line's `speakerId` is neither one of the node's speakers nor the explicit sentinel `'narrator'`, or is empty | Story's single speaker-bound line and clip. A clocked Step without a recorded governing clip is invalid, including a clipless silent sequence | Story, Host: agreed |
+| R4 One line | The node has more than one entry in `lines` | A sequence spanning several clips has no single position. Concatenation, a governing line among others, and task or question clips **as the governing time source** are blocked in version one | Story, Host: agreed |
+| R5 Cues before the decision | Any cue with `atMs` not a finite nonnegative integer, `atMs` decreasing in Step order, duplicate `id`, or `atMs >= ` the last Shot's `startMs` | The clock stops at the Decision_Point, so a cue there or after would never fire. It is rejected rather than projected as `mp-cue` | Story, Host: agreed; Stage: see H1 and H2 |
 | R6 No video | The node has `media.video` | Video nodes stay off the clock (requirement 10.3) | Host |
 | R7 Hotspots | Hotspots on any Shot before the last | Staged-scenes requirement 4.5; unchanged | none, already agreed |
 
-Open points inside these rules, for the owners to answer rather than for this design to decide:
+Resolved in review:
 
-- **R3, narrator lines.** Does a `'narrator'` line count as speaker-bound for Story's binding? The draft rule requires a node speaker, which excludes narrator lines.
-- **R4, longer narration.** Is one line per clocked node acceptable for the first slice, or must the first slice allow other lines before or after the governing one? Allowing them needs a rule for when the run starts and what the other lines do to the clock. This design proposes no such rule.
-- **R5, decision-shot cues.** The draft rejects them. A later policy (for example, a cue fired on `decision`) would be a new owner decision and a new Capability version.
+- **R3, narrator lines.** Story and Host accept an explicitly saved `speakerId: 'narrator'` line as speaker-bound for this slice, without an invented `node.speakers` entry, when Story's stable `line_id` and private binding resolve to that exact line and recorded rendition. A missing or implicit speaker does not qualify. The Player cannot see the binding; it checks only the Step fields above.
+- **R3, the locator.** `{ index, audioUrl }` is a transport locator only. Host first resolves the private `line_id` and the exact asset, version and playable-rendition pin, verifies the Release rights, and checks that `node.lines[index].audioUrl` is the URL it projected for that same line. Index, text, speaker name or URL alone never selects the authored clip, and there is no scene-audio fallback.
+- **R4, one line.** Story accepts one saved speaker-bound line per clocked node for the first narrated slice. Task and question clips keep their decision-point playback: they may play once the decision shot is shown, under the normal foreground rules, without driving or restarting the clock.
+- **R5, decision-shot cues.** Story may keep such a cue as saved draft intent. Host either represents it under a separately agreed path outside the clock, or blocks the Release projection explicitly. It is never silently dropped.
+
+### Host projection rules (not checkable by the Player)
+
+The Step carries no cue durations or saved seconds, so the Player cannot check these. Host blocks projection, with the field path, when either fails. Both answer Stage's review.
+
+| Rule | Unprojectable when | Why |
+|---|---|---|
+| H1 No stop needed before node exit | A non-loop cue's effective end runs past the exit of the shot it belongs to (Story's cut-off rule), or past the decision shot's start; a music `end_s` falls before node exit; or any cue needs a stop at an intermediate cut | Version one has no stop signal (see "What `decision` means"). Host's existing answer already blocks short music ends; H1 extends it to shot exits and cut-off one-shots |
+| H2 Exact milliseconds | A saved seconds value (`timeline.duration`, marker `time`, cue `start_s` or `offset_s`) is not a whole number of milliseconds | R2 and R5 need integers and nothing may round. Host converts each saved value separately, `m = round(s × 1000)`, accepts it only if `abs(s × 1000 − m) <= 1e-6` (which absorbs binary floating-point error such as `0.1 × 1000`), and then sums in integer milliseconds, so no error accumulates. A value such as 1.0004 s is rejected, not moved |
+
+H2 is a projection gate, not a Stage schema change in this PR. The better long-term fix is a saved precision constraint (whole milliseconds) agreed by Story and Stage, so that an author sees the problem at save time instead of at projection.
 
 ## Announcements and reduced motion (C5, requirement 8)
 
@@ -219,14 +239,18 @@ Open points inside these rules, for the owners to answer rather than for this de
 
 ## Proposed requirement amendments
 
-These follow from the answers and from this design. They are listed for review and are **not yet applied** to requirements.md.
+These follow from the answers and from this design. **Applied** to requirements.md after review, because Story, Host and Stage each asked for it:
+
+- Silent_Sequence and requirement 4: in version one a Silent_Sequence is a clip-bound Step played with narration off, muted, or after the clip failed. A Step with no governing clip is invalid.
+
+Listed for review and **not yet applied**:
 
 - 3.3: "at every moment" becomes "until the Decision_Point". After `decision`, a word seek moves the clip only, and Watch again is the way back to earlier Shots.
 - 4.4 and 3.7: Next shot switches the run to manual stepping, as above.
 - 5.6 and C8: answered by `pauseSequence()` and `stopSequence()`.
-- 7.1 to 7.3 and 7.8, C4: event details gain `stepVersion`, `runId` and `clockEpoch`. `seeked` gains `cause`. Repeat rules follow the cue-crossing rules above.
-- 9.3: the governing clip is a single speaker-bound line clip. Task and question clips are excluded in version one.
-- C6: the shape above, together with rules R1 to R7.
+- 7.1 to 7.3 and 7.8, C4: event details gain `stepVersion`, `runId` and `clockEpoch`. `seeked` gains `cause` (`seek` or `replay`), and 7.3's "reset to position 0" is removed. Repeat rules follow the cue-crossing rules above.
+- 9.3: the governing clip is a single speaker-bound line clip, where an explicit `'narrator'` line counts. Task and question clips cannot govern the clock in version one, but keep their decision-point playback.
+- C6: the shape above, together with rules R1 to R7 and Host rules H1 and H2.
 
 ## Alternatives considered
 
@@ -238,6 +262,9 @@ These follow from the answers and from this design. They are listed for review a
 | Narration turned on mid-silent-run | Seek the clip to the position; restart; pause | Pause. Seeking into the middle of a line invents a playback. |
 | Several lines | Concatenate positions; govern by one line among several; one line only | One line only, fail-closed, until owners choose (R4). |
 | Decision-shot cue | Fire on `decision`; drop it; reject the Step | Reject. Dropping hides authored intent; firing on `decision` is a new semantic nobody has approved. |
+| Stopping a cue at a shot exit or music end | Host-projected stop positions; a `cut` state on `mp-clock`; block projection | Block (H1) in version one. Stop positions need an agreed shape and seek and pause rules; blocking is reversible later. |
+| Saved seconds to milliseconds | Round; floor; accept whole milliseconds only | Whole milliseconds only (H2). Rounding would move an authored cut or cue without anyone seeing it. |
+| Clipless silent sequence | Separate Step shape now; invalid in version one | Invalid. All three owners asked for one clip-bound shape first. |
 
 ## Correctness properties
 
@@ -246,7 +273,7 @@ These follow from the answers and from this design. They are listed for review a
 - **P3 No time pressure.** No machine transition submits an Answer, and the position never passes the last `startMs`. *Validates 2.1, 2.2, 2.7.*
 - **P4 Cues fire once per run.** For any run, each `cueId` fires at most once, only with `p0 < atMs <= p1` on forward playback, and never at or after the last `startMs`. *Validates 7.1, 7.6.*
 - **P5 Jump order.** After any seek or Watch again, `seeked` precedes every cue and every `started` or `resumed` of the new position. *Validates 7.3.*
-- **P6 Identity.** `clockEpoch` increases on every `seeked`; `runId` changes on node entry, Back, resume and Watch again and on nothing else. *Validates Host event identity.*
+- **P6 Identity.** `clockEpoch` increases on every `seeked` and on nothing else; `runId` changes on node entry, Back, resume and Watch again and on nothing else. *Validates Host event identity.*
 - **P7 No silent start.** The Silent_Clock never moves from rest except after the Play pictures, Resume pictures or Carry on without voice control. *Validates 4.1, 4.2.*
 - **P8 Validation is closed.** `checkStep` accepts a `media.clock` only when R1 to R7 hold, and never repairs a value. *Validates 9.2.*
 
@@ -255,10 +282,10 @@ These follow from the answers and from this design. They are listed for review a
 Tests are a separate step after implementation and need their own approved plan. The intended coverage:
 
 - Property tests (fast-check) for the pure machine with a fake Time_Source: P1 to P7, including backward and forward seeks, blocked, failed and early-ended clips, narration toggles, mute, hidden documents, `pauseSequence()`, `stopSequence()` and node change.
-- Property tests for `checkStep`: P8 over generated Steps, one case per rule R1 to R7.
+- Property tests for `checkStep`: P8 over generated Steps, one case per rule R1 to R7, including an accepted `'narrator'` governing line and a rejected clipless Step. H1 and H2 are Host tests.
 - Unit tests for the Silent_Clock with injected `now()`, frame scheduler and visibility source; and for `NarrationPlayer.seekCount`.
 - Component tests for `SequenceControls`: the control table above, labels, keyboard reach.
 - Element tests for `mp-clock` and `mp-cue` details and order, and the new methods.
-- Playwright with axe in the built Element for a narrated sequence, a silent sequence, a failed clip and reduced motion, using synthetic Shots, clips and plates only.
+- Playwright with axe in the built Element for a narrated sequence, the same clip-bound sequence with narration off, a failed clip and reduced motion, using synthetic Shots, clips and plates only.
 - A regression check that a Step without `stage.clock@1` behaves exactly as before (requirement 10.4).
 - Headless results are Player evidence only. They do not prove Host projection, device behaviour or product acceptance.

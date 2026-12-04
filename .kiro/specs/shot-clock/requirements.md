@@ -6,7 +6,7 @@ This spec adds a shot clock to the Player: a way for a staged scene to cut betwe
 
 The clock is for presentation only. It never puts the child under time pressure. It runs only across non-interactive shots, stops at any decision and waits there indefinitely, and the child can always pause it and replay what it showed. It follows the narration when a recorded clip governs the sequence, so pictures never run ahead of speech. The Host keeps owning effects and music; the clock tells it when a cue falls due and the Player plays nothing new.
 
-**Status: draft requirements for review. The [draft design](./design.md) answers C1 to C3 and C5, records the owners' answers to C4, C6 and C8, and lists the amendments it proposes to these requirements; they are not applied yet.** Changing S1 and adding the `stage.clock@1` Capability are **PROPOSALS** until the Story owner and the product owner accept them. Until then the Player keeps the line-bound and Next-shot behaviour of staged-scenes requirement 4.4, and nothing here changes what ships.
+**Status: draft requirements for review. The [draft design](./design.md) answers C1 to C3 and C5, records the owners' answers to C4, C6 and C8, and lists the amendments it proposes to these requirements. Only the Silent_Sequence narrowing is applied so far; the rest are not applied yet.** Changing S1 and adding the `stage.clock@1` Capability are **PROPOSALS** until the Story owner and the product owner accept them. Until then the Player keeps the line-bound and Next-shot behaviour of staged-scenes requirement 4.4, and nothing here changes what ships.
 
 ### Sources and status labels
 
@@ -27,7 +27,7 @@ The clock is for presentation only. It never puts the child under time pressure.
 - **Time_Source**: What the Shot_Clock reads. Either the Governing_Clip or the Silent_Clock.
 - **Governing_Clip**: A recorded narration clip, played through the narration layer, whose playback position drives the Shot_Clock.
 - **Silent_Clock**: The Time_Source of a Silent_Sequence. Its implementation is settled in design (Open decision C1).
-- **Silent_Sequence**: A Sequence with no Governing_Clip: narration is off, the Player is muted, or no recorded clip governs it.
+- **Silent_Sequence**: A Sequence played without its Governing_Clip, because narration is off, the Player is muted, or the clip failed. In the first version every Sequence names a Governing_Clip. A Sequence authored with no recorded clip is invalid until a separate Step shape and Story contract are agreed (design rule R3, as asked in the Story, Host and Stage reviews).
 - **Time_Pressure**: Anything that makes the child act within a time: an answer deadline, an automatic submission, a countdown, lost progress, or information the child needs that disappears before they can revisit it.
 
 ## Requirements
