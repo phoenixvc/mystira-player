@@ -193,6 +193,15 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     if (!element || typeof element.scrollIntoView !== 'function' || typeof window === 'undefined') return;
     const box = element.getBoundingClientRect();
     if (box.bottom <= 0 || box.top >= window.innerHeight) element.scrollIntoView({ block: 'nearest' });
+    // On short landscape screens, adding feedback above a focused list option can push that option below the fold.
+    // Keep the child's last target visible without changing the authored hit region or moving feedback away.
+    if (window.innerHeight <= 450) {
+      const target = document.activeElement;
+      if (target instanceof HTMLElement && target.isConnected && target.closest('[data-answer-group]')) {
+        const below = target.getBoundingClientRect().bottom - window.innerHeight;
+        if (below > 0) window.scrollBy(0, below + 8);
+      }
+    }
   }, []);
   const [reveal, setReveal] = useState(false);
   const [sequenceRevealId, setSequenceRevealId] = useState<string>();
@@ -720,13 +729,21 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     const approvedHint = idleHint?.(step.node.id, step.node.task.text)?.trim();
     const hintTimer = approvedHint ? window.setTimeout(() => setIdleHintVisible(true), 12_000) : undefined;
     const narrationOn = narration ?? (step.ageGroupId === '1-2' || step.ageGroupId === '3-5' || step.ageGroupId === '6-9');
-    const reminderTimer = step.node.task.audioUrl && narrationOn && !muted && hasGesture && !remindedVisits.current.has(visitKey)
-      ? window.setTimeout(() => {
+    let reminderTimer: number | undefined;
+    if (step.node.task.audioUrl && narrationOn && !muted && hasGesture && !remindedVisits.current.has(visitKey)) {
+      const tryReminder = () => {
+        if (document.visibilityState === 'hidden' || busyRef.current || heldRef.current || remindedVisits.current.has(visitKey)) return;
         const status = narrationSnapshot().status;
-        if (document.visibilityState === 'hidden' || busyRef.current || heldRef.current || guideClip.current || foreground.getSnapshot().holder || status === 'playing' || status === 'speaking' || (video.current && !video.current.paused)) return;
+        if (guideClip.current || foreground.getSnapshot().holder || status === 'playing' || status === 'speaking' || (video.current && !video.current.paused)) {
+          // Keep waiting for active media to finish; an idle visit still deserves its one reminder.
+          reminderTimer = window.setTimeout(tryReminder, 1_000);
+          return;
+        }
         remindedVisits.current.add(visitKey);
         playInstruction();
-      }, 25_000) : undefined;
+      };
+      reminderTimer = window.setTimeout(tryReminder, 25_000);
+    }
     return () => { if (hintTimer !== undefined) clearTimeout(hintTimer); if (reminderTimer !== undefined) clearTimeout(reminderTimer); };
   }, [step, busy, held, selected, wrongTries, pageVisible, idleEpoch, idleHint, narration, muted, hasGesture, foreground, narrationSnapshot, playInstruction]);
 
@@ -970,7 +987,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   // The task prompt always sits below the stage, never over the picture (Yolandi, 2 December, screen-size rule 3).
   const prompt = promptText && <div className={styles.task}>
     <span className={styles.taskLead}>{afrikaans ? 'Jou beurt' : 'Your turn'}</span>
-    <div className={styles.taskMain}><div><p className={styles.taskText}>{promptSpeaker && <strong>{promptSpeaker.name}: </strong>}{promptText}</p></div>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel taak weer' : 'Replay task'}</span></button>}</div>
+    <div className={styles.taskMain}><div><p className={styles.taskText}>{promptSpeaker && <strong>{promptSpeaker.name}: </strong>}{promptText}</p></div>{promptAudio && !muted && <button className={styles.taskReplay} type="button" onClick={playInstruction} aria-label={afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}><span aria-hidden="true">↻</span><span>{afrikaans ? 'Speel instruksie weer' : 'Replay instruction'}</span></button>}</div>
     {idleHintVisible && approvedHintText && <p className={styles.idleHint} role="status"><strong>{afrikaans ? 'Wenk:' : 'Hint:'}</strong> {approvedHintText}</p>}
     {availableTaskLanguages.length > 0 && <div className={styles.taskLanguage}><label><span aria-hidden="true">🌐</span> {afrikaans ? 'Tweede taal' : 'Second language'} <select value={availableTaskLanguages.includes(taskLanguage as TaskLanguage) ? taskLanguage : 'none'} onChange={(event) => setTaskLanguage(event.target.value as TaskLanguage | 'none')}><option value="none">{afrikaans ? 'Geen' : 'None'}</option>{availableTaskLanguages.map((language) => <option key={language} value={language}>{taskLanguageNames[language]}</option>)}</select></label>{translatedTask && <p><small>Demo translation · review pending</small><span lang={taskLanguage}>{translatedTask}</span></p>}</div>}
   </div>;

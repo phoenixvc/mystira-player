@@ -61,9 +61,23 @@ beforeEach(() => {
   vi.stubGlobal('requestAnimationFrame', () => 1);
   vi.stubGlobal('cancelAnimationFrame', () => {});
 });
-afterEach(() => { cleanup(); vi.unstubAllGlobals(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.unstubAllGlobals(); });
 
 describe('task clip on a lines: [] scene (O16)', () => {
+  it('waits past 25 seconds for active audio to end, then reminds once', async () => {
+    vi.useFakeTimers();
+    mount(withTaskClip(), { initialGesture: true });
+    await settle();
+    expect(sources()).toEqual(['/hall-task.mp3']);
+    act(() => { vi.advanceTimersByTime(25_000); });
+    expect(sources()).toEqual(['/hall-task.mp3']);
+    act(() => { FakeAudio.all[0]!.onended?.(); });
+    act(() => { vi.advanceTimersByTime(1_000); });
+    expect(sources()).toEqual(['/hall-task.mp3', '/hall-task.mp3']);
+    act(() => { FakeAudio.all[1]!.onended?.(); vi.advanceTimersByTime(30_000); });
+    expect(sources()).toHaveLength(2);
+  });
+
   it('waits for a gesture, then plays the task clip once and nothing else', async () => {
     mount(withTaskClip());
     await screen.findByRole('heading', { name: 'The hall room' });
