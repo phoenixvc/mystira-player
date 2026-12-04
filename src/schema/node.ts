@@ -58,10 +58,7 @@ function addNodeInvariants(node: Node, ctx: z.RefinementCtx): void {
         if ('onWrong' in outcome && id === node.interaction.local.correctId) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'local', 'outcomes', id], message: 'Wrong feedback cannot match the correct answer' });
       }
     }
-    if (node.interaction.type === 'hotspots') for (const spot of node.interaction.spots) {
-      if (spot.region.shape === 'rect' && (spot.region.x + spot.region.w > 1 || spot.region.y + spot.region.h > 1 || spot.region.w <= 0 || spot.region.h <= 0)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'spots'], message: 'Hotspot bounds must be inside the image' });
-      if (spot.region.shape === 'circle' && (spot.region.x - spot.region.r < 0 || spot.region.y - spot.region.r < 0 || spot.region.x + spot.region.r > 1 || spot.region.y + spot.region.r > 1 || spot.region.r <= 0)) ctx.addIssue({ code: z.ZodIssueCode.custom, path: ['interaction', 'spots'], message: 'Hotspot circle must be inside the image' });
-    }
+    // Hotspot regions are checked by RegionSchema (regionInsidePicture in node-base.ts), the one rule for every tap region.
   }
   if (node.interaction.type === 'sequence') {
     const ids = node.interaction.items.map((item) => item.id);
