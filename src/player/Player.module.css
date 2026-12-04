@@ -82,6 +82,8 @@
 .hotspot { position:absolute; z-index:2; display:grid; place-items:center; overflow:visible; border-color:transparent!important; background:transparent!important; color:transparent!important; padding:.2rem!important; font-size:clamp(.7rem,1.5vw,1rem)!important; }
 .hotspot span { position:absolute; clip:rect(0 0 0 0); clip-path:inset(50%); width:1px; height:1px; overflow:hidden; white-space:nowrap; }
 .hotspot:hover,.hotspot:focus-visible,.hotspot.revealed { border-color:var(--mp-accent)!important; background:color-mix(in srgb,var(--mp-surface) 75%,transparent)!important; color:var(--mp-text)!important; }
+/* The demo JPG already paints text inside the target. Keep its words legible under the hover/focus outline. */
+.hotspot.demoPlateHotspot:hover,.hotspot.demoPlateHotspot:focus-visible,.hotspot.demoPlateHotspot.revealed { background:color-mix(in srgb,var(--mp-surface) 12%,transparent)!important; }
 .hotspot:hover span,.hotspot:focus-visible span,.hotspot.revealed span { position:absolute; left:50%; bottom:calc(100% + .45rem); transform:translateX(-50%); clip:auto; clip-path:none; width:max-content; max-width:min(12rem,70vw); height:auto; overflow:visible; white-space:normal; text-align:center; line-height:1.25; padding:.45rem .65rem; border:1px solid var(--mp-accent); border-radius:.55rem; background:var(--mp-surface); color:var(--mp-text); box-shadow:0 4px 14px #000a; pointer-events:none; }
 .hotspotTop:hover span,.hotspotTop:focus-visible span,.hotspotTop.revealed span { top:calc(100% + .45rem); bottom:auto; }
 /* The right answer's reveal uses the feedback plate on the picture, or the feedback box below it. */

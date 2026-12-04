@@ -12,6 +12,8 @@ Visual samples:
 
 Desktop `q1_where` poster hover/focus and its branch to `q1_find` passed; desktop `q1_find` paper-row hover and its branch to `q1_verify` passed. At 390px, image hotspots become accessible semantic choices. `q1_where` choices now follow the picture's left-to-right poster/Cat/Witch order; Zoe's 121/112/211 choices remain available below the painted phone. The six poster rows are visible, but only the three existing authored rows are selectable; Story has not approved responses for rows 4–6. Max's five-line plan remains a separate inspect control below the painted sign; its correction behavior needs a capture-build check.
 
+The refreshed `q1_where` hover screenshot shows the demo hotspot's 12% surface fill and accent outline; the poster wording remains legible. The browser reported three focusable poster/Cat/Witch targets in that order. TypeScript, the targeted plate tests, and the production build passed after this hover adjustment.
+
 The existing opening-video source is `public/mummys-party/videos/opening_video.mp4`, SHA-256 `ED8D9F82B8ABBC5C66ADE872C4598A48EB87E7220EAA43C2377FABB3A2A94386`. Its dev serving and use pin have not been checked here. The labelled `opening_video.jpg` is only an empty-room reference still.
 
 The selected source JPGs and their manifest are for the dev capture build. Canonical Story rights evidence, immutable asset versions, display renditions, Release approval, and signed-in creator acceptance remain separate gates.
