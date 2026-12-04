@@ -11,6 +11,7 @@ import { interactionMode } from './interactionMode';
 import { practiceFeedback } from './feedbackLadder';
 import type { Region } from '../schema/node';
 import { layoutHotspots } from './hotspotLayout';
+import { pictureBox } from './pictureBox';
 import { SequenceView } from './SequenceView';
 import { InspectView } from './InspectView';
 import { comparedLanguages, LanguageExplorer, type LanguagePair, type SecondLanguage } from './LanguageExplorer';
@@ -164,6 +165,8 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
   const [held, setHeld] = useState<{ answer: Answer; image?: { imageUrl: string; alt: string }; line: { text: string; audioUrl?: string }; spot?: { region: Region; text: string; imageUrl?: string; alt?: string } }>();
   const [heldReady, setHeldReady] = useState(false);
   const [imageFailed, setImageFailed] = useState(false);
+  // The loaded stage picture's own pixel size, keyed by its URL, so tap targets can follow the letterboxed picture.
+  const [plate, setPlate] = useState<{ src: string; width: number; height: number }>();
   // The scene video failed to load or play: it is replaced by the scene picture and a notice, and never tried again.
   const [videoFailed, setVideoFailed] = useState(false);
   // The reveal line's clip was blocked (NotAllowedError): Play tries it again, once per activation.
@@ -770,10 +773,14 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     </section>;
   }
   const minTarget = step.ageGroupId === '1-2' || step.ageGroupId === '3-5' ? 64 : step.ageGroupId === '6-9' ? 48 : 44;
+  // Tap regions are fractions of the plate, so they are laid out and placed in the box where the picture is painted.
+  // A plate of other proportions than the stage is letterboxed, and the stage box would misplace them (pictureBox.ts).
+  const plateSize = !node.media.video && plate?.src === node.media.imageUrl ? plate : undefined;
+  const tapBox = stageSize ? pictureBox(stageSize, plateSize) : undefined;
   // Full-size targets around their authored centres. When they cannot all fit without overlapping, or the screen is
   // narrow, the scene uses the visible choice list. A stage with no measured size yet keeps the authored boxes.
-  const placedSpots = node.interaction.type === 'hotspots' && !narrow && stageSize ? layoutHotspots(node.interaction.spots, stageSize, minTarget) : undefined;
-  const hotspotList = narrow || (node.interaction.type === 'hotspots' && !!stageSize && stageSize.width > 0 && !placedSpots);
+  const placedSpots = node.interaction.type === 'hotspots' && !narrow && tapBox ? layoutHotspots(node.interaction.spots, tapBox, minTarget) : undefined;
+  const hotspotList = narrow || (node.interaction.type === 'hotspots' && !!tapBox && tapBox.width > 0 && !placedSpots);
   const hotspotStyle = (spot: { id: string; region: Region }): CSSProperties => {
     const placed = placedSpots?.find((item) => item.id === spot.id);
     if (placed) return { left: `${placed.left * 100}%`, top: `${placed.top * 100}%`, width: `${placed.width * 100}%`, height: `${placed.height * 100}%`, ...(spot.region.shape === 'circle' ? { borderRadius: '50%' } : {}) };
@@ -837,7 +844,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
     <div className={styles.stageWrap}>
     <div ref={attachStage} className={`${styles.stage} ${slotGuide ? styles.slotGuide : ''}`} key={`${node.id}:${step.version}`} onClick={(event) => { if (node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && !(event.target as HTMLElement).closest('button, [data-feedback-plate]')) { setAnswerFeedback(undefined); setFeedback(afrikaans ? 'Niks hier nie.' : 'Nothing here'); } }}>
       {node.media.video && !held?.image && !videoFailed ? <video ref={attachVideo} src={node.media.video.url} poster={node.media.video.posterUrl} controls playsInline preload="metadata" muted={muted} onError={onVideoError} onPlay={onVideoPlay} onPause={onVideoPause} onEnded={() => { onVideoEnded(); if (node.media.video?.onEnd === 'advance' && node.interaction.type === 'continue') void answer({ kind: 'continue' }); }} />
-        : (held?.image?.imageUrl ?? node.media.imageUrl) && !imageFailed ? <img className={styles.media} src={held?.image?.imageUrl ?? node.media.imageUrl} alt={held?.image?.alt ?? node.media.alt ?? ''} onError={() => setImageFailed(true)} />
+        : (held?.image?.imageUrl ?? node.media.imageUrl) && !imageFailed ? <img className={styles.media} src={held?.image?.imageUrl ?? node.media.imageUrl} alt={held?.image?.alt ?? node.media.alt ?? ''} onError={() => setImageFailed(true)} onLoad={(event) => { const image = event.currentTarget; const src = image.getAttribute('src') ?? ''; setPlate((current) => current?.src === src && current.width === image.naturalWidth && current.height === image.naturalHeight ? current : { src, width: image.naturalWidth, height: image.naturalHeight }); }} />
           : <div className={styles.mediaFallback} role="img" aria-label={imageFailed ? held?.image?.alt ?? node.media.alt ?? 'Scene image unavailable' : 'Scene artwork'}>✦</div>}
       {(!node.media.video || videoFailed) && !held?.image && node.media.layers?.map((layer) => <img key={layer.id} className={`${styles.stageLayer} ${layer.overlay ? styles.stageOverlay : ''}`} src={layer.imageUrl} alt={layer.alt} style={{ left: `${layer.left}%`, bottom: `${layer.bottom}%`, width: `${layer.width}%`, height: layer.height ? `${layer.height}%` : undefined }} />)}
       {characters.map((character) => <button className={`${styles.character} ${styles[character.position]} ${reaction === character.id ? styles.reaction : ''}`} key={character.id} type="button" disabled={!character.reactions?.length} aria-label={`${character.alt}${character.reactions?.length ? ', react' : ''}`} onClick={() => { setReaction(character.id); playReaction(); if (reactionTimer.current) clearTimeout(reactionTimer.current); reactionTimer.current = setTimeout(() => setReaction(undefined), 450); }}><img src={character.imageUrl} alt="" /></button>)}
@@ -846,7 +853,7 @@ export function Player({ engine, startRequest, resumeSessionId, notesEnabled = f
           : node.interaction.result && <div role="status"><p>You rolled <strong>{node.interaction.result.value}</strong>{node.interaction.target && <> vs {node.interaction.target}</>}</p><p>{node.interaction.result.message}</p></div>}
       </div>}
       {node.overlays.map((overlay) => <span className={styles.overlayRegion} key={overlay.id}><span className={styles.overlay} data-overlay tabIndex={0} style={{ left: `${overlay.anchor.x * 100}%`, top: `${overlay.anchor.y * 100}%`, transform: `translate(-${overlay.anchor.x * 100}%, -${overlay.anchor.y * 100}%)`, maxWidth: overlay.maxWidth ? `${overlay.maxWidth * 100}%` : undefined }}>{overlay.text}</span></span>)}
-      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}
+      {node.interaction.type === 'hotspots' && !hotspotAsChoices?.(node.id) && !held && !hotspotList && <div className={styles.tapLayer} data-tap-layer="" style={tapBox && stageSize ? { left: `${tapBox.left / stageSize.width * 100}%`, top: `${tapBox.top / stageSize.height * 100}%`, width: `${tapBox.width / stageSize.width * 100}%`, height: `${tapBox.height / stageSize.height * 100}%` } : undefined}>{node.interaction.spots.map((spot) => <button key={spot.id} type="button" className={`${styles.hotspot} ${spot.region.y < .25 ? styles.hotspotTop : ''} ${reveal && node.interaction.type === 'hotspots' && node.interaction.local?.correctId === spot.id ? styles.revealed : ''}`} style={hotspotStyle(spot)} aria-label={spot.label} aria-pressed={selected?.kind === 'hotspot' && selected.hotspotId === spot.id} disabled={busy} onClick={() => choose({ kind: 'hotspot', hotspotId: spot.id })}><span>{spot.label}</span></button>)}</div>}
       {node.media.video?.skippable && node.interaction.type === 'continue' && <button className={styles.skip} type="button" disabled={busy} onClick={() => void answer({ kind: 'continue' })}>{afrikaans ? 'Slaan video oor' : 'Skip video'}</button>}
     </div>
     {/* The scene's one answer live region, directly under the picture. It never unmounts while the scene shows, so a
