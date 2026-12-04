@@ -6,7 +6,7 @@ This spec adds a shot clock to the Player: a way for a staged scene to cut betwe
 
 The clock is for presentation only. It never puts the child under time pressure. It runs only across non-interactive shots, stops at any decision and waits there indefinitely, and the child can always pause it and replay what it showed. It follows the narration when a recorded clip governs the sequence, so pictures never run ahead of speech. The Host keeps owning effects and music; the clock tells it when a cue falls due and the Player plays nothing new.
 
-**Status: draft requirements for review. The [draft design](./design.md) answers C1 to C3 and C5, records the owners' answers to C4, C6 and C8, and lists the amendments it proposes to these requirements. Only the Silent_Sequence narrowing is applied so far; the rest are not applied yet.** Changing S1 and adding the `stage.clock@1` Capability are **PROPOSALS** until the Story owner and the product owner accept them. Until then the Player keeps the line-bound and Next-shot behaviour of staged-scenes requirement 4.4, and nothing here changes what ships.
+**Status: reviewed requirements, with the amendments from the reviewed [design](./design.md) applied.** The product owner approved the S1 change on 2026-12-04: optional, child-started, pausable cuts between non-interactive shots, with no answer deadline or lost progress. Story accepted it as a contract direction (comment 7404030754). `stage.clock@1` stays unreported until it is implemented and its tests pass (requirement 1.5), so until then the Player keeps the line-bound and Next-shot behaviour of staged-scenes requirement 4.4 and nothing here changes what ships.
 
 ### Sources and status labels
 
@@ -26,20 +26,20 @@ The clock is for presentation only. It never puts the child under time pressure.
 - **Cue**: A Host-owned sound effect or music event, projected by the Host as an opaque cue ID and a Shot_Clock position. The Player never receives its media.
 - **Time_Source**: What the Shot_Clock reads. Either the Governing_Clip or the Silent_Clock.
 - **Governing_Clip**: A recorded narration clip, played through the narration layer, whose playback position drives the Shot_Clock.
-- **Silent_Clock**: The Time_Source of a Silent_Sequence. Its implementation is settled in design (Open decision C1).
+- **Silent_Clock**: The Time_Source of a Silent_Sequence. Its implementation is set by requirement 4.6 (C1).
 - **Silent_Sequence**: A Sequence played without its Governing_Clip, because narration is off, the Player is muted, or the clip failed. In the first version every Sequence names a Governing_Clip, and a Silent_Sequence is a child-started mode of that same valid, clip-bound Step, never an authored clipless Step. A Sequence authored with no recorded clip is invalid until a separate Step shape and Story contract are agreed (design rule R3; asked for in the Story, Host and Stage reviews and confirmed by Story).
 - **Time_Pressure**: Anything that makes the child act within a time: an answer deadline, an automatic submission, a countdown, lost progress, or information the child needs that disappears before they can revisit it.
 
 ## Requirements
 
-### Requirement 1: Proposal gate and default behaviour (PROPOSAL; Open decision S1)
-**User Story:** As the product owner, I want the shot clock to stay off until Story and I accept it, so that nothing timed reaches a child by accident.
+### Requirement 1: Capability gate and default behaviour (S1 approved 2026-12-04; `stage.clock@1` PROPOSAL until implemented)
+**User Story:** As the product owner, I want the shot clock to stay off until it is built and tested to this spec, so that nothing timed reaches a child by accident.
 #### Acceptance Criteria
 1. THE Player SHALL run the Shot_Clock only for a Step node that requires the Capability `stage.clock@1` (PROPOSAL) in `presentation.requires` and also carries Shots under `stage.shots@1`.
 2. WHERE a Step does not require `stage.clock@1`, THE Player SHALL change Shot only as staged-scenes requirement 4.4 allows today: when the displayed line changes, or when the child presses Next shot.
 3. IF a Step requires `stage.clock@1` and the Player does not support it, THEN THE Player SHALL show the Unsupported_State (staged-scenes requirement 3.2) and SHALL NOT fall back to untimed playback of that Step.
 4. IF a Step requires `stage.clock@1` without `stage.shots@1`, THEN THE Player SHALL treat the Step as invalid (staged-scenes requirement 1.5).
-5. THE Player SHALL NOT report `stage.clock@1` as supported until the Story owner and the product owner have accepted the S1 change and this spec's design has been reviewed.
+5. THE Player SHALL NOT report `stage.clock@1` as supported until it is implemented to this spec and the tests of requirement 11 pass. The S1 change (accepted by Story and approved by the product owner on 2026-12-04) and the design review are already done; Host projection and Release gates stay with their owners.
 
 ### Requirement 2: No time pressure (Recommendation; product principle "No timers", as ruled on 2026-12-04)
 **User Story:** As a child, I want to take as long as I like at every choice, so that the story never hurries me or takes anything away.
@@ -57,12 +57,12 @@ The clock is for presentation only. It never puts the child under time pressure.
 #### Acceptance Criteria
 1. WHILE a Governing_Clip governs a Sequence, THE Shot_Clock SHALL be derived from that clip's playback position, and SHALL NOT come from a separate clock running alongside it.
 2. WHILE the Governing_Clip is paused, buffering, stalled, blocked or failed, THE Shot_Clock SHALL NOT advance.
-3. THE Player SHALL show, at every moment, the Shot whose span contains the current Shot_Clock position, so that the Shot on screen is a function of the clip's position. A seek within the clip (for example a Read to Me word tap) SHALL move to the matching Shot, backwards as well as forwards.
+3. UNTIL the Sequence reaches its Decision_Point, THE Player SHALL show the Shot whose span contains the current Shot_Clock position, so that the Shot on screen is a function of the clip's position. A seek within the clip (for example a Read to Me word tap) SHALL move to the matching Shot, backwards as well as forwards. AFTER the Decision_Point is reached, a seek SHALL move the clip only, and Replay SHALL be the way back to earlier Shots.
 4. THE Shot_Clock SHALL never show a Shot whose Cut_Time the Governing_Clip has not yet reached.
-5. WHERE the Governing_Clip ends before the Sequence's last Cut_Time, THE Player SHALL behave as the design decides (Open decision C2), and SHALL NOT keep cutting on a parallel clock.
+5. WHERE the Governing_Clip ends before the Sequence's last Cut_Time, THE Player SHALL hold the current Shot, offer Replay and Next shot, and SHALL NOT keep cutting on a parallel clock or hand over to the Silent_Clock (C2, decided in design).
 6. IF the Governing_Clip is blocked (the browser refused to start it), THEN THE Player SHALL hold the current Shot and SHALL offer that clip's existing Play action, which starts the clip again under the gesture rules. WHEN the clip then plays, THE Shot_Clock SHALL follow it from its position.
-7. IF the Governing_Clip fails, THEN THE Player SHALL follow the Player audio spec's failure rules for that clip (its line stays as silent text), SHALL hold the current Shot, SHALL keep Next shot available, and SHALL NOT offer the clip's Play action or any other control that requests the failed clip again.
-8. WHERE the child may continue a Sequence whose Governing_Clip failed as a Silent_Sequence, THE Player SHALL offer that as a separate, explicit control with its own label, distinct from any clip Play action. Pressing it SHALL start the Silent_Clock from the current position under requirement 4, and SHALL NOT request the failed clip. The label wording is settled in design.
+7. IF the Governing_Clip fails, THEN THE Player SHALL follow the Player audio spec's failure rules for that clip (its line stays as silent text), SHALL hold the current Shot, SHALL keep Next shot available (requirement 4.7), and SHALL NOT offer the clip's Play action or any other control that requests the failed clip again.
+8. WHERE the child may continue a Sequence whose Governing_Clip failed as a Silent_Sequence, THE Player SHALL offer that as a separate, explicit control with its own label, distinct from any clip Play action. Pressing it SHALL start the Silent_Clock from the current position under requirement 4, and SHALL NOT request the failed clip. The proposed English label is "Carry on without voice"; other locales come from their locale owners.
 9. THE Player SHALL keep its one-foreground-source rule: the Shot_Clock SHALL NOT start, resume or restart a clip that the foreground arbiter refused.
 
 ### Requirement 4: Silent sequences start only on Play (Recommendation)
@@ -72,8 +72,9 @@ The clock is for presentation only. It never puts the child under time pressure.
 2. THE Player SHALL NOT start a Silent_Sequence because of any other gesture, including the gesture that unlocks audio, a tap on the picture, a key press or a click elsewhere on the page.
 3. WHILE a Silent_Sequence runs, THE Player SHALL offer Pause; WHILE it is paused, THE Player SHALL offer Resume; and THE Player SHALL offer Replay whenever the Sequence has started.
 4. BEFORE Play is pressed, THE Player SHALL keep offering the Next shot control of staged-scenes requirement 4.4, so the child can step through the Shots by hand instead.
-5. WHEN the child turns narration on during a Silent_Sequence, THE Player SHALL NOT restart or jump the Sequence; the change takes effect as the design decides (Open decision C3).
-6. THE Silent_Clock's implementation, and what it does at the end of the last Shot, SHALL be settled in the design (Open decision C1).
+5. WHEN the child turns narration on during a Silent_Sequence, THE Player SHALL NOT restart or jump the Sequence and SHALL NOT start the Governing_Clip mid-line: the Silent_Clock SHALL pause at its position, and the child chooses Play (silent, from that position) or Replay (from the start, with the clip). On a clocked node, turning narration on SHALL NOT auto-start lines (C3, decided in design).
+6. THE Silent_Clock SHALL be an accumulator over a monotonic clock read on animation frames, with no `setTimeout` or `setInterval`; it SHALL pause when the document is hidden, and SHALL stop at the Decision_Point and emit `decision` (C1, decided in design). WHERE animation frames are unavailable, THE Player SHALL NOT offer Play and SHALL keep Next shot.
+7. THE Player SHALL offer Next shot only while the Shot_Clock is not moving forward: before the run starts, and while it is held after the Governing_Clip ended early or failed. WHEN the child presses Next shot, THE run SHALL switch to manual stepping: the Shot_Clock SHALL emit no further events for that run, the child steps to the Decision_Point by hand, and Replay SHALL start a new run from position 0.
 
 ### Requirement 5: Pause, Resume, Replay and visibility (Recommendation)
 **User Story:** As a child, I want to stop and start the pictures and see them again from the beginning, so that I can keep up.
@@ -83,44 +84,47 @@ The clock is for presentation only. It never puts the child under time pressure.
 3. WHEN the child presses Resume, THE Player SHALL continue from the same position and the same Shot.
 4. WHEN the child presses Replay, THE Player SHALL return to the Sequence's first Shot and position 0. With a Governing_Clip, Replay SHALL restart the clip through the foreground arbiter.
 5. WHEN the document becomes hidden, THE Player SHALL pause the Shot_Clock. WHEN it becomes visible again, THE Player SHALL NOT resume by itself; the child resumes, as the narration layer does today.
-6. WHEN the Host calls `pauseNarration()` (Element interface, as shipped) while a Governing_Clip governs the Sequence, the clip pauses, and so THE Shot_Clock SHALL pause with it. `pauseNarration()` SHALL keep its shipped behaviour and SHALL NOT be extended to pause, stop or start a Silent_Sequence. How a Host pauses or stops a Silent_Sequence SHALL be settled in the design with the Host owner (Open decision C8).
+6. WHEN the Host calls `pauseNarration()` (Element interface, as shipped) while a Governing_Clip governs the Sequence, the clip pauses, and so THE Shot_Clock SHALL pause with it. `pauseNarration()` SHALL keep its shipped behaviour and SHALL NOT be extended to pause, stop or start a Silent_Sequence.
 7. WHEN the Player is muted, THE Sequence SHALL become a Silent_Sequence from that point and SHALL pause until the child presses Play; muting SHALL NOT make the clock run on without the narration.
 8. THE Pause, Resume, Play and Replay controls SHALL be reachable by keyboard, SHALL carry visible text labels in the Player's locales, and SHALL meet WCAG 2.2 AA.
+9. THE Element SHALL offer `pauseSequence()` (PROPOSAL): idempotent; it pauses whichever Time_Source is active, keeps the Shot on screen, emits `paused` once on a change, never starts or resumes anything, and does nothing before a run has started (C8, agreed with Host).
+10. THE Element SHALL offer `stopSequence()` (PROPOSAL) for Host teardown and `notFound`: it stops the active Time_Source, emits `stopped` once and ends the run; the node then offers no sequence controls and no Replay, and another run needs a new valid Step. THE Element SHALL offer no Host method that plays or resumes a Sequence.
 
 ### Requirement 6: Back, resume and scene changes (Recommendation)
 **User Story:** As a child, I want going back or coming back later to start the scene cleanly, so that I am never dropped into the middle of something.
 #### Acceptance Criteria
 1. WHEN the child goes Back to a node, or a session resumes on it, THE Player SHALL show the first Shot and position 0, stopped (staged-scenes requirement 4.6), and SHALL NOT require the Host to remember a Shot or a clock position.
 2. A resumed Sequence SHALL start again only under requirement 3 (narration after the audio gesture) or requirement 4 (Play).
-3. WHEN the node changes, THE Player SHALL stop the Shot_Clock and emit no further Cue events for the old node.
+3. WHEN the node changes, THE Player SHALL stop the Shot_Clock and emit no further Cue events for the old node. IF the old run had started and not reached its Decision_Point, THEN THE Element SHALL emit `mp-clock` `stopped` for it before `mp-node-enter` for the new node. THE Element SHALL emit no clock event on unmount.
 4. WHEN the Host returns `notFound` for the session, THE Player SHALL stop the Shot_Clock with all audio, speech and video (staged-scenes requirement 11.3).
 
 ### Requirement 7: Cue events to the Host (PROPOSAL Element event; Recommendation)
 **User Story:** As a Host developer, I want to know when a timed cue falls due and when the presentation pauses or stops, so that my effects and music stay in step with the pictures.
 #### Acceptance Criteria
-1. WHEN the Shot_Clock passes a Cue's position during forward playback, THE Element SHALL dispatch a bubbling, composed `mp-cue` event (PROPOSAL) whose detail is `{ sessionId, nodeId, cueId, atMs }`, at most once per pass.
-2. WHEN the Shot_Clock starts, pauses, resumes, replays, reaches its Decision_Point, or stops, THE Element SHALL dispatch an `mp-clock` event (PROPOSAL) whose detail is `{ sessionId, nodeId, state, atMs }`, so that the Host can pause or stop its own effects and music.
-3. WHEN the Shot_Clock position jumps instead of playing on (a seek within the Governing_Clip, a Replay, or a reset to position 0), THE Element SHALL dispatch `mp-clock` with state `seeked` (PROPOSAL) and detail `{ sessionId, nodeId, state: 'seeked', fromMs, atMs }`, before any Cue event at the new position.
-4. WHEN the Host receives `seeked`, THE Host SHALL stop or reconcile any effect or music it started for a Cue in the current Sequence, so that nothing keeps playing for a moment the child is no longer at. The exact rule (stop, fade, or let a short one-shot finish) SHALL be agreed with the Host owner (Open decision C4).
+1. WHEN the Shot_Clock moves forward by playback from `p0` to `p1` within one `clockEpoch`, THE Element SHALL dispatch a bubbling, composed `mp-cue` event (PROPOSAL) for every Cue not yet fired in the run with `p0 < atMs <= p1`, in Step order, whose detail is `{ sessionId, nodeId, stepVersion, runId, clockEpoch, cueId, atMs }`. Each `(runId, cueId)` SHALL fire at most once.
+2. WHEN the Shot_Clock starts, pauses, resumes, reaches its Decision_Point, or stops, THE Element SHALL dispatch an `mp-clock` event (PROPOSAL) whose detail is `{ sessionId, nodeId, stepVersion, runId, clockEpoch, state, atMs }`, with `state` one of `started`, `paused`, `resumed`, `decision`, `stopped`, and only on a change of state.
+3. WHEN the Shot_Clock position jumps instead of playing on (a seek within the Governing_Clip, or a Replay), THE Element SHALL dispatch `mp-clock` with state `seeked` (PROPOSAL), detail `{ sessionId, nodeId, stepVersion, runId, clockEpoch, state: 'seeked', cause: 'seek' | 'replay', fromMs, atMs }` and a new `clockEpoch`, synchronously and before any `started`, `resumed` or Cue event at the new position. For Replay, `seeked` SHALL already carry the new run's `runId`.
+4. WHEN the Host receives `seeked`, THE Host SHALL stop all cue effects at once and pause or stop music, and resume only after `started` or `resumed` and its own gates (C4, Host's answer); this is Host behaviour, recorded here so the Player's events support it.
 5. THE Player SHALL NOT request, preload, schedule or play the media of any Cue, and SHALL keep the Player audio spec's ownership rules (requirements 1.2 and 1.5): effects and music stay with the Host.
-6. THE Player SHALL NOT dispatch `mp-cue` before the Sequence has started, while it is paused or hidden, or for a Cue positioned after the Decision_Point.
+6. THE Player SHALL NOT dispatch `mp-cue` before the Sequence has started, while it is paused or hidden, after the run switched to manual stepping, or for a Cue at or after the Decision_Point (such a Cue makes the Step invalid; requirement 9).
 7. Cue and clock event details SHALL carry no answer, score, child identity or media URL.
-8. Whether a Cue is dispatched again after Replay or after a backward seek SHALL be settled in the design with the Host owner (Open decision C4).
+8. A seek SHALL NOT reset the run's fired Cues. A Cue skipped by a forward seek, or at exactly the landing position, SHALL NOT fire then; a later forward crossing of a Cue that has not fired MAY fire it once. Replay starts a new run, in which every Cue may fire once again. `runId` SHALL be opaque and new on node entry, Back or resume, and Replay; `clockEpoch` SHALL increase on every `seeked` and never be reused (C4, agreed with Host).
 
 ### Requirement 8: Cuts and reduced motion (Recommendation)
 **User Story:** As a child who is sensitive to motion, I want cuts without transitions, so that the pictures change without anything sliding or fading.
 #### Acceptance Criteria
 1. AT every Cut, THE Player SHALL replace the picture, Layers and cast at once, with no interpolation, as staged-scenes requirement 4.3 already requires.
 2. UNDER `prefers-reduced-motion: reduce`, THE Player SHALL make every Cut an instant change with no transition animation, and SHALL keep every Cut_Time unchanged: reduced motion SHALL NOT speed up or shorten the Sequence.
-3. WHERE the design announces Shot changes to assistive technology (Open decision C5), the announcement SHALL NOT interrupt narration and SHALL NOT repeat on every frame.
+3. THE Player SHALL make no live announcement of a Cut in the first version; the Shot picture's `alt` is updated in place, so nothing talks over narration (C5, decided in design).
 
 ### Requirement 9: Timed Step fields and validation (PROPOSAL Step fields; Recommendation)
 **User Story:** As a Host developer, I want the timed fields to be strict, so that a bad projection is rejected rather than played wrongly.
 #### Acceptance Criteria
-1. THE Step SHALL carry Cut_Times and Cues only under `stage.clock@1`, in a shape the design defines (Open decision C6).
-2. IF a Cut_Time or Cue position is not a finite number, is negative, is out of order, or falls outside its Sequence, THEN THE Player SHALL treat the Step as invalid (staged-scenes requirement 1.5), and SHALL NOT clip, sort or guess.
-3. IF a Step binds Cut_Times to a Governing_Clip, THEN that clip SHALL be one of the node's speaker-bound line, task or question clips (staged-scenes requirement 13.13), and the binding SHALL name it.
+1. THE Step SHALL carry Cut_Times and Cues only under `stage.clock@1`, in the design's shape: `startMs` on each Shot, and `media.clock` with `governingLine: { index, audioUrl }` and `cues: [{ id, atMs }]` (C6). THE Player SHALL treat a Step as invalid unless the design's rules R1 to R7 hold. The Step SHALL carry no asset, version or rendition ID, `line_id`, marker ID, rights state or Host media URL.
+2. IF a Cut_Time or Cue position is not a finite, nonnegative integer number of milliseconds, is out of order, or falls outside its Sequence, THEN THE Player SHALL treat the Step as invalid (staged-scenes requirement 1.5), and SHALL NOT clip, sort or guess.
+3. EVERY clocked Step SHALL name exactly one Governing_Clip: the recorded clip of the node's only line, whose `speakerId` is a node speaker or the explicit `'narrator'` sentinel (staged-scenes requirement 13.13). Task and question clips SHALL NOT govern the clock in the first version; they keep their decision-point playback once the Decision_Point is shown, without moving or restarting the clock. `{ index, audioUrl }` is a checked transport locator only; Host resolves Story's stable `line_id` and exact pin before projecting it.
 4. THE Step SHALL carry no timed Hotspot, no Hotspot on a Shot before the Decision_Point, no keyframe motion (staged-scenes requirements 5.1 and 8.4), and no trim, gain or loop for any clip (staged-scenes requirement 9.2).
+5. Values that the Player cannot check SHALL be checked by the Host before projection (design rules H1 and H2): no Cue may need a stop before node exit, and every saved time SHALL convert to whole, safe-integer milliseconds, or projection is blocked with the field path.
 
 ### Requirement 10: Scope boundaries (Recommendation)
 **User Story:** As a reviewer, I want the clock's limits stated, so that it is not mistaken for an animation or audio engine.
@@ -134,28 +138,30 @@ The clock is for presentation only. It never puts the child under time pressure.
 **User Story:** As the product owner, I want proof that the clock never hurries the child, so that I can accept it.
 #### Acceptance Criteria
 1. THE Player SHALL have unit tests, with a fake Time_Source, for: Cuts following a Governing_Clip's position, including a backward seek; no advance while the clip is paused, blocked or failed; a blocked clip offering its Play action while a failed clip offers no retry, and the separate silent-sequence control after a failure; `seeked` dispatched before any Cue at the new position; a stop at the Decision_Point with no Answer submitted; a Silent_Sequence that does not start on an unrelated gesture and does start on Play; Pause, Resume and Replay; a hidden document pausing the clock without resuming on return; mute; Back and resume returning to the first Shot; and the Cue and clock events.
-2. THE Player SHALL have Playwright checks in the built Element, with axe on every state, for a narrated Sequence, a Silent_Sequence and reduced motion, using synthetic Shots, clips and plates only.
+2. THE Player SHALL have Playwright checks in the built Element, with axe on every state, for a narrated Sequence, the same clip-bound Sequence with narration off, a failed clip and reduced motion, using synthetic Shots, clips and plates only.
 3. THE tests SHALL show that a Step without `stage.clock@1` behaves exactly as before.
 4. Headless results SHALL be reported as Player evidence only, never as device or product acceptance.
 
-## Open decisions
+## Decisions
 
-| ID | Decision | Owner | Until decided |
+All open decisions were settled on 2026-12-04. The design records the reasoning and the owners' comments on PR #83.
+
+| ID | Decision | Owner | Outcome |
 |---|---|---|---|
-| S1 | Change staged-scenes S1 from "never timed" to "timed by the Shot_Clock under `stage.clock@1`, within this spec's limits". | Product owner with the Story owner | PROPOSAL. Line-bound or Next shot only |
-| C1 | Silent_Clock implementation (for example an elapsed-time accumulator read on animation frames that pauses with the document) and its behaviour at the end of the last Shot. | Player owner, in design | No Silent_Sequence runs |
-| C2 | What happens when a Governing_Clip ends before the last Cut_Time: hold the Shot with Next shot offered, or hand over to the Silent_Clock only after an explicit Play. | Player owner, in design | Hold the current Shot |
-| C3 | How turning narration on or off mid-Sequence changes the Time_Source. | Player owner, in design | Pause at the current position |
-| C4 | How the Host stops or reconciles an effect or music already playing when the clock jumps (`seeked`), and whether Cue events repeat after Replay or a backward seek. | Player owner with the Host owner | On `seeked`, the Host stops every effect it started for the current Sequence; Cue events repeat after Replay only, never after a seek |
-| C5 | Whether, and how, Shot changes are announced to assistive technology. | Player owner, in design | No announcement beyond the Shot picture's `alt` |
-| C6 | The Step shape for Cut_Times, Cues and the Governing_Clip binding, including how a Sequence that spans several lines combines their clips into one position, and how the Host projects them from Stage's cue contract (#5699). | Player owner with the Host owner and Stage | No timed fields in a Step |
-| C7 | `stage.clock@1` naming and its place in the Capability list (staged-scenes S4). | Player owner with Spec 6 | Not reported as supported |
-| C8 | How a Host pauses or stops a Silent_Sequence, given that `pauseNarration()` keeps its shipped behaviour and governs clips only. | Player owner with the Host owner | The Host cannot pause a Silent_Sequence; only the child's controls can |
+| S1 | Change staged-scenes S1 from "never timed" to "timed by the Shot_Clock under `stage.clock@1`, within this spec's limits". | Product owner with the Story owner | **Approved** by the product owner: optional, child-started, pausable cuts between non-interactive shots, with no answer deadline or lost progress. Story accepted the contract direction (comment 7404030754). `stage.clock@1` stays unreported until requirement 1.5 is met |
+| C1 | Silent_Clock implementation and its behaviour at the end of the last Shot. | Player owner, in design | Accumulator over `performance.now()` read on animation frames; pauses when hidden; stops at the Decision_Point (requirement 4.6) |
+| C2 | What happens when a Governing_Clip ends before the last Cut_Time. | Player owner, in design | Hold the Shot, offer Replay and Next shot; no hand-over (requirement 3.5) |
+| C3 | How turning narration on or off mid-Sequence changes the Time_Source. | Player owner, in design | Pause at the position; never start the clip mid-line (requirements 4.5 and 5.7) |
+| C4 | Host reconciliation on `seeked`, and Cue repeats. | Player owner with the Host owner | Host's answer adopted: event identity, jump order, once-per-run crossing (requirements 7.1 to 7.4 and 7.8) |
+| C5 | Whether Shot changes are announced. | Player owner, in design | No live announcement in the first version (requirement 8.3) |
+| C6 | Step shape for Cut_Times, Cues and the Governing_Clip binding, and Host projection. | Player owner with the Host owner and Stage | Design shape with rules R1 to R7 and Host rules H1 and H2; one governing line per node; clipless Steps invalid (requirement 9) |
+| C7 | `stage.clock@1` naming and its place in the Capability list. | Player owner with Spec 6 | Named `stage.clock@1`, requiring `stage.shots@1`; reported only under requirement 1.5 |
+| C8 | How a Host pauses or stops a Silent_Sequence. | Player owner with the Host owner | `pauseSequence()` and `stopSequence()`; no Host play or resume (requirements 5.9 and 5.10) |
 
-## Proposed clarification to the product principle (for review only)
+## Product principle
 
-`.kiro/steering/product.md` line 38 is a protected file and is **not changed** by this spec. Proposed replacement line, for the product owner to accept or reject:
+The product owner approved the clarification on 2026-12-04, and it is applied to `.kiro/steering/product.md` and `docs/prd.md` in the same PR as these amendments:
 
-> - No timers, no failure sounds, no lost progress. "No timers" means no time pressure: no answer deadline, automatic submission or lost progress, and nothing the child needs disappears before they can revisit it; optional, pausable playback may cut between non-interactive shots.
+> - No timers, no failure sounds, no lost progress. "No timers" means no time pressure: no answer deadline, automatic submission or lost progress, and nothing the child needs disappears before they can revisit it. Optional, child-started, pausable cuts between non-interactive shots are allowed.
 
-The line covers narrated playback, which may start through enabled narration, as well as silent playback. The requirements keep the stricter rule for silent sequences: they start only on an explicit Play (requirement 4).
+How "child-started" applies (interpretation, pending the product owner's confirmation before merge): a silent run starts only on the child's Play (requirement 4.1 and 4.2). A narrated run starts with its Governing_Clip, which plays only after the child's gesture in the Player and only with narration on, the child's own setting, under the existing narration gate (requirements 3 and 6.2). It does not need a separate Play press.

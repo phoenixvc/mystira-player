@@ -187,7 +187,7 @@ All demo text, pictures and audio in this repository are public to read and run,
 
 - Everything can be heard. Each character has a recognisable voice.
 - One decision per screen.
-- No timers, no failure sounds, no lost progress.
+- No timers, no failure sounds, no lost progress. "No timers" means no time pressure: no answer deadline, automatic submission or lost progress, and nothing the child needs disappears before they can revisit it. Optional, child-started, pausable cuts between non-interactive shots are allowed (shot-clock spec).
 - A wrong answer leads to finding out, never to a bare hint.
 - Friendly-spooky: dark palette with warm light, rounded shapes, characters who are clearly kind, jokes over frights.
 - Contrast: text meets WCAG 2.2 AA against its backing; overlays always sit on a backing plate.

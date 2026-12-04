@@ -2,7 +2,7 @@
 
 ## Overview
 
-This design answers the open decisions in [requirements.md](./requirements.md) that the Player owns (C1, C2, C3, C5), records the Host and Story answers to C4, C6 and C8, and proposes fail-closed rules for the cases nobody can represent yet. It is a design for review. **Nothing here is implemented, `stage.clock@1` stays out of `PLAYER_CAPABILITIES`, and the S1 change and the product line still need the product owner's approval.** Implementation starts only after Story, Stage and Host have reviewed this design.
+This design answers the open decisions in [requirements.md](./requirements.md) that the Player owns (C1, C2, C3, C5), records the Host and Story answers to C4, C6 and C8, and proposes fail-closed rules for the cases nobody can represent yet. Story, Host and Stage reviewed it on PR #83, and the product owner approved S1 and the product line on 2026-12-04. **Nothing here is implemented, and `stage.clock@1` stays out of `PLAYER_CAPABILITIES` until the implementation and its tests pass (requirement 1.5).**
 
 The shape in one paragraph: one pure state machine holds the clock's position, run identity and fired cues. Its position comes from exactly one Time_Source at a time. With narration on, that is the one governing recorded clip, read through `NarrationPlayer`. With narration off or muted, or after the clip failed, it is a Silent_Clock that starts only on an explicit Play. **In the first version the Silent_Clock is only a mode of a valid, clip-bound Step:** every clocked Step names an authored recorded governing clip, and a Step with no governing clip is invalid. A clipless authored sequence needs its own Step shape and Story contract first. The Shot on screen is a function of the position. The Element reports the clock through `mp-clock` and `mp-cue` events with run identity, and the Host can pause or stop the sequence but never start it. The first version accepts only the cases it can play exactly; everything else makes the Step invalid, and the Host must block projection instead of dropping data.
 
@@ -237,24 +237,21 @@ H2 is a projection gate, not a Stage schema change in this PR. The better long-t
 
 ## Capability gate (C7)
 
-- The machine, events and controls can be built and tested behind the Capability without reporting it. `stage.clock@1` is added to `PLAYER_CAPABILITIES` only after the product owner and Story accept S1, this design is reviewed, and the tests below pass.
+- The machine, events and controls can be built and tested behind the Capability without reporting it. S1 is approved and the design is reviewed; `stage.clock@1` is added to `PLAYER_CAPABILITIES` only once the tests below pass. Host projection, serving and Release gates remain with their owners.
 - Until then a Step requiring `stage.clock@1` gets the Unsupported_State, as today.
 
-## Proposed requirement amendments
+## Requirement amendments (applied)
 
-These follow from the answers and from this design. **Applied** to requirements.md after review, because Story, Host and Stage each asked for it:
+After the Story, Host and Stage reviews and the product owner's S1 approval, these are applied to requirements.md:
 
-- Silent_Sequence and requirement 4: in version one a Silent_Sequence is a clip-bound Step played with narration off, muted, or after the clip failed. A Step with no governing clip is invalid.
-
-Listed for review and **not yet applied**:
-
-- 3.3: "at every moment" becomes "until the Decision_Point". After `decision`, a word seek moves the clip only, and Watch again is the way back to earlier Shots.
-- 4.4 and 3.7: Next shot switches the run to manual stepping, as above.
-- 5.6 and C8: answered by `pauseSequence()` and `stopSequence()`.
-- 7.1 to 7.3 and 7.8, C4: event details gain `stepVersion`, `runId` and `clockEpoch`. `seeked` gains `cause` (`seek` or `replay`), and 7.3's "reset to position 0" is removed. Repeat rules follow the cue-crossing rules above.
-- 9.3: the governing clip is a single speaker-bound line clip, where an explicit `'narrator'` line counts. Task and question clips cannot govern the clock in version one, but keep their decision-point playback.
-- C6: the shape above, together with rules R1 to R7 and Host rules H1 and H2.
-
+- Silent_Sequence and requirement 4: a Silent_Sequence is a child-started mode of a valid clip-bound Step; a clipless Step is invalid. Requirement 4.5 and 4.6 record C3 and C1; 4.7 makes Next shot switch the run to manual stepping.
+- 3.3 holds only until the Decision_Point; 3.5 records C2; 3.7 refers to 4.7; 3.8 names the proposed label.
+- 5.9 and 5.10 add `pauseSequence()` and `stopSequence()` (C8); 5.6 keeps `pauseNarration()` unchanged.
+- 6.3 adds `stopped` before `mp-node-enter`, and no event on unmount.
+- 7.1 to 7.4, 7.6 and 7.8 (C4): event identity, the closed state set, `seeked` with `cause: 'seek' | 'replay'` and no `reset`, the crossing and repeat rules, and no cues in manual stepping.
+- 8.3 records C5.
+- 9.1 to 9.3 and 9.5 (C6): the Step shape, R1 to R7, the one governing line (an explicit `'narrator'` counts), and Host rules H1 and H2.
+- 1.5, the status line and the decisions table record the S1 approval; the product principle section records the approved wording.
 ## Alternatives considered
 
 | Question | Options | Choice and why |
