@@ -41,7 +41,7 @@ async function expectGhostClear(page: Page, scene: string) {
   const composite = page.locator('[aria-label="Story player"] img[src*="/mummys-party/layouts/"]');
   if (await composite.count()) {
     await expect(composite).toBeVisible();
-    expect(await composite.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1376);
+    await expect.poll(() => composite.evaluate((image: HTMLImageElement) => image.naturalWidth)).toBe(1376);
     // In the selected demo plates the ghost and hazards are painted. A second cast or piece would duplicate them.
     await expect(page.locator('[aria-label="Story player"] button[class*="character"], [aria-label="Story player"] img[src*="/pieces/"]')).toHaveCount(0);
     return;
