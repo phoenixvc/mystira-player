@@ -2446,6 +2446,7 @@ scenes:
   type: choice
   description: The poster, close up.
   active_character: ghost
+  lines: []
   task:
     text: Which rule fits the witch’s table? Tap it.
   objects:
@@ -2722,6 +2723,7 @@ scenes:
   type: choice
   description: The firefighter at the shop door.
   active_character: fire
+  lines: []
   task:
     text: What do you ask her?
   next_scene: null
@@ -2766,7 +2768,7 @@ scenes:
   - speaker: fire
     text: Meet outside, away from the building.
   - speaker: ghost
-    text: Outside, and away from the building. Now check the three places.
+    text: Now check the three places.
   task:
     text: Tap the one that fits.
   objects:
@@ -2971,8 +2973,9 @@ scenes:
   type: choice
   description: The room, with grey smoke across the top.
   active_character: ghost
+  lines: []
   task:
-    text: If you must escape through smoke, where should you stay low? Tap it.
+    text: Where is the air better? Tap it.
   objects:
   - id: ceiling
     label: Up by the ceiling
@@ -2993,7 +2996,7 @@ scenes:
       - 0.75
       - 0.21
     reveal:
-      text: Stay low and move to the exit. Air near the floor can still be dangerous.
+      text: Smoke goes up, so get low.
   next_scene: null
   difficulty: null
   media:
@@ -3028,7 +3031,7 @@ scenes:
   active_character: ghost
   lines:
   - speaker: ghost
-    text: Now check it with the poster. Were your eyes right?
+    text: You saw the smoke. Now check the poster.
   task:
     text: Tap the rule about smoke.
   objects:
@@ -3051,7 +3054,7 @@ scenes:
       - 0.28
       - 0.3
     reveal:
-      text: Smoke? Stay low and move to the exit. Air near the floor can still be dangerous.
+      text: Smoke? Get low. Keep crawling to the door.
   - id: rhide
     label: “Never hide.”
     geometry:
